@@ -5,219 +5,232 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Studio</title>
 <link rel="icon" href="https://code.visualstudio.com/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
 :root {
-  --bg: #1e1e1e; --bg2: #252526; --bg3: #2d2d30; --bg4: #3c3c3c; --border: #3c3c3c;
-  --fg: #d4d4d4; --dim: #858585; --accent: #569cd6; --accent-bg: #0e639c; --accent-hover: #1177bb;
-  --green: #4ec9b0; --yellow: #dcdcaa; --red: #f48771; --orange: #ce9178; --purple: #c586c0;
-  --font: 'Cascadia Code', Consolas, 'Courier New', monospace; --r: 3px;
+  --bg: #1b1b1c; --bg2: #252526; --bg3: #2d2d30; --bg4: #333336; --border: #333336; --border2: #4a4a4d; --line: #2b2b2d;
+  --fg: #cccccc; --fg2: #e7e7e7; --dim: #9d9d9d; --accent: #4daafc; --accent-bg: #0078d4; --accent-hover: #1a86d9;
+  --green: #6ccf9d; --teal: #4ec9b0; --yellow: #dcdcaa; --red: #f48771; --orange: #e8a87c; --purple: #c586c0; --pink: #f28b9b; --blue: #4fc1ff;
+  --font: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'JetBrains Mono', 'Cascadia Code', Consolas, 'Courier New', monospace;
+  --r: 10px; --r2: 14px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 13px; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 14px; }
 #app { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); overflow: hidden; }
-button { font: inherit; color: var(--fg); background: var(--bg4); border: 1px solid var(--border); border-radius: var(--r);
-  min-height: 36px; padding: 0 12px; cursor: pointer; white-space: nowrap; }
-button:active { filter: brightness(1.25); }
-button.primary { background: var(--accent-bg); border-color: var(--accent-bg); color: #fff; }
-button.danger { color: var(--red); }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; display: block; }
+svg.i.lg { width: 22px; height: 22px; } svg.i.sm { width: 16px; height: 16px; }
+button { font: inherit; font-weight: 500; color: var(--fg2); background: transparent; border: 1px solid var(--border2); border-radius: var(--r);
+  min-height: 40px; padding: 0 14px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+button:active { filter: brightness(1.3); }
+button.primary { background: var(--accent-bg); border-color: var(--accent-bg); color: #fff; font-weight: 600; }
+button.danger { background: #5a1d1d; border-color: #5a1d1d; color: var(--red); font-weight: 600; }
 button.ghost { background: transparent; border-color: transparent; }
-button.small { min-height: 30px; padding: 0 8px; font-size: 12px; }
-button.icon { min-width: 40px; padding: 0 8px; font-size: 16px; }
+button.tonal { background: var(--bg3); border-color: var(--bg3); }
+button.small { min-height: 34px; padding: 0 10px; font-size: 13px; }
+button.icon { min-width: 40px; padding: 0; }
 button:disabled { opacity: .4; cursor: default; }
-input, textarea, select { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--border);
-  border-radius: var(--r); padding: 8px; width: 100%; }
-input:focus, textarea:focus, select:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
-textarea { resize: vertical; line-height: 1.45; }
-input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent-bg); }
-@media (pointer: coarse) { input, textarea, select { font-size: 16px; } }
+input, textarea, select { font: inherit; color: var(--fg2); background: #2a2a2b; border: 1px solid #3c3c3f;
+  border-radius: var(--r); padding: 9px 12px; width: 100%; }
+select { min-height: 40px; }
+input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent-bg); box-shadow: 0 0 0 1px var(--accent-bg); }
+textarea { resize: vertical; line-height: 1.5; }
+textarea.mono, .mono, pre, code { font-family: var(--mono); font-size: 13px; }
+input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent-bg); }
+@media (pointer: coarse) { input, textarea, select { font-size: 16px; } textarea.mono { font-size: 14px; } }
 a { color: var(--accent); }
 .dim { color: var(--dim); } .accent { color: var(--accent); } .green { color: var(--green); }
 .yellow { color: var(--yellow); } .red { color: var(--red); }
 .row { display: flex; gap: 8px; align-items: center; } .row.wrap { flex-wrap: wrap; }
 .grow { flex: 1; min-width: 0; } .spacer { flex: 1; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.label { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; margin: 14px 0 6px; }
-.hint { font-size: 12px; color: var(--dim); margin: 4px 0; line-height: 1.4; }
+.label { font-size: 12px; font-weight: 600; color: var(--dim); margin: 18px 0 8px; }
+.hint { font-size: 13px; color: var(--dim); margin: 4px 0; line-height: 1.45; }
 .mono-pre { white-space: pre-wrap; word-break: break-word; }
+.tile { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0; }
+.tile.sm { width: 30px; height: 30px; border-radius: 8px; }
 
-/* top bar */
-#topbar { display: flex; align-items: center; gap: 2px; height: 46px; padding: 0 4px; background: var(--bg2);
-  border-bottom: 1px solid var(--border); flex-shrink: 0; }
-#tb-title { flex: 1; min-width: 0; padding: 0 4px; cursor: pointer; }
-#tb-t1 { font-size: 13px; } #tb-t2 { font-size: 11px; color: var(--dim); }
-.cpage { position: relative; width: 100%; max-width: 380px; aspect-ratio: 2 / 3; background: #fff; border-radius: 3px; margin: 8px auto 2px; }
+#topbar { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 6px; background: var(--bg);
+  border-bottom: 1px solid var(--line); flex-shrink: 0; }
+#tb-title { flex: 1; min-width: 0; padding: 0 4px; cursor: pointer; display: flex; flex-direction: column; gap: 1px; }
+#tb-t1 { font-size: 15px; font-weight: 600; color: var(--fg2); } #tb-t2 { font-size: 12px; color: var(--dim); }
+#tb-proj { min-height: 42px; padding: 0 10px 0 6px; gap: 10px; border-radius: 12px; background: var(--bg2); border-color: var(--border); max-width: 62%; }
+.pav { width: 30px; height: 30px; border-radius: 9px; background: var(--accent-bg); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; flex-shrink: 0; }
+.menu-item .pav { width: 26px; height: 26px; border-radius: 8px; font-size: 12px; }
+#tb-proj .nm { font-weight: 600; color: var(--fg2); overflow: hidden; text-overflow: ellipsis; }
+#tb-stop { min-height: 36px; padding: 0 12px; }
+#tb-perm { min-height: 32px; padding: 0 12px; border-radius: 16px; border: none; background: #0e3a2a; color: var(--green); font-size: 12px; font-weight: 600; }
+#tb-perm::before { content: ''; width: 6px; height: 6px; border-radius: 3px; background: currentColor; }
+#tb-perm.ask { background: #3a3417; color: var(--yellow); }
+#main { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.screen { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; -webkit-overflow-scrolling: touch; }
+.screen-inner { max-width: 760px; margin: 0 auto; padding-bottom: 40px; }
+
+#bnav { display: none; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; height: calc(64px + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom); background: #202021; border-top: 1px solid var(--line); flex-shrink: 0; }
+#bnav.on { display: grid; }
+#bnav .tab { border: none; border-radius: 12px; min-height: 56px; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 500; color: var(--dim); background: transparent; }
+#bnav .tab.on { color: var(--accent); font-weight: 600; }
+#bnav .fab { justify-self: center; width: 52px; height: 52px; min-height: 52px; padding: 0; border-radius: 16px; background: var(--accent-bg); border-color: var(--accent-bg); color: #fff; }
+#bnav .fab svg.i { width: 24px; height: 24px; }
+
+.sec { font-size: 12px; font-weight: 600; color: var(--dim); margin: 16px 4px 8px; display: flex; align-items: center; gap: 8px; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tilebtn { height: 104px; flex-direction: column; align-items: flex-start; justify-content: space-between; padding: 12px; border-radius: var(--r2);
+  background: var(--bg2); border-color: var(--border); text-align: left; white-space: normal; }
+.tilebtn .t { color: var(--fg2); font-weight: 600; display: block; } .tilebtn .d { color: var(--dim); font-size: 12px; font-weight: 400; display: block; }
+.jobban { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--r2); background: #10304a; border: 1px solid #1d4f78; margin-bottom: 8px; cursor: pointer; }
+.jobban .progress { background: #1d4f78; margin: 6px 0 0; } .jobban .progress > div { background: var(--accent); }
+
+.list { border: 1px solid var(--border); border-radius: var(--r2); background: var(--bg2); padding: 4px; }
+.li { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 8px 8px 10px; border-radius: var(--r); cursor: pointer; }
+.li:active { background: var(--bg3); }
+.li .ic { width: 20px; text-align: center; flex-shrink: 0; }
+.li .meta { font-size: 12px; color: var(--dim); margin-top: 2px; }
+.li .nm { color: var(--fg2); font-weight: 500; }
+.li.sel { background: #04395e; }
+.empty { padding: 28px 12px; text-align: center; color: var(--dim); }
+.crumbs { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; margin-bottom: 10px; font-size: 13px; }
+.crumbs span.c { color: var(--accent); cursor: pointer; padding: 6px 2px; }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; min-height: 30px; padding: 0 12px; border-radius: 16px;
+  background: var(--bg2); color: var(--fg2); border: 1px solid var(--border); }
+.chip.on { border-color: #1d4f78; background: #10304a; color: var(--accent); }
+.tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--bg3); color: var(--teal); margin: 0 4px 4px 0; }
+.card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r2); padding: 14px; margin-bottom: 10px; }
+.bottom-bar { position: sticky; bottom: 0; background: var(--bg2); border-top: 1px solid var(--border); padding: 10px;
+  display: flex; gap: 8px; flex-wrap: wrap; margin: 12px -12px -12px; }
+
+#chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#layerbar { display: flex; gap: 6px; padding: 8px 12px; overflow-x: auto; border-bottom: 1px solid var(--line); flex-shrink: 0; background: var(--bg); }
+#layerbar .chip { cursor: pointer; white-space: nowrap; min-height: 32px; }
+#msgs { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 12px 20px; -webkit-overflow-scrolling: touch; }
+#msgs-inner { max-width: 760px; margin: 0 auto; }
+.msg { margin-bottom: 16px; }
+.msg.user { display: flex; flex-direction: column; align-items: flex-end; }
+.bubble { background: #0f3a5c; color: var(--fg2); border-radius: 16px 16px 4px 16px; padding: 10px 14px;
+  max-width: 85%; white-space: pre-wrap; word-break: break-word; line-height: 1.5; cursor: pointer; }
+.msg.assistant .body { line-height: 1.55; word-break: break-word; }
+.md p { margin: 0 0 8px; } .md p:last-child { margin-bottom: 0; }
+.md pre { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r); padding: 10px; overflow-x: auto; white-space: pre-wrap; }
+.md code { background: var(--bg3); padding: 1px 4px; border-radius: 4px; color: #ce9178; }
+.md pre code { background: none; padding: 0; color: var(--fg); }
+.md ul, .md ol { margin: 0 0 8px; padding-left: 22px; }
+.md h1, .md h2, .md h3, .md h4 { font-size: 15px; margin: 12px 0 6px; color: var(--fg2); }
+.md blockquote { margin: 0 0 8px; padding-left: 10px; border-left: 3px solid var(--border2); color: var(--dim); }
+.msg-foot { display: flex; align-items: center; gap: 2px; margin-top: 4px; flex-wrap: wrap; }
+.msg-foot button { min-height: 36px; min-width: 36px; font-size: 13px; padding: 0 8px; background: transparent; border-color: transparent; color: var(--dim); }
+.branch { font-size: 12px; color: var(--dim); display: inline-flex; align-items: center; }
+.status-line { font-size: 13px; color: var(--dim); margin: 6px 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.spin { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--dim); border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; flex-shrink: 0; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.tcard { border: 1px solid var(--border); border-radius: var(--r); background: var(--bg2); margin: 6px 0; font-size: 13px; }
+.tcard-head { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 12px; cursor: pointer; }
+.tcard-head .nm { color: var(--fg2); font-family: var(--mono); font-size: 12px; flex-shrink: 0; }
+.tcard-head .ds { color: var(--dim); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tcard-body { border-top: 1px solid var(--border); padding: 10px 12px; display: none; }
+.tcard.open .tcard-body { display: block; }
+.tcard-body pre { margin: 0 0 8px; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow-y: auto; background: var(--bg); padding: 8px; border-radius: 8px; font-size: 12px; }
+.st-ok { color: var(--green); } .st-err { color: var(--red); } .st-wait { color: var(--yellow); }
+.approval { border: 1px solid #806d2e; border-radius: var(--r2); background: #2b2717; padding: 12px; margin: 8px 0; }
+.approval .q { margin-bottom: 10px; line-height: 1.45; }
+.approval .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.diff { font-family: var(--mono); font-size: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px; margin: 6px 0;
+  white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow-y: auto; }
+.diff .add { color: var(--green); } .diff .del { color: var(--red); text-decoration: line-through; } .diff .same { color: var(--dim); }
+.progress { height: 4px; background: var(--bg4); border-radius: 2px; overflow: hidden; margin: 6px 0; }
+.progress > div { height: 100%; background: var(--accent-bg); transition: width .2s; }
+#composer { flex-shrink: 0; background: var(--bg); padding: 4px 10px calc(10px + env(safe-area-inset-bottom)); }
+#composer .tools { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; max-width: 760px; margin: 0 auto; scrollbar-width: none; }
+#composer .tools .chip { min-height: 36px; cursor: pointer; flex-shrink: 0; white-space: nowrap; }
+#composer .attach { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+#composer .inrow { display: flex; gap: 8px; align-items: flex-end; max-width: 760px; margin: 0 auto; }
+#composer textarea { resize: none; min-height: 44px; max-height: 40vh; padding: 11px 16px; border-radius: 22px; background: var(--bg2); border-color: var(--border); }
+#composer .round { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 22px; flex-shrink: 0; }
+#composer .attachbtn { background: var(--bg2); border-color: var(--border); }
+
+#modal-root .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 80; display: flex; align-items: flex-end; justify-content: center; }
+.sheet { background: #202021; border: 1px solid var(--border); border-radius: 16px 16px 0 0; width: 100%; max-width: 560px;
+  max-height: 88dvh; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
+@media (min-width: 640px) { #modal-root .backdrop { align-items: center; } .sheet { border-radius: 16px; } }
+.sheet-head { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; min-height: 54px; border-bottom: 1px solid var(--line); }
+.sheet-head .t { flex: 1; font-size: 15px; font-weight: 600; color: var(--fg2); }
+.sheet-body { padding: 12px; overflow-y: auto; }
+.sheet-foot { display: flex; gap: 8px; justify-content: flex-end; padding: 10px 12px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.menu-item { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 10px; cursor: pointer; border-radius: var(--r); color: var(--fg2); }
+.menu-item .mi { min-width: 22px; display: grid; place-items: center; color: var(--dim); flex-shrink: 0; }
+.menu-item:active { background: var(--bg3); }
+.menu-item.danger, .menu-item.danger .mi { color: var(--red); }
+.menu-sep { height: 1px; background: var(--line); margin: 6px 0; }
+#toast-root { position: fixed; left: 0; right: 0; bottom: 96px; display: flex; flex-direction: column; align-items: center; gap: 6px; z-index: 90; pointer-events: none; }
+.toast { background: #3a3a3d; color: var(--fg2); padding: 10px 14px; border-radius: var(--r); font-size: 13px; max-width: 90vw; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+.toast.err { background: #5a1d1d; color: var(--red); }
+table.kv { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.kv td { padding: 7px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.seg { display: inline-flex; border: 1px solid var(--border2); border-radius: var(--r); overflow: hidden; }
+.seg button { border: none; border-radius: 0; min-height: 36px; background: transparent; }
+.seg button.on { background: var(--accent-bg); color: #fff; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.grid.small { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+.thumb { position: relative; aspect-ratio: 1; background: var(--bg3); border-radius: var(--r); overflow: hidden; cursor: pointer; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb .badge { position: absolute; left: 4px; bottom: 4px; font-size: 11px; background: rgba(0,0,0,.65); padding: 0 5px; border-radius: 6px; color: var(--yellow); }
+.thumb .ck { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,.4); }
+.thumb.sel { outline: 3px solid var(--accent-bg); outline-offset: -3px; }
+.thumb.sel .ck { background: var(--accent-bg); }
+.thumb.missing { display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 12px; }
+.thumb.pending { display: flex; align-items: center; justify-content: center; }
+img.lthumb { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; flex-shrink: 0; background: var(--bg3); }
+.viewer-img { width: 100%; max-height: 62dvh; object-fit: contain; background: #000; border-radius: var(--r); display: block; touch-action: pan-y; }
+.stars { display: inline-flex; }
+.stars button { min-width: 40px; font-size: 20px; color: var(--dim); background: transparent; border-color: transparent; padding: 0 4px; }
+.stars button.on { color: var(--yellow); }
+details.box { border: 1px solid var(--border); border-radius: var(--r2); background: var(--bg2); margin: 8px 0; }
+details.box > summary { padding: 0 14px; cursor: pointer; min-height: 46px; display: flex; align-items: center; color: var(--fg2); font-weight: 500; list-style: none; }
+details.box > summary::-webkit-details-marker { display: none; }
+details.box > summary::before { content: '›'; margin-right: 10px; color: var(--dim); font-size: 18px; transition: transform .15s; }
+details.box[open] > summary::before { transform: rotate(90deg); }
+details.box > .in { padding: 0 14px 14px; }
+.pcard { border: 1px solid var(--border); border-radius: var(--r2); padding: 12px; background: var(--bg2); margin: 6px 0 8px; }
+.pcard pre { margin: 0 0 8px; white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow-y: auto; font-size: 12px; background: var(--bg); padding: 10px; border-radius: 10px; }
+.issue { font-size: 13px; margin: 4px 0; } .issue.warn { color: var(--yellow); } .issue.err { color: var(--red); } .issue.ok { color: var(--green); }
+.cpage { position: relative; width: 100%; max-width: 380px; aspect-ratio: 2 / 3; background: #fff; border-radius: 6px; margin: 8px auto 2px; }
 .cpanel { position: absolute; background: #d8d8d8; border: 2px solid #111; overflow: hidden; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .cpanel img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cpanel .txt { padding: 4px; color: #333; font-size: 10px; line-height: 1.25; text-align: center; overflow: hidden; max-height: 100%; }
 .cpanel .no { position: absolute; left: 0; top: 0; background: #111; color: #fff; font-size: 10px; padding: 0 4px; }
 .cpanel .say { position: absolute; right: 2px; bottom: 0; font-size: 12px; }
-#tb-stop { font-size: 12px; min-height: 32px; padding: 0 10px; margin-right: 4px; }
-#tb-perm { font-size: 11px; color: var(--green); border: 1px solid var(--border); min-height: 28px; padding: 0 8px; }
-#tb-perm.ask { color: var(--yellow); }
-#main { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
-.screen { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; -webkit-overflow-scrolling: touch; }
-.screen-inner { max-width: 760px; margin: 0 auto; padding-bottom: 40px; }
-
-/* drawer */
-#drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; z-index: 50; }
-#drawer { position: fixed; top: 0; bottom: 0; left: 0; width: min(86vw, 330px); background: var(--bg2);
-  border-right: 1px solid var(--border); transform: translateX(-102%); transition: transform .18s ease; z-index: 51;
-  display: flex; flex-direction: column; }
-body.drawer-open #drawer { transform: none; } body.drawer-open #drawer-backdrop { display: block; }
-#drawer .dr-head { padding: 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
-#drawer .dr-body { flex: 1; overflow-y: auto; padding: 6px 0 20px; }
-.dr-item { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; cursor: pointer; }
-.dr-item:active, .dr-item.active { background: var(--bg4); }
-.dr-item .ic { width: 18px; text-align: center; color: var(--dim); flex-shrink: 0; }
-.dr-sub { padding-left: 22px; }
-.dr-sec { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; padding: 14px 12px 4px; }
-
-/* lists */
-.list { border: 1px solid var(--border); border-radius: var(--r); background: var(--bg2); }
-.li { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--border); cursor: pointer; }
-.li:last-child { border-bottom: none; }
-.li:active { background: var(--bg3); }
-.li .ic { width: 20px; text-align: center; flex-shrink: 0; }
-.li .meta { font-size: 11px; color: var(--dim); }
-.li.sel { background: #094771; }
-.empty { padding: 24px 12px; text-align: center; color: var(--dim); }
-.crumbs { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; margin-bottom: 10px; font-size: 12px; }
-.crumbs span.c { color: var(--accent); cursor: pointer; padding: 6px 2px; }
-.toolbar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
-.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 2px 7px; border-radius: 10px;
-  background: var(--bg4); color: var(--fg); border: 1px solid var(--border); }
-.chip.on { border-color: var(--accent); color: var(--accent); }
-.tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 8px; background: var(--bg4); color: var(--green); margin: 0 3px 3px 0; }
-.card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r); padding: 12px; margin-bottom: 10px; }
-.bottom-bar { position: sticky; bottom: 0; background: var(--bg2); border-top: 1px solid var(--border); padding: 8px;
-  display: flex; gap: 6px; flex-wrap: wrap; margin: 12px -12px -12px; }
-
-/* chat */
-#chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-#layerbar { display: flex; gap: 6px; padding: 6px 10px; overflow-x: auto; border-bottom: 1px solid var(--border); flex-shrink: 0; background: var(--bg); }
-#layerbar .chip { cursor: pointer; white-space: nowrap; min-height: 26px; }
-#msgs { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 10px 20px; -webkit-overflow-scrolling: touch; }
-#msgs-inner { max-width: 760px; margin: 0 auto; }
-.msg { margin-bottom: 14px; }
-.msg.user { display: flex; flex-direction: column; align-items: flex-end; }
-.bubble { background: var(--bg3); border: 1px solid var(--border); border-radius: 8px 8px 2px 8px; padding: 8px 11px;
-  max-width: 88%; white-space: pre-wrap; word-break: break-word; line-height: 1.45; cursor: pointer; }
-.msg.assistant .body { line-height: 1.5; word-break: break-word; }
-.md p { margin: 0 0 8px; } .md p:last-child { margin-bottom: 0; }
-.md pre { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r); padding: 8px; overflow-x: auto; white-space: pre-wrap; }
-.md code { background: var(--bg3); padding: 0 3px; border-radius: 2px; color: var(--orange); }
-.md pre code { background: none; padding: 0; color: var(--fg); }
-.md ul, .md ol { margin: 0 0 8px; padding-left: 20px; }
-.md h1, .md h2, .md h3, .md h4 { font-size: 13px; margin: 10px 0 6px; color: var(--accent); }
-.md blockquote { margin: 0 0 8px; padding-left: 8px; border-left: 2px solid var(--border); color: var(--dim); }
-.msg-foot { display: flex; align-items: center; gap: 2px; margin-top: 4px; flex-wrap: wrap; }
-.msg-foot button { min-height: 30px; font-size: 12px; padding: 0 7px; background: transparent; border-color: transparent; color: var(--dim); }
-.branch { font-size: 11px; color: var(--dim); display: inline-flex; align-items: center; }
-.status-line { font-size: 12px; color: var(--dim); margin: 4px 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.spin { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--dim); border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-.tcard { border: 1px solid var(--border); border-radius: var(--r); background: var(--bg2); margin: 6px 0; font-size: 12px; }
-.tcard-head { display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 8px; cursor: pointer; }
-.tcard-head .nm { color: var(--yellow); flex-shrink: 0; }
-.tcard-head .ds { color: var(--dim); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tcard-body { border-top: 1px solid var(--border); padding: 8px; display: none; }
-.tcard.open .tcard-body { display: block; }
-.tcard-body pre { margin: 0 0 6px; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow-y: auto; background: var(--bg); padding: 6px; border-radius: var(--r); }
-.st-ok { color: var(--green); } .st-err { color: var(--red); } .st-wait { color: var(--yellow); }
-.approval { border: 1px solid var(--yellow); border-radius: var(--r); background: #2b2a1f; padding: 10px; margin: 6px 0; }
-.approval .q { margin-bottom: 8px; line-height: 1.45; }
-.approval .btns { display: flex; gap: 6px; flex-wrap: wrap; }
-.diff { font-size: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r); padding: 6px; margin: 6px 0;
-  white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow-y: auto; }
-.diff .add { color: var(--green); } .diff .del { color: var(--red); text-decoration: line-through; } .diff .same { color: var(--dim); }
-.progress { height: 4px; background: var(--bg4); border-radius: 2px; overflow: hidden; margin: 6px 0; }
-.progress > div { height: 100%; background: var(--accent); transition: width .2s; }
-#composer { flex-shrink: 0; border-top: 1px solid var(--border); background: var(--bg2); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
-#composer .meter { display: flex; gap: 8px; align-items: center; font-size: 11px; color: var(--dim); padding: 0 2px 5px; }
-#composer .meter span { cursor: pointer; }
-#composer .attach { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
-#composer .inrow { display: flex; gap: 6px; align-items: flex-end; max-width: 760px; margin: 0 auto; }
-#composer textarea { resize: none; min-height: 40px; max-height: 40vh; padding: 9px; }
-#composer button.send { min-height: 40px; min-width: 56px; }
-
-/* sheets / dialogs */
-#modal-root .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 80; display: flex; align-items: flex-end; justify-content: center; }
-.sheet { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px 8px 0 0; width: 100%; max-width: 560px;
-  max-height: 88dvh; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
-@media (min-width: 640px) { #modal-root .backdrop { align-items: center; } .sheet { border-radius: 6px; } }
-.sheet-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
-.sheet-head .t { flex: 1; font-size: 13px; }
-.sheet-body { padding: 12px; overflow-y: auto; }
-.sheet-foot { display: flex; gap: 8px; justify-content: flex-end; padding: 10px 12px; border-top: 1px solid var(--border); flex-wrap: wrap; }
-.menu-item { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; cursor: pointer; border-radius: var(--r); }
-.menu-item:active { background: var(--bg4); }
-.menu-item.danger { color: var(--red); }
-#toast-root { position: fixed; left: 0; right: 0; bottom: 90px; display: flex; flex-direction: column; align-items: center; gap: 6px; z-index: 90; pointer-events: none; }
-.toast { background: var(--bg4); border: 1px solid var(--border); padding: 8px 12px; border-radius: var(--r); font-size: 12px; max-width: 90vw; }
-.toast.err { color: var(--red); }
-table.kv { width: 100%; border-collapse: collapse; font-size: 12px; }
-table.kv td { padding: 5px 4px; border-bottom: 1px solid var(--border); vertical-align: top; }
-.seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; }
-.seg button { border: none; border-radius: 0; min-height: 32px; background: var(--bg2); }
-.seg button.on { background: var(--accent-bg); color: #fff; }
-
-/* images */
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; }
-.grid.small { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
-.thumb { position: relative; aspect-ratio: 1; background: var(--bg3); border-radius: var(--r); overflow: hidden; cursor: pointer; border: 1px solid var(--border); }
-.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.thumb .badge { position: absolute; left: 3px; bottom: 3px; font-size: 10px; background: rgba(0,0,0,.65); padding: 0 4px; border-radius: 2px; color: var(--yellow); }
-.thumb .ck { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,.4); }
-.thumb.sel { outline: 3px solid var(--accent); outline-offset: -3px; }
-.thumb.sel .ck { background: var(--accent); }
-.thumb.missing { display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 11px; }
-.thumb.pending { display: flex; align-items: center; justify-content: center; }
-img.lthumb { width: 40px; height: 40px; object-fit: cover; border-radius: 2px; flex-shrink: 0; background: var(--bg3); }
-.viewer-img { width: 100%; max-height: 62dvh; object-fit: contain; background: #000; border-radius: var(--r); display: block; touch-action: pan-y; }
-.stars { display: inline-flex; }
-.stars button { min-width: 36px; font-size: 18px; color: var(--dim); background: transparent; border-color: transparent; padding: 0 4px; }
-.stars button.on { color: var(--yellow); }
-details.box { border: 1px solid var(--border); border-radius: var(--r); background: var(--bg2); margin: 8px 0; }
-details.box > summary { padding: 0 10px; cursor: pointer; min-height: 38px; display: flex; align-items: center; color: var(--dim); list-style: none; }
-details.box > summary::-webkit-details-marker { display: none; }
-details.box > summary::before { content: '▸'; margin-right: 8px; }
-details.box[open] > summary::before { content: '▾'; }
-details.box > .in { padding: 0 10px 10px; }
-.pcard { border: 1px solid var(--accent-bg); border-radius: var(--r); padding: 8px; background: #1a2430; margin: 4px 0 6px; }
-.pcard pre { margin: 0 0 6px; white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow-y: auto; font-size: 12px; }
-.issue { font-size: 12px; margin: 3px 0; } .issue.warn { color: var(--yellow); } .issue.err { color: var(--red); } .issue.ok { color: var(--green); }
+::-webkit-scrollbar { width: 6px; height: 6px; } ::-webkit-scrollbar-thumb { background: #4a4a4d; border-radius: 3px; } ::-webkit-scrollbar-track { background: transparent; }
 </style>
 </head>
 <body>
 <div id="app">
   <div id="topbar">
-    <button id="tb-menu" class="ghost icon" aria-label="Menu">☰</button>
+    <button id="tb-back" class="ghost icon" aria-label="Back" style="display:none"></button>
+    <button id="tb-proj" aria-label="Switch project" style="display:none"></button>
     <div id="tb-title"><div id="tb-t1" class="ellipsis">Studio</div><div id="tb-t2" class="ellipsis"></div></div>
-    <button id="tb-stop" class="danger" style="display:none" aria-label="Stop everything">■ Stop</button>
-    <button id="tb-perm" class="ghost" style="display:none"></button>
-    <button id="tb-more" class="ghost icon" aria-label="More">⋮</button>
+    <button id="tb-stop" class="danger" style="display:none" aria-label="Stop everything">Stop</button>
+    <button id="tb-perm" style="display:none"></button>
+    <button id="tb-search" class="ghost icon" aria-label="Search"></button>
+    <button id="tb-more" class="ghost icon" aria-label="More"></button>
   </div>
   <div id="main"></div>
+  <nav id="bnav"></nav>
 </div>
-<div id="drawer-backdrop"></div>
-<nav id="drawer"></nav>
 <div id="modal-root"></div>
 <div id="toast-root"></div>
 <script>
 'use strict';
-// ════════════════════════════════════════════════════════════════════════════
-// Studio — AI workspace for Perchance. Files, assistant, permissions, images, vision.
-// ════════════════════════════════════════════════════════════════════════════
-const APP_VERSION = '0.5.5';
+const APP_VERSION = '0.6.0';
 
-// ── utils ───────────────────────────────────────────────────────────────────
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-// wait before retry n of a failed Perchance request: 1.5s, 3s, 4.5s … at most 15s (there is no retry limit; Stop ends it)
 let BACKOFF_MS = 1500; const backoff = n => Math.min(BACKOFF_MS * n, BACKOFF_MS * 10);
-// sleep that ends early once stop() is true, so Stop never waits out a retry pause
 const sleepUnless = (ms, stop) => new Promise(r => { const t0 = Date.now(); const iv = setInterval(() => { if (stop() || Date.now() - t0 >= ms) { clearInterval(iv); r(); } }, 150); });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function debounce(fn, ms) { let t; const d = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; d.flush = (...a) => { clearTimeout(t); fn(...a); }; return d; }
@@ -280,7 +293,6 @@ function renderDiff(a, b) {
   for (const x of d) el.append(h('div', { class: x.k }, (x.k === 'add' ? '+ ' : x.k === 'del' ? '- ' : '  ') + (x.t || ' ')));
   return el;
 }
-// minimal, safe markdown → html
 function md(src) {
   const blocks = String(src ?? '').replace(/\r/g, '').split(/\n```/);
   let html = '';
@@ -314,7 +326,6 @@ function md(src) {
   return html;
 }
 
-// ── IndexedDB ───────────────────────────────────────────────────────────────
 const DB = {
   db: null,
   open() {
@@ -354,11 +365,10 @@ const DB = {
   },
 };
 
-// ── settings & key-value ────────────────────────────────────────────────────
 const DEFAULT_SETTINGS = { defaultPermMode: 'auto', budget: 6000, lastSessionId: null,
   imgCount: 2, imgGuidance: 7, imgResolution: '512x768', keepBatches: 30, imgParallel: 2, diagParallel: 3 };
 let SETTINGS = { ...DEFAULT_SETTINGS };
-let GRANTS = []; // [{category, scope:'session'|'project'|'global', targetId}]
+let GRANTS = [];
 async function loadKV() {
   const s = await DB.get('kv', 'settings'); SETTINGS = { ...DEFAULT_SETTINGS, ...(s ? s.v : {}) };
   const g = await DB.get('kv', 'grants'); GRANTS = g ? g.v : [];
@@ -366,12 +376,81 @@ async function loadKV() {
 const saveSettings = () => DB.put('kv', { k: 'settings', v: SETTINGS });
 const saveGrants = () => DB.put('kv', { k: 'grants', v: GRANTS });
 
-// ── virtual file system ─────────────────────────────────────────────────────
-// node: {id, parentId, type, name, created, updated, tags[], data{}, trash?{fromParentId, at}}
 const SYS = { root: 'root', library: 'library', trash: 'trash', profiles: 'lib-profiles', bible: 'lib-bible', prompts: 'lib-prompts' };
 const CONTAINER_TYPES = new Set(['root', 'folder', 'project', 'library', 'trash']);
 const TYPE_ICON = { root: '◇', folder: '▸', project: '◆', library: '▣', trash: '⌫', doc: '≡', session: '✦', profile: '☺', image: '◩', prompt: '❝', character: '☻', style: '✎', place: '⌂', variable: '$', comic: '▥' };
 const TYPE_LABEL = { folder: 'folder', project: 'project', library: 'library', trash: 'trash', doc: 'document', session: 'chat session', profile: 'profile', image: 'image', prompt: 'prompt recipe', character: 'character', style: 'style', place: 'place', variable: 'variable', comic: 'comic' };
+const ICONS = {
+  home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
+  gallery: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
+  pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  comic: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18M12 3v9M9 12v9"/>',
+  users: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M16 5a3 3 0 0 1 0 6M21 20c0-2.5-1.5-4-3.5-4.7"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+  sparkle: '<path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  more: '<circle cx="12" cy="5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/>',
+  dots: '<circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/>',
+  back: '<path d="m15 6-6 6 6 6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  right: '<path d="m9 6 6 6-6 6"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  send: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/>',
+  clip: '<path d="m21 11-8.6 8.6a5 5 0 0 1-7-7l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
+  retry: '<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>',
+  star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3l-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+  upload: '<path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
+  download: '<path d="M12 3v12M7 10l5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  library: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
+  project: '<path d="m12 2 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/>',
+  wand: '<path d="m3 21 12-12M15 4V2M15 12v-2M11 6H9M21 6h-2M18.5 2.5l-1.4 1.4M12.9 8.1l-1.4 1.4M18.5 9.5l-1.4-1.4"/>',
+  pin: '<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+  palette: '<path d="M12 21a9 9 0 1 1 9-9c0 2.2-1.8 3.5-4 3.5h-2a2 2 0 0 0-1.5 3.3A1.4 1.4 0 0 1 12 21z"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10.5" cy="7" r="1" fill="currentColor"/><circle cx="15.5" cy="7.5" r="1" fill="currentColor"/>',
+  braces: '<path d="M8 3H7a2 2 0 0 0-2 2v5l-2 2 2 2v5a2 2 0 0 0 2 2h1M16 3h1a2 2 0 0 1 2 2v5l2 2-2 2v5a2 2 0 0 1-2 2h-1"/>',
+  move: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  open: '<path d="M14 3h7v7M10 14 21 3M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+  tag: '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  lines: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  select: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/>',
+  shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  hash: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  dot: '<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>',
+  half: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
+  flask: '<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7 15h10"/>',
+};
+const GLYPH_ICON = { '⚙': 'settings', '+': 'plus', '✕': 'x', '✗': 'x', '▸': 'folder', '▤': 'folder', '◇': 'folder', '◆': 'project', '☻': 'user', '☺': 'user', '◩': 'image', '▦': 'gallery', '≡': 'doc', '✦': 'sparkle',
+  '✎': 'pen', '⎘': 'copy', '⧉': 'copy', '★': 'star', '↻': 'retry', '⤒': 'upload', '⤓': 'download', '≋': 'lines', '✓': 'check', '◌': 'clock', '⌫': 'trash', '▣': 'library', '❝': 'wand',
+  '⌂': 'pin', '$': 'braces', '▥': 'comic', '↗': 'open', '→': 'move', '↺': 'undo', '☑': 'select', '●': 'dot', '◐': 'half', '#': 'hash' };
+function icon(name, { cls, color, size } = {}) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i' + (cls ? ' ' + cls : '')); s.setAttribute('aria-hidden', 'true');
+  if (color) s.style.color = color; if (size) { s.style.width = size + 'px'; s.style.height = size + 'px'; }
+  s.innerHTML = ICONS[name] || ICONS[GLYPH_ICON[name]] || ''; return s;
+}
+function glyph(g) { return ICONS[g] || GLYPH_ICON[g] ? icon(g, { cls: 'sm' }) : h('span', null, g || ''); }
+function ib(name, label, onclick, cls = 'ghost') { return h('button', { class: cls + ' icon', 'aria-label': label, title: label, onclick }, icon(name)); }
+const TYPE_STYLE = { root: ['folder', '#dcb67a'], folder: ['folder', '#dcb67a'], project: ['project', '#4daafc'], library: ['library', '#9cdcfe'], trash: ['trash', '#9d9d9d'], doc: ['doc', '#4ec9b0'],
+  session: ['chat', '#4fc1ff'], roleplay: ['users', '#f28b9b'], profile: ['user', '#9cdcfe'], image: ['image', '#c586c0'], prompt: ['wand', '#c586c0'], character: ['user', '#f28b9b'],
+  style: ['palette', '#dcdcaa'], place: ['pin', '#dcdcaa'], variable: ['braces', '#dcdcaa'], comic: ['comic', '#e8a87c'] };
+function tintTile(name, color, sm = true) { return h('span', { class: 'tile' + (sm ? ' sm' : ''), style: { background: `color-mix(in srgb, ${color} 16%, transparent)`, color } }, icon(name, { cls: sm ? 'sm' : '' })); }
+function typeKey(n) { return typeof n === 'string' ? n : n.type === 'session' && n.data?.kind === 'roleplay' ? 'roleplay' : n.type; }
+function typeTile(n, sm = true) { const [ic, c] = TYPE_STYLE[typeKey(n)] || ['doc', '#9d9d9d']; return tintTile(ic, c, sm); }
+function typeIcon(n) { const [ic, c] = TYPE_STYLE[typeKey(n)] || ['doc', '#9d9d9d']; return icon(ic, { cls: 'sm', color: c }); }
 const PROJECT_FOLDERS = ['sessions', 'docs', 'images', 'prompts', 'bible', 'comics', 'generations'];
 const BIBLE_KINDS = ['character', 'style', 'place', 'variable'];
 const BIBLE_FIELD = { character: 'appearance', style: 'text', place: 'description', variable: 'value' };
@@ -507,7 +586,6 @@ const FS = {
     }
     return cur;
   },
-  // Resolve a path, id, or loose name. Returns {node} | {candidates:[node]} | {error}
   resolve(ref, { type, projectId, containersOnly } = {}) {
     if (ref && typeof ref === 'object' && ref.id) ref = ref.id;
     ref = String(ref ?? '').trim();
@@ -550,7 +628,6 @@ const FS = {
     if (top.length === 1 && (scored.length === 1 || scored[0].s >= 45)) return { node: top[0].n };
     return { candidates: scored.slice(0, 8).map(x => x.n) };
   },
-  // throws with a helpful message unless exactly one match
   must(ref, opts) {
     const r = this.resolve(ref, opts);
     if (r.node) return r.node;
@@ -594,7 +671,6 @@ async function ensureSystem() {
   }
 }
 
-// ── default profiles ────────────────────────────────────────────────────────
 const BUILT_PHASE = 5;
 const ALL_TOOLSETS = [
   { id: 'fs', label: 'Files', phase: 1 }, { id: 'workspace', label: 'Workspace', phase: 1 }, { id: 'system', label: 'System', phase: 1 },
@@ -617,7 +693,6 @@ const DEFAULT_PROFILES = [
     instructions: 'You help design characters and test whether their personality and voice hold up. Be specific: point to exact lines that feel in or out of character and suggest concrete fixes.' },
 ];
 
-// ── permissions ─────────────────────────────────────────────────────────────
 const CATEGORIES = ['read', 'generate', 'write', 'delete', 'instructions'];
 const CAT_LABEL = { read: 'Read', generate: 'Generate', write: 'Create & change', delete: 'Delete (to Trash)', instructions: 'Instructions & settings' };
 const AUTO_POLICY = { read: 'allow', generate: 'allow', write: 'allow', delete: 'ask', instructions: 'ask' };
@@ -646,8 +721,6 @@ const Perm = {
   },
 };
 
-// ── chat messages (tree per session) ────────────────────────────────────────
-// msg: {id, sessionId, parentId|null, role:'user'|'assistant', created, text?, context?, steps?[], status?, error?, pinned?}
 const Chat = {
   cache: new Map(),
   async load(sessionId) {
@@ -696,8 +769,6 @@ const Chat = {
   },
 };
 
-// ── jobs ────────────────────────────────────────────────────────────────────
-// job: {id, kind, title, args, status:'running'|'done'|'error'|'cancelled'|'interrupted', progress:{done,total,label}, state{}, result, error, created, updated, sessionId}
 const JOB_KINDS = {};
 const Jobs = {
   list: new Map(), live: new Map(), listeners: new Set(),
@@ -722,7 +793,6 @@ const Jobs = {
       const ctx = {
         progress: async (done, total, label) => { j.progress = { done, total, label: label || '' }; await this.save(j); },
         cancelled: () => rt.cancelled,
-        // stop waiting for p the moment the job is stopped (the request itself may still finish in the background)
         race: p => { Promise.resolve(p).catch(() => { }); return Promise.race([p, rt.cancelP.then(() => { throw new Error('Stopped.'); })]); },
         save: () => this.save(j),
       };
@@ -741,8 +811,6 @@ const Jobs = {
   async clearFinished() { for (const j of [...this.list.values()]) if (!['running', 'interrupted'].includes(j.status)) { this.list.delete(j.id); await DB.del('jobs', j.id); } this.emit(null); },
 };
 
-// ── tool registry ───────────────────────────────────────────────────────────
-// tool: {name, toolset, category, summary, args:[{n,t,req,d}], describe(a,ctx), approval?(a,ctx)→{title, before?, after?}, run(a,ctx)→{summary, open?, data?}}
 const TOOLS = new Map();
 const defTool = t => TOOLS.set(t.name, t);
 function toolSig(t) { return `${t.name}(${t.args.map(a => a.req ? a.n : a.n + '?').join(', ')}) — ${t.summary}`; }
@@ -781,11 +849,10 @@ function coerceArgs(tool, raw) {
 function enabledTools(session) {
   const prof = session ? profOf(session) : null;
   const sets = new Set(prof?.data?.toolsets || ['fs', 'workspace', 'system']);
-  sets.add('fs'); // file tools are always available
+  sets.add('fs');
   return [...TOOLS.values()].filter(t => sets.has(t.toolset));
 }
 
-// helpers shared by tools
 const P = id => FS.path(id);
 function ctxProject(ctx) { return ctx.projectId ? FS.get(ctx.projectId) : null; }
 function absPath(ref, ctx) {
@@ -828,7 +895,6 @@ async function newFilePath(ref, ctx, defaultFolder) {
 }
 const many = (refs, ctx, opts) => refs.map(r => resolveCtx(r, ctx, opts));
 
-// ── fs tools ────────────────────────────────────────────────────────────────
 defTool({ name: 'fs.list', toolset: 'fs', category: 'read', summary: 'List a folder (defaults to the current project; "/" lists all projects).',
   args: [{ n: 'path', t: 'string' }, { n: 'recursive', t: 'boolean' }],
   describe: a => a.path || 'current project',
@@ -958,7 +1024,6 @@ defTool({ name: 'fs.restore', toolset: 'fs', category: 'write', summary: 'Restor
     return { summary: `Restored: ${out.join(', ')}` };
   } });
 
-// ── workspace tools ─────────────────────────────────────────────────────────
 function scopeTarget(scope, target, ctx) {
   scope = String(scope || '').toLowerCase();
   if (scope === 'session') return target ? resolveCtx(target, ctx, { type: 'session' }) : ctx.session;
@@ -1052,7 +1117,6 @@ defTool({ name: 'ui.open', toolset: 'workspace', category: 'read', summary: 'Giv
   args: [{ n: 'path', t: 'string', req: true }], describe: a => a.path,
   run(a, ctx) { const n = resolveCtx(a.path, ctx); return { summary: `Offered ${P(n.id)} to the user.`, open: n.id }; } });
 
-// ── system tools ────────────────────────────────────────────────────────────
 defTool({ name: 'jobs.list', toolset: 'system', category: 'read', summary: 'List background jobs and their progress.', args: [], describe: () => '',
   run() { const js = [...Jobs.list.values()].sort((a, b) => b.created - a.created).slice(0, 20); return { summary: js.length ? js.map(j => `- ${j.id} ${j.title}: ${j.status} ${j.progress.total ? j.progress.done + '/' + j.progress.total : ''}`).join('\n') : 'No jobs.' }; } });
 defTool({ name: 'jobs.cancel', toolset: 'system', category: 'write', summary: 'Stop a running job.', args: [{ n: 'job', t: 'string', req: true }], describe: a => a.job,
@@ -1067,9 +1131,6 @@ defTool({ name: 'data.export', toolset: 'system', category: 'read', summary: 'Pr
     return { summary: `Export ready (${ex.counts}). The user can download it from the card.`, data: { exportScope: scope, exportImages: a.images !== false } };
   } });
 
-// ── AI text plugin wrapper ──────────────────────────────────────────────────
-// The loader injects this script outside Perchance's with(root) wrapper, so lists-panel
-// names (ai, textToImagePlugin) are not in scope here: read them from window.root.
 function plugin(name) {
   try { const v = window.root && window.root[name]; if (typeof v === 'function') return v; } catch (e) {}
   try { const v = window[name]; if (typeof v === 'function') return v; } catch (e) {}
@@ -1084,10 +1145,7 @@ try {
 const tokens = s => { try { return TOK.count(s || ''); } catch (e) { return Math.ceil(String(s || '').length / 3.6); } };
 const LLM = {
   available() { return !!plugin('ai'); },
-  // returns {text (generated only), stopReason, attempts}; handle.stop() aborts.
-  // Perchance's server sometimes fails a request ("error: stale" etc. → stopReason 'error'/'interrupted'):
-  // retry it like a person would, until it works (or `retries` times if given; onRetry(n) is told). Never retries after a user stop.
-  active: new Set(), // every request in flight, so "Stop everything" can reach it
+  active: new Set(),
   async run(o) {
     const tries = o.retries == null ? Infinity : Math.max(0, o.retries) + 1; let stopped = false; const inner = {};
     const stop = () => { stopped = true; try { inner.stop && inner.stop(); } catch (e) { } };
@@ -1125,7 +1183,6 @@ const LLM = {
   },
 };
 
-// ── tool-call protocol ──────────────────────────────────────────────────────
 function fixJsonStrings(t) {
   let out = '', inStr = false, q = '';
   for (let i = 0; i < t.length; i++) {
@@ -1156,7 +1213,6 @@ function lenientJSON(s) {
   r = attempt(tidy(fixJsonStrings(t))); if (r !== undefined) return r;
   return undefined;
 }
-// → {text, call?:{name,args,raw}, callError?}
 function parseOutput(out) {
   let s = String(out || '').replace(/^\s*(Assistant|AI)\s*:\s*/i, '');
   s = s.split(/\n\s*User\s*:/)[0];
@@ -1174,13 +1230,8 @@ function parseOutput(out) {
   if (args === undefined) return { text, call: { name: m[1], args: null, raw: rest }, callError: 'The arguments are not valid JSON.' };
   return { text, call: { name: m[1], args, raw: rest } };
 }
-// text shown while streaming: hide a partial "<call..." tail
 function visibleStreamText(t) { t = t.replace(/^\s*(Assistant|AI)\s*:\s*/i, ''); const i = t.search(/<\s*c(a(l(l)?)?)?\s*>?\s*$/i); const k = t.search(/<\s*call/i); const cut = k >= 0 ? k : i; return { text: cut >= 0 ? t.slice(0, cut) : t, calling: k >= 0 }; }
 
-// ════════════════════════════════════════════════════════════════════════════
-// Phase 2 — images, bible, prompts
-// ════════════════════════════════════════════════════════════════════════════
-// ── image bytes (IndexedDB 'blobs': {id, blob, thumb}) ──────────────────────
 const Blobs = {
   urls: new Map(),
   key: (id, kind) => id + '|' + kind,
@@ -1194,7 +1245,6 @@ const Blobs = {
     const u = URL.createObjectURL(b); this.urls.set(k, u); return u;
   },
   forget(id) { for (const kind of ['thumb', 'full']) { const k = this.key(id, kind); if (this.urls.has(k)) { URL.revokeObjectURL(this.urls.get(k)); this.urls.delete(k); } } },
-  // delete blobs that no file references any more (copies share a blob)
   async gc(ids) {
     const used = new Set(); for (const n of FS.nodes.values()) if (n.data?.blobId) used.add(n.data.blobId);
     const dead = [...new Set(ids)].filter(i => i && !used.has(i));
@@ -1224,7 +1274,6 @@ async function makeThumb(blob, max = 320) {
 const blobToDataUrl = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
 const dataUrlToBlob = async u => (await fetch(u)).blob();
 
-// ── text-to-image plugin ────────────────────────────────────────────────────
 const RESOLUTIONS = ['512x768', '768x512', '512x512', '768x768'];
 const T2I = {
   inflight: 0,
@@ -1245,7 +1294,6 @@ const T2I = {
   },
 };
 
-// ── bible: characters, styles, places, variables ───────────────────────────
 const normKey = s => String(s || '').toLowerCase().replace(/[\s_\-]+/g, ' ').trim();
 const Bible = {
   folders(projectId) {
@@ -1253,7 +1301,6 @@ const Bible = {
     if (projectId) { const f = FS.children(projectId).find(c => c.name.toLowerCase() === 'bible' && FS.isContainer(c)); if (f) out.push(f); }
     out.push(FS.get('lib-bible')); return out.filter(Boolean);
   },
-  // project entries first; a project entry hides a library entry with the same name
   entries(projectId, kind) {
     const out = [], seen = new Set();
     for (const f of this.folders(projectId)) for (const n of FS.descendants(f.id)) {
@@ -1265,7 +1312,6 @@ const Bible = {
   find(name, projectId) { const k = normKey(name); return this.entries(projectId).find(n => normKey(n.name) === k) || null; },
   text(n) { return String(n.data[BIBLE_FIELD[n.type]] || '').trim(); },
   scope(n) { return FS.projectOf(n.id) ? 'project' : 'library'; },
-  // replace [Name] with the entry's text (variables, characters' appearance, styles, places)
   expand(text, projectId) {
     const used = [], missing = new Set(); let out = String(text || '');
     for (let pass = 0; pass < 3; pass++) {
@@ -1307,7 +1353,6 @@ function bibleInfo(n) {
   return lines.join('\n');
 }
 
-// ── prompt kit (Chroma) ─────────────────────────────────────────────────────
 const CHROMA_GUIDE = `Perchance's image model (Chroma, based on FLUX) works best with prompts written like a detailed image caption:
 - Natural-language sentences, not comma-separated tag lists.
 - Order: medium/style. Subject with every visible feature (hair, eyes, skin, build, clothing, colours, expression). Action and pose. Setting and background. Lighting and colour palette. Framing/camera. Quality sentences.
@@ -1377,7 +1422,6 @@ const PromptKit = {
 };
 function recipeSettings(d) { return `seed ${d.seed ?? 'random'}, guidance ${d.guidance ?? SETTINGS.imgGuidance}, ${d.resolution || SETTINGS.imgResolution}`; }
 
-// ── images & generation ─────────────────────────────────────────────────────
 const pad2 = n => String(n).padStart(2, '0');
 const subjectSentence = s => { const ss = String(s || '').split(/(?<=[.!?])\s+/); return ss.find(x => x.split(/\s+/).length > 5) || ss[0] || ''; };
 const shortName = s => trunc(subjectSentence(String(s || '').replace(/\[([^\]]+)\]/g, '$1')).replace(/^(a|an|the)\s+/i, '').replace(/[^\p{L}\p{N} '-]+/gu, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 6).join(' '), 40) || 'image';
@@ -1423,7 +1467,6 @@ const Images = {
     return out;
   },
 };
-// opts: {projectId, prompt, negative, seed, guidance, resolution, count, styles[]}
 function prepareGeneration(opts) {
   const proj = FS.get(opts.projectId); if (!proj || proj.type !== 'project') throw new Error('Images are generated inside a project.');
   if (!T2I.available()) throw new Error('The text-to-image plugin is not loaded (is the lists panel set up?).');
@@ -1460,7 +1503,7 @@ JOB_KINDS.generate = async (job, ctx) => {
   const worker = async () => {
     while (todo.length && !ctx.cancelled()) {
       const i = todo.shift(); let r = null, err = null;
-      for (let t = 1; !r; t++) { // no retry limit: Perchance usually gets there; Stop ends it
+      for (let t = 1; !r; t++) {
         try { r = await ctx.race(T2I.generate({ prompt: a.prompt, negative: a.negative, seed: a.seed == null ? -1 : a.seed + i, guidance: a.guidance, resolution: a.resolution })); }
         catch (e) { err = e; if (ctx.cancelled() || !T2I.available()) break; await ctx.progress(st.items.length, a.count, `image ${i + 1} failed; retrying (${t})…`); await sleepUnless(backoff(t), () => ctx.cancelled()); }
       }
@@ -1476,7 +1519,6 @@ JOB_KINDS.generate = async (job, ctx) => {
   if (!st.items.length && st.errors.length && !ctx.cancelled()) throw new Error('Image generation failed: ' + st.errors[0]);
   return { batchId: batch.id, ids: st.items.map(x => x.id), failed: a.count - st.items.length, pruned };
 };
-// run a generation from a tool and wait for it
 async function runGeneration(opts, ctx) {
   const { job, done } = startGeneration(opts, { sessionId: ctx.session?.id || null });
   ctx.onJob && ctx.onJob(job.id);
@@ -1494,7 +1536,6 @@ async function runGeneration(opts, ctx) {
   return { summary: `Generated ${ids.length} image${ids.length === 1 ? '' : 's'} in ${batch ? P(batch.id) : '(batch deleted)'}:\n${lines.join('\n')}\nPrompt used: ${trunc(j.args.prompt, 500)}${notes.length ? '\n' + notes.join('\n') : ''}\n(The user can see the images in the chat.)`,
     open: batch?.id || null, data: { images: ids } };
 }
-// "last", a batch/folder, or image names → image nodes
 function imageRefs(refs, ctx) {
   const out = [];
   for (const r of refs) {
@@ -1521,7 +1562,6 @@ async function saveImagesTo(nodes, folderRef, ctx) {
   return { dest, out };
 }
 
-// ── bible tools ─────────────────────────────────────────────────────────────
 defTool({ name: 'bible.list', toolset: 'bible', category: 'read', summary: 'List bible entries (characters, styles, places, variables) for the current project plus the shared Library.',
   args: [{ n: 'kind', t: 'string' }, { n: 'project', t: 'string' }], describe: a => a.kind || 'all',
   run(a, ctx) {
@@ -1543,7 +1583,6 @@ defTool({ name: 'bible.expand', toolset: 'bible', category: 'read', summary: 'Sh
   args: [{ n: 'text', t: 'string', req: true }], describe: a => trunc(a.text, 50),
   run(a, ctx) { const ex = Bible.expand(a.text, ctx.projectId); return { summary: `${ex.text}${ex.used.length ? '\nExpanded: ' + ex.used.join(', ') : ''}${ex.unknown.length ? '\nUnknown: ' + ex.unknown.join(', ') : ''}` }; } });
 
-// ── prompt tools ────────────────────────────────────────────────────────────
 function promptArg(v, ctx) {
   const s = String(v || '').trim();
   if (s.length < 120 && !/\s{2}|\.\s/.test(s)) { const r = FS.resolve(s, { projectId: ctx.projectId, type: 'prompt' }); if (r.node && (s.startsWith('/') || normKey(r.node.name) === normKey(s.split('/').pop()))) return { text: r.node.data.prompt || '', node: r.node }; }
@@ -1584,7 +1623,6 @@ defTool({ name: 'prompt.save', toolset: 'prompt', category: 'write', summary: 'S
     return { summary: `Saved recipe ${P(n.id)}.`, open: n.id };
   } });
 
-// ── image tools ─────────────────────────────────────────────────────────────
 defTool({ name: 'image.generate', toolset: 'image', category: 'generate', summary: 'Generate images from a prompt (or a saved recipe path). [Name] bible references are expanded. Saves a batch in generations/.',
   args: [{ n: 'prompt', t: 'string', req: true }, { n: 'count', t: 'number' }, { n: 'seed', t: 'number' }, { n: 'negative', t: 'string' }, { n: 'guidance', t: 'number' }, { n: 'resolution', t: 'string' }, { n: 'styles', t: 'array' }],
   describe: a => `${a.count || SETTINGS.imgCount}× ${trunc(a.prompt, 50)}`,
@@ -1627,7 +1665,6 @@ defTool({ name: 'image.update', toolset: 'image', category: 'write', summary: 'T
     return { summary: `Updated ${ns.length} image${ns.length === 1 ? '' : 's'}.`, data: { images: ns.map(n => n.id) } };
   } });
 
-// ── gallery tools ───────────────────────────────────────────────────────────
 defTool({ name: 'gallery.list', toolset: 'gallery', category: 'read', summary: 'List images in a folder or project (with tags, rating, prompt). Generation batches are skipped unless the folder is inside generations/ or "last".',
   args: [{ n: 'folder', t: 'string' }, { n: 'tag', t: 'string' }, { n: 'min_rating', t: 'number' }],
   describe: a => [a.folder || 'current project', a.tag && '#' + a.tag, a.min_rating && a.min_rating + '★+'].filter(Boolean).join(' '),
@@ -1646,9 +1683,6 @@ defTool({ name: 'gallery.list', toolset: 'gallery', category: 'read', summary: '
     return { summary: `${ns.length} image${ns.length === 1 ? '' : 's'} in ${where}:\n` + ns.slice(0, 30).map(n => `- ${P(n.id)}${n.data.rating ? ' ' + n.data.rating + '★' : ''}${n.tags?.length ? ' #' + n.tags.join(' #') : ''} — ${trunc(n.data.template || n.data.prompt || n.data.originalName || '', 80)}`).join('\n') + (ns.length > 30 ? `\n…and ${ns.length - 30} more` : ''), data: { images: ns.slice(0, 24).map(n => n.id) } };
   } });
 
-// ════════════════════════════════════════════════════════════════════════════
-// Phase 3 — vision (one image per AI call)
-// ════════════════════════════════════════════════════════════════════════════
 async function reencode(blob, max = 1536, type = 'image/jpeg', q = 0.9) {
   const bmp = await decodeImage(blob);
   const w = bmp.width || bmp.naturalWidth, hh = bmp.height || bmp.naturalHeight;
@@ -1657,7 +1691,6 @@ async function reencode(blob, max = 1536, type = 'image/jpeg', q = 0.9) {
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
   return canvasBlob(c, type, q);
 }
-// a Blob the text plugin accepts: png/jpeg/webp, kept small
 async function visionBlob(n) {
   const r = await Blobs.get(n.data.blobId); if (!r) throw new Error(`The image data of ${P(n.id)} is missing.`);
   const b = r.blob;
@@ -1708,7 +1741,6 @@ const Vision = {
     return { score, reason: trunc(t.replace(/SCORE:\s*[1-5]\s*(\/\s*5)?/i, '').trim(), 160) };
   },
 };
-// background job: tag or rate many images, one AI call each
 JOB_KINDS.vision_batch = async (job, ctx) => {
   const a = job.args, st = job.state;
   st.i = st.i || 0; st.out = st.out || {}; st.errors = st.errors || [];
@@ -1774,7 +1806,6 @@ function folderImages(ref, ctx) {
   return { f, nodes: Images.inFolder(f.id, true).filter(n => !FS.inTrash(n.id) && (inGen || !Images.isGenerated(n))) };
 }
 
-// ── vision tools ────────────────────────────────────────────────────────────
 defTool({ name: 'vision.describe', toolset: 'vision', category: 'generate', summary: 'Look at ONE image and describe it, or answer a question about it.',
   args: [{ n: 'image', t: 'string', req: true }, { n: 'question', t: 'string' }], describe: a => a.image + (a.question ? ': ' + trunc(a.question, 40) : ''),
   async run(a, ctx) { const n = oneImage(a.image, ctx); return { summary: `${P(n.id)}:\n${await Vision.describe(n, a.question)}`, data: { images: [n.id] } }; } });
@@ -1805,9 +1836,6 @@ defTool({ name: 'gallery.rate', toolset: 'vision', category: 'write', summary: '
     return runVisionBatch('rate', ns, { projectId: ctx.projectId, intent: a.intent, where: a.images.length === 1 ? String(a.images[0]) : '' }, ctx);
   } });
 
-// ════════════════════════════════════════════════════════════════════════════
-// Phase 4 — writer + roleplay
-// ════════════════════════════════════════════════════════════════════════════
 const WRITER_RULES = 'Match the existing voice, tense, point of view and formatting. Do not add titles, notes or commentary.';
 function wordBoundaryTail(text, n) { const t = text.slice(-n); const i = t.search(/\s/); return i > 0 && i < 60 ? t.slice(i + 1) : t; }
 const Writer = {
@@ -1869,7 +1897,6 @@ const Writer = {
 };
 function docRef(ref, ctx) { const n = resolveCtx(ref, ctx); if (n.type !== 'doc') throw new Error(`${P(n.id)} is a ${n.type}, not a document.`); return n; }
 
-// ── roleplay ────────────────────────────────────────────────────────────────
 function charSheet(n) {
   const d = n.data || {};
   return [`## ${n.name}`, d.appearance && 'Appearance: ' + d.appearance, d.personality && 'Personality & voice: ' + d.personality, d.notes && 'Notes: ' + d.notes].filter(Boolean).join('\n');
@@ -1925,7 +1952,6 @@ const Roleplay = {
     };
     let f = fit();
     if (f.from > f.start) {
-      // fold older lines into the story summary so the recent part uses at most ~60% of the room
       let keep = history.length, used = 0;
       for (let i = history.length - 1; i >= f.start; i--) { const t = tk.get(history[i].id); if (used + t > f.avail * 0.6 && keep < history.length) break; used += t; keep = i; }
       keep = Math.max(keep, f.start + 1);
@@ -1990,7 +2016,6 @@ JOB_KINDS.rp_simulate = async (job, ctx) => {
   return { docId: doc.id, evaluation, turns: st.lines.length, summary: `${st.lines.length} turns saved to ${P(doc.id)}.\n\n${trunc(evaluation, 500)}` };
 };
 
-// ── writer tools ────────────────────────────────────────────────────────────
 defTool({ name: 'text.generate', toolset: 'writer', category: 'generate', summary: 'Generate free text from an instruction (optional start_with). With "into", the text is added to that document (created if missing).',
   args: [{ n: 'instruction', t: 'string', req: true }, { n: 'start_with', t: 'string' }, { n: 'into', t: 'string' }],
   describe: a => trunc(a.instruction, 50) + (a.into ? ' → ' + a.into : ''),
@@ -2015,7 +2040,6 @@ defTool({ name: 'doc.undo', toolset: 'writer', category: 'write', summary: 'Rest
   args: [{ n: 'doc', t: 'string', req: true }], describe: a => a.doc,
   async run(a, ctx) { const n = docRef(a.doc, ctx); const v = await Writer.undo(n); return { summary: `Restored ${P(n.id)} to the version from ${new Date(v.at).toLocaleString()} (${v.text.length} chars).`, open: n.id }; } });
 
-// ── roleplay tools ──────────────────────────────────────────────────────────
 defTool({ name: 'roleplay.start', toolset: 'roleplay', category: 'write', summary: 'Create a roleplay chat with bible characters (the user chats with them). persona = who the user plays.',
   args: [{ n: 'characters', t: 'array', req: true }, { n: 'scenario', t: 'string' }, { n: 'persona', t: 'string' }, { n: 'title', t: 'string' }],
   describe: a => a.characters.join(', '),
@@ -2054,10 +2078,6 @@ defTool({ name: 'roleplay.evaluate', toolset: 'roleplay', category: 'generate', 
     return { summary: await Roleplay.evaluate(chars, transcript), open: n.id };
   } });
 
-// ════════════════════════════════════════════════════════════════════════════
-// Phase 5 — comics
-// ════════════════════════════════════════════════════════════════════════════
-// comic: data {style, pages:[{id, layout, panels:[{id, scene, characters[], caption, dialogue, prompt, promptScene, imageId, candidates[]}]}]}
 const PAGE_W = 1080, PAGE_H = 1620;
 const LAYOUTS = {
   '1': { label: '1 panel', rects: [[0, 0, 1, 1]] },
@@ -2075,11 +2095,9 @@ const PANEL_EXTRA = 'This is a single comic book panel showing one clear moment 
 const emptyPanel = () => ({ id: uid('pn_'), scene: '', characters: [], caption: '', dialogue: '', prompt: '', promptScene: '', imageId: null, candidates: [] });
 const Comics = {
   rects(layout) { return (LAYOUTS[layout] || LAYOUTS['4']).rects; },
-  // panels beyond the layout are kept (so switching layouts loses nothing) but not shown
   visible(page) { return page.panels.slice(0, this.rects(page.layout).length); },
   fit(page) { while (page.panels.length < this.rects(page.layout).length) page.panels.push(emptyPanel()); return page; },
   newPage(layout = '4') { return this.fit({ id: uid('pg_'), layout: LAYOUTS[layout] ? layout : '4', panels: [] }); },
-  // panel rectangle in page pixels (margins + gutters), shared by the preview and the export
   box(layout, k) {
     const [fx, fy, fw, fh] = this.rects(layout)[k]; const M = 30, G = 18, iw = PAGE_W - 2 * M + G, ih = PAGE_H - 2 * M + G;
     return { x: Math.round(M - G / 2 + fx * iw + G / 2), y: Math.round(M - G / 2 + fy * ih + G / 2), w: Math.round(fw * iw - G), h: Math.round(fh * ih - G) };
@@ -2115,7 +2133,6 @@ const Comics = {
     });
     return lines.join('\n');
   },
-  // writes a Chroma prompt for one panel (kept until the scene changes)
   async promptFor(n, pn, { force } = {}) {
     if (pn.prompt && !force && pn.promptScene === pn.scene) return pn.prompt;
     if (!pn.scene.trim()) throw new Error('This panel has no scene description yet.');
@@ -2135,7 +2152,6 @@ const Comics = {
     pn.imageId = art.id; if (!pn.candidates.includes(imageId)) pn.candidates.unshift(imageId);
     await this.save(n); return art;
   },
-  // render one page to a canvas
   async render(n, p) {
     const pg = this.page(n, p); const c = document.createElement('canvas'); c.width = PAGE_W; c.height = PAGE_H;
     const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, PAGE_W, PAGE_H);
@@ -2243,7 +2259,6 @@ function newBatchFolder(projectId, label, batch) {
     return FS.create({ parentId: g.id, type: 'folder', name: `${stamp} ${label}`, data: { batch } });
   });
 }
-// draw panels: compose a prompt per panel (if needed), generate candidates, pick the first if the panel had no image
 JOB_KINDS.comic_draw = async (job, ctx) => {
   const a = job.args, st = job.state; st.done = st.done || []; st.errors = st.errors || []; st.items = st.items || [];
   const total = a.targets.length * a.count;
@@ -2264,7 +2279,7 @@ JOB_KINDS.comic_draw = async (job, ctx) => {
     const worker = async () => {
       while (todo.length && !ctx.cancelled()) {
         const i = todo.shift(); let r = null, err = null;
-        for (let k = 1; !r; k++) { // no retry limit; Stop ends it
+        for (let k = 1; !r; k++) {
           try { r = await ctx.race(T2I.generate({ prompt, negative: '', seed: -1, guidance: SETTINGS.imgGuidance || 7, resolution: res })); }
           catch (e) { err = e; if (ctx.cancelled() || !T2I.available()) break; await ctx.progress(st.items.length, total, `panel ${tag} failed; retrying (${k})…`); await sleepUnless(backoff(k), () => ctx.cancelled()); }
         }
@@ -2293,7 +2308,6 @@ function startComicDraw(n, targets, { count, recompose } = {}, extra = {}) {
 }
 function comicDrawJobs(comicId) { return [...Jobs.list.values()].filter(j => j.kind === 'comic_draw' && j.args?.comicId === comicId); }
 
-// ── comic tools ─────────────────────────────────────────────────────────────
 const comicArgs = [{ n: 'comic', t: 'string', req: true }];
 defTool({ name: 'comic.create', toolset: 'comic', category: 'write', summary: 'Create a comic in the current project (style = a bible style name or style text; layout 1, 2, 2v, 3, 3r, 4, 5 or 6).',
   args: [{ n: 'name', t: 'string', req: true }, { n: 'style', t: 'string' }, { n: 'pages', t: 'number' }, { n: 'layout', t: 'string' }],
@@ -2372,7 +2386,6 @@ defTool({ name: 'comic.export', toolset: 'comic', category: 'write', summary: 'R
     return { summary: `Exported ${out.length} page(s) to ${P(FS.get(out[0]).parentId)}.${st.drawn < st.panels ? ` ${st.panels - st.drawn} panel(s) are not drawn yet (shown grey).` : ''}`, open: out[0], data: { images: out } };
   } });
 
-// ── built-in rules ──────────────────────────────────────────────────────────
 const RULES = `You are the assistant inside "Studio", a creative workspace app for art, image prompts, writing, characters and comics. The user is on a phone: keep replies short and clear. Use simple markdown (bold, lists) only when it helps.
 
 # How to use tools
@@ -2418,7 +2431,6 @@ Assistant: <call>fs.list {"path": "Dragon"}</call>
   sessions/ (1 item)</result>
 Assistant: Your Dragon project has a docs folder with 3 documents and one chat session.`;
 
-// ── sessions ────────────────────────────────────────────────────────────────
 const Sessions = {
   async create(projectId, { title, profileId, kind } = {}) {
     const proj = FS.get(projectId); if (!proj || proj.type !== 'project') throw new Error('Sessions belong to a project.');
@@ -2435,7 +2447,6 @@ function latestSummary(session, path) {
   return null;
 }
 
-// ── context builder ─────────────────────────────────────────────────────────
 function renderStepsForModel(steps, compact) {
   const out = [];
   for (const st of steps || []) {
@@ -2502,7 +2513,6 @@ async function buildContext(session, amsg, { onActivity } = {}) {
   };
   let f = await fold();
   if (f.firstIncluded > 0 && f.msgs.length) {
-    // summarise enough old messages that recent history uses at most ~60% of the room
     const avail = budget - fixedTokens() - 300;
     let keepFrom = f.msgs.length, used = 0;
     for (let i = f.msgs.length - 1; i >= 0; i--) { const t = tokens(renderMsgForModel(f.msgs[i], true)); if (used + t > avail * 0.6 && keepFrom < f.msgs.length) break; used += t; keepFrom = i; }
@@ -2534,9 +2544,8 @@ async function summarise(prev, msgs) {
   return (prev ? prev + '\n' : '') + msgs.map(m => trunc(renderMsgForModel(m, true), 160)).join('\n');
 }
 
-// ── assistant engine ────────────────────────────────────────────────────────
-const RUNS = new Map();      // sessionId -> {stopped, handle}
-const APPROVALS = new Map(); // stepId -> resolve(decision)
+const RUNS = new Map();
+const APPROVALS = new Map();
 const Engine = {
   listeners: new Set(),
   emit(sessionId, msg) { this.listeners.forEach(f => { try { f(sessionId, msg); } catch (e) { console.error(e); } }); },
@@ -2616,7 +2625,6 @@ const Engine = {
       if (session.data.autoTitle && amsg.status === 'done') this.autoTitle(session).catch(e => console.warn(e));
     }
   },
-  // roleplay chats: the characters reply in plain text, no tools
   async runRoleplay(session, amsg) {
     if (RUNS.has(session.id)) { toast('A reply is already being written in this chat.', 'err'); return; }
     const run = { stopped: false, handle: {}, waiting: null }; RUNS.set(session.id, run);
@@ -2694,7 +2702,6 @@ const Engine = {
   },
 };
 
-// ── stop everything ─────────────────────────────────────────────────────────
 function busyCount() { return RUNS.size + Jobs.live.size + LLM.active.size + T2I.inflight; }
 function stopEverything() {
   const n = { chats: RUNS.size, jobs: Jobs.live.size, requests: LLM.active.size, images: T2I.inflight };
@@ -2705,7 +2712,6 @@ function stopEverything() {
   toast(parts.length ? 'Stopped ' + parts.join(', ') + (n.images ? `. ${n.images} image request${n.images > 1 ? 's' : ''} already sent will finish on the server but won't be saved.` : '.') : n.images ? `Image requests already sent will finish on the server but won't be saved.` : 'Nothing was running.');
 }
 
-// ── data: export / import / storage ─────────────────────────────────────────
 const Data = {
   async collect(scope, { images = true } = {}) {
     let nodes;
@@ -2764,7 +2770,6 @@ const Data = {
       if (d.kv) { if (d.kv.settings) { SETTINGS = { ...DEFAULT_SETTINGS, ...d.kv.settings }; await saveSettings(); } if (d.kv.grants) { GRANTS = d.kv.grants; await saveGrants(); } }
       await FS.load(); await ensureSystem(); return `Replaced everything with ${d.nodes.length} items and ${msgs.length} messages.`;
     }
-    // merge: keep both, new ids for clashes, unique names
     const idMap = new Map(); const msgMap = new Map();
     for (const n of d.nodes) idMap.set(n.id, FS.isSystem(n.id) ? n.id : (FS.nodes.has(n.id) ? uid(n.type.slice(0, 2) + '_') : n.id));
     for (const m of msgs) msgMap.set(m.id, Chat.msgs(m.sessionId).has(m.id) || FS.nodes.has(m.sessionId) ? uid('m_') : m.id);
@@ -2808,9 +2813,6 @@ async function storageReport() {
   return [est, `${blobCount} stored image${blobCount === 1 ? '' : 's'} (${imgs.length} image files; copies share data).`, ...[...per.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `- ${k}: ${fmtBytes(v)}`), `${FS.nodes.size} items, ${msgs.length} messages.`].filter(Boolean).join('\n');
 }
 
-// ── diagnostics (tool-protocol test with the real model) ────────────────────
-// Diagnostics: when the model looks something up first (as the rules ask), answer with these made-up
-// results and let it carry on, the way a real chat would.
 const DIAG_FILES = [
   ['/Demo/docs/the heist', 'doc, 2400 chars'], ['/Demo/docs/dragon notes', 'doc, 900 chars'], ['/Demo/docs/old notes', 'doc, 300 chars'],
   ['/Demo/throne room/', 'folder, 6 items'], ['/Demo/generations/2026-12-19 10.00 fire queen/', 'batch, 4 items'],
@@ -2864,22 +2866,19 @@ function diagInstruction(c, img, prior = c.prior || '') {
   return [RULES, '# Available tools\n' + tools.map(toolSig).join('\n'), '# Workspace\nCurrent project: /Demo\nThis chat session: /Demo/sessions/Test\nLast image batch: /Demo/generations/2026-12-19 10.00 fire queen (4 images)\nProjects: Demo, Fire Queen',
     '# Current turn\nUser: ' + c.user + (c.vision === 'chat' ? '\n[Attached image: /Demo/uploads/test]\n(The attached image /Demo/uploads/test is shown here:)\n' + IMAGE_MARK : '') + '\nAssistant: ' + prior, 'Continue the assistant\'s turn now: either write ONE <call>…</call>, or write the final reply to the user.'].join('\n\n');
 }
-// no time or retry limits: Perchance's AI is sometimes slow or fails a few times but usually gets there; Stop ends a run
 JOB_KINDS.diagnostics = async (job, ctx) => {
   job.state.results = (job.state.results || []).filter(Boolean);
   const total = DIAG_CASES.length, order = n => DIAG_CASES.findIndex(c => c.name === n);
   const done = new Set(job.state.results.map(r => r.name));
   const todo = DIAG_CASES.map((c, i) => i).filter(i => !done.has(DIAG_CASES[i].name));
-  // Perchance lets each user run a few requests at once; more than that just queue up on its server
   const width = clamp(Number(job.args?.parallel) || SETTINGS.diagParallel || 3, 1, 4);
   job.state.lives = {}; job.state.live = null;
   const runCase = async i => {
     const c = DIAG_CASES[i];
     const t0 = Date.now(); let raw = '', err = null, retries = 0, why = null, p = null, prior = c.prior || '';
-    const steps = []; // look-ups answered with made-up results before the final step
+    const steps = [];
     const multi = !c.plan && !c.rp && c.vision !== 'raw';
     const live = job.state.lives[i] = { i, name: c.name, started: t0, text: '' }; Jobs.emit(job);
-    // one model request (server errors are retried until it works), ended only by the Stop button
     const askOnce = async instr => {
       const handle = {}; let lastEmit = 0, watch = null; raw = '';
       try {
@@ -2903,7 +2902,7 @@ JOB_KINDS.diagnostics = async (job, ctx) => {
         err = await askOnce(instr);
         p = c.plan ? { text: raw } : parseOutput(raw);
         if (err || !multi || !p.call) break;
-        if (p.callError || p.call.args === null) { // a real chat answers with the error and lets the model fix its call
+        if (p.callError || p.call.args === null) {
           const t = findTool(p.call.name);
           steps.push({ call: `${p.call.name} (bad arguments: ${trunc(p.call.raw || '', 160)})`, raw });
           prior += `${prior ? '\n' : ''}<call>${p.call.raw || p.call.name}</call>\n<result tool="${p.call.name}">Error: ${p.callError || 'Invalid arguments.'}${t ? ' Usage: ' + toolSig(t) : ''}</result>\n`;
@@ -2927,7 +2926,7 @@ JOB_KINDS.diagnostics = async (job, ctx) => {
   };
   let next = 0;
   const worker = async k => {
-    await sleep(k * 400); // stagger the first requests a little
+    await sleep(k * 400);
     while (next < todo.length && !ctx.cancelled()) {
       const r = await runCase(todo[next++]);
       if (!r) break;
@@ -2944,15 +2943,11 @@ JOB_KINDS.diagnostics = async (job, ctx) => {
   return { pass, total };
 };
 
-// ════════════════════════════════════════════════════════════════════════════
-// UI
-// ════════════════════════════════════════════════════════════════════════════
-// ── modals ──────────────────────────────────────────────────────────────────
 const Modal = {
   open({ title, body, foot, onClose, wide }) {
     const close = () => { bd.remove(); onClose && onClose(); };
     const sheet = h('div', { class: 'sheet', style: wide ? { maxWidth: '760px' } : null, onclick: e => e.stopPropagation() },
-      h('div', { class: 'sheet-head' }, h('div', { class: 't' }, title || ''), h('button', { class: 'ghost icon', onclick: close, 'aria-label': 'Close' }, '✕')),
+      h('div', { class: 'sheet-head' }, h('div', { class: 't' }, title || ''), h('button', { class: 'ghost icon', onclick: close, 'aria-label': 'Close' }, icon('x'))),
       h('div', { class: 'sheet-body' }, body), foot ? h('div', { class: 'sheet-foot' }, foot) : null);
     const bd = h('div', { class: 'backdrop', onclick: close }, sheet);
     $('#modal-root').append(bd);
@@ -2961,8 +2956,9 @@ const Modal = {
   },
   menu(title, items) {
     let m;
-    const body = h('div', null, items.filter(Boolean).map(it => h('div', { class: 'menu-item' + (it.danger ? ' danger' : ''), onclick: () => { m.close(); it.onClick(); } },
-      h('span', { class: 'dim', style: { width: '18px', textAlign: 'center' } }, it.icon || ''), it.label)));
+    const body = h('div', null, items.filter(Boolean).map(it => it.sep ? h('div', { class: 'menu-sep' }) : it.section ? h('div', { class: 'sec' }, it.section)
+      : h('div', { class: 'menu-item' + (it.danger ? ' danger' : ''), onclick: () => { m.close(); it.onClick(); } },
+        h('span', { class: 'mi' }, it.tile || glyph(it.icon)), h('span', { class: 'grow' }, it.label), it.meta ? h('span', { class: 'dim', style: { fontSize: '12px' } }, it.meta) : null)));
     m = this.open({ title, body }); return m;
   },
   prompt({ title, label, value = '', placeholder = '', multiline, okLabel = 'OK' }) {
@@ -2984,7 +2980,6 @@ const Modal = {
         onClose: () => { if (!done) res(false); } });
     });
   },
-  // folder picker → node id or null
   pickFolder(title, { exclude = [] } = {}) {
     return new Promise(res => {
       let done = false; const ex = new Set(exclude);
@@ -2993,7 +2988,7 @@ const Modal = {
         for (const c of FS.children(id)) {
           if (!FS.isContainer(c) || c.id === 'trash' || ex.has(c.id)) continue;
           rows.push(h('div', { class: 'menu-item', style: { paddingLeft: (12 + depth * 16) + 'px' }, onclick: () => { done = true; m.close(); res(c.id); } },
-            h('span', { class: 'dim' }, TYPE_ICON[c.type]), c.name));
+            h('span', { class: 'mi' }, typeIcon(c)), c.name));
           walk(c.id, depth + 1);
         }
       };
@@ -3003,7 +2998,6 @@ const Modal = {
   },
 };
 
-// ── router / chrome ─────────────────────────────────────────────────────────
 const SCREENS = {};
 const UI = {
   view: null, stack: [], lastContext: '', ctxStats: new Map(), pendingContext: null,
@@ -3012,13 +3006,16 @@ const UI = {
     if (this.view && !replace && !noPush) this.stack.push(this.view);
     if (this.stack.length > 50) this.stack.shift();
     this.view = view; this.select = { on: false, ids: new Set() };
-    closeDrawer(); this.render();
+    const pr = view.id && FS.get(view.id) ? FS.projectOf(view.id) : null;
+    if (pr && SETTINGS.currentProjectId !== pr.id) { SETTINGS.currentProjectId = pr.id; saveSettings(); }
+    this.render();
   },
-  back() { const v = this.stack.pop(); if (v) { this.view = v; this.select = { on: false, ids: new Set() }; this.render(); } else openDrawer(); },
+  tab(view) { this.stack = []; this.go(view, { noPush: true }); },
+  back() { const v = this.stack.pop(); if (v) { this.view = v; this.select = { on: false, ids: new Set() }; this.render(); } else if (this.view?.screen !== 'home') this.tab({ screen: 'home' }); },
   render() {
     if (this.cleanup) { try { this.cleanup(); } catch (e) { } this.cleanup = null; }
     let v = this.view;
-    if (v && v.id && !FS.get(v.id)) { v = this.view = { screen: 'files', id: 'root' }; }
+    if (v && v.id && !FS.get(v.id)) { v = this.view = { screen: 'home' }; }
     const scr = SCREENS[v.screen];
     const main = $('#main'); main.innerHTML = '';
     if (v.screen !== 'chat') { try { this.lastContext = scr.context ? scr.context(v) : ''; } catch (e) { } }
@@ -3028,26 +3025,31 @@ const UI = {
   refreshChrome() {
     const v = this.view; if (!v) return; const scr = SCREENS[v.screen];
     const t = scr.title ? scr.title(v) : { t1: 'Studio', t2: '' };
-    $('#tb-t1').textContent = t.t1 || 'Studio'; $('#tb-t2').textContent = t.t2 || '';
+    const tab = TAB_OF[v.screen]; const root = !!tab && !this.stack.length;
+    $('#tb-back').style.display = root ? 'none' : ''; $('#tb-proj').style.display = root ? '' : 'none';
+    $('#tb-t1').textContent = root ? '' : t.t1 || 'Studio'; $('#tb-t2').textContent = root ? '' : t.t2 || '';
+    if (root) drawProjPill();
     const perm = $('#tb-perm');
-    if (v.screen === 'chat' && FS.get(v.id) && !Sessions.isRoleplay(FS.get(v.id))) { const mode = Perm.mode(FS.get(v.id)); perm.style.display = ''; perm.textContent = mode === 'auto' ? 'Auto' : mode === 'ask' ? 'Ask' : 'Custom'; perm.className = 'ghost' + (mode === 'auto' ? '' : ' ask'); }
+    if (v.screen === 'chat' && FS.get(v.id) && !Sessions.isRoleplay(FS.get(v.id))) { const mode = Perm.mode(FS.get(v.id)); perm.style.display = ''; perm.textContent = mode === 'auto' ? 'Auto' : mode === 'ask' ? 'Ask' : 'Custom'; perm.className = mode === 'auto' ? '' : 'ask'; }
     else perm.style.display = 'none';
-    renderDrawer();
+    $('#tb-search').style.display = v.screen === 'chat' ? 'none' : '';
+    drawBnav(tab);
   },
-  contextFor() { // what to attach when the user taps "Ask assistant"
+  contextFor() {
     const v = this.view; const scr = SCREENS[v.screen];
     return scr.context ? scr.context(v) : '';
   },
 };
-function openDrawer() { renderDrawer(); document.body.classList.add('drawer-open'); }
-function closeDrawer() { document.body.classList.remove('drawer-open'); }
-$('#tb-menu').onclick = openDrawer;
-$('#drawer-backdrop').onclick = closeDrawer;
+$('#tb-back').append(icon('back')); $('#tb-back').onclick = () => UI.back();
+$('#tb-proj').onclick = () => projectSheet();
+$('#tb-search').append(icon('search')); $('#tb-search').onclick = () => searchSheet();
+$('#tb-more').append(icon('more'));
+$('#tb-stop').prepend(icon('stop', { cls: 'sm' }));
 $('#tb-title').onclick = () => { const v = UI.view; if (v?.screen === 'chat') UI.go({ screen: 'session', id: v.id }); };
 $('#tb-stop').onclick = () => stopEverything();
 setInterval(() => { const b = $('#tb-stop'); if (!b) return; const on = busyCount() > 0; if ((b.style.display !== 'none') !== on) b.style.display = on ? '' : 'none'; }, 400);
 $('#tb-perm').onclick = () => { const v = UI.view; if (v?.screen === 'chat') permMenu(FS.get(v.id)); };
-$('#tb-more').onclick = () => { const scr = SCREENS[UI.view.screen]; const items = scr.more ? scr.more(UI.view) : []; Modal.menu('Menu', [...items, { icon: '⚙', label: 'Settings', onClick: () => UI.go({ screen: 'settings' }) }]); };
+$('#tb-more').onclick = () => { const scr = SCREENS[UI.view.screen]; const items = scr.more ? scr.more(UI.view) : []; Modal.menu('Menu', [...items, items.length && { sep: true }, { icon: '⚙', label: 'Settings', onClick: () => UI.go({ screen: 'settings' }) }]); };
 function openNode(id) {
   const n = FS.get(id); if (!n) return toast('That item no longer exists.', 'err');
   if (n.type === 'session') return UI.go({ screen: 'chat', id });
@@ -3089,45 +3091,151 @@ async function askAssistant(projectId, context, images) {
   UI.go({ screen: 'chat', id: s.id });
 }
 
-// ── drawer ──────────────────────────────────────────────────────────────────
-function renderDrawer() {
-  const d = $('#drawer'); d.innerHTML = '';
-  const v = UI.view || {};
-  const item = (icon, label, onClick, { active, sub, meta } = {}) => h('div', { class: 'dr-item' + (active ? ' active' : '') + (sub ? ' dr-sub' : ''), onclick: onClick },
-    h('span', { class: 'ic' }, icon), h('span', { class: 'grow ellipsis' }, label), meta ? h('span', { class: 'dim', style: { fontSize: '11px' } }, meta) : null);
-  const running = [...Jobs.list.values()].filter(j => j.status === 'running').length;
-  const body = h('div', { class: 'dr-body' });
-  body.append(h('div', { class: 'dr-sec' }, 'Projects'));
-  const curProj = v.id ? FS.projectOf(v.id) : null;
-  for (const p of FS.projects()) {
-    const open = UI.expanded.has(p.id) || curProj?.id === p.id;
-    body.append(item(open ? '▾' : '▸', p.name, () => { if (UI.expanded.has(p.id)) UI.expanded.delete(p.id); else UI.expanded.add(p.id); renderDrawer(); }, { meta: sessionsOf(p.id).length ? String(sessionsOf(p.id).length) : '' }));
-    if (open) {
-      body.append(item('+', 'New chat', () => newSession(p.id), { sub: true }));
-      body.append(item('☻', 'New roleplay', () => { closeDrawer(); newRoleplayFlow(p.id); }, { sub: true }));
-      for (const s of sessionsOf(p.id).slice(0, 12)) body.append(item(Engine.isRunning(s.id) ? '◌' : Sessions.isRoleplay(s) ? '☻' : '✦', s.name, () => UI.go({ screen: 'chat', id: s.id }), { sub: true, active: v.screen === 'chat' && v.id === s.id }));
-      body.append(item('◩', 'Image studio', () => UI.go({ screen: 'studio', id: p.id }), { sub: true, active: v.screen === 'studio' && v.id === p.id, meta: generationJobs(p.id).some(j => j.status === 'running') ? 'running' : '' }));
-      body.append(item('▦', 'Gallery', () => UI.go({ screen: 'gallery', id: p.id }), { sub: true, active: v.screen === 'gallery' && v.id === p.id }));
-      body.append(item('▥', 'Comics', () => comicsFolderOpen(p.id), { sub: true, active: ['comic', 'panel'].includes(v.screen) && FS.projectOf(v.id)?.id === p.id }));
-      body.append(item('☻', 'Bible', () => UI.go({ screen: 'biblelist', id: p.id }), { sub: true, active: v.screen === 'biblelist' && v.id === p.id }));
-      body.append(item('▸', 'Files', () => UI.go({ screen: 'files', id: p.id }), { sub: true, active: v.screen === 'files' && v.id === p.id }));
-      body.append(item('◆', 'Project settings', () => UI.go({ screen: 'project', id: p.id }), { sub: true, active: v.screen === 'project' && v.id === p.id }));
-    }
-  }
-  body.append(item('+', 'New project', newProjectFlow));
-  body.append(h('div', { class: 'dr-sec' }, 'Workspace'));
-  body.append(item('▤', 'All files', () => UI.go({ screen: 'files', id: 'root' }), { active: v.screen === 'files' && v.id === 'root' }));
-  body.append(item('▦', 'Gallery (all projects)', () => UI.go({ screen: 'gallery', id: 'root' }), { active: v.screen === 'gallery' && v.id === 'root' }));
-  body.append(item('▣', 'Library', () => UI.go({ screen: 'files', id: 'library' }), { active: v.screen === 'files' && v.id === 'library' }));
-  body.append(item('☻', 'Library bible', () => UI.go({ screen: 'biblelist', id: 'library' }), { sub: true, active: v.screen === 'biblelist' && v.id === 'library' }));
-  body.append(item('⌫', 'Trash', () => UI.go({ screen: 'files', id: 'trash' }), { active: v.screen === 'files' && v.id === 'trash', meta: FS.children('trash').length ? String(FS.children('trash').length) : '' }));
-  body.append(item('◌', 'Jobs', () => UI.go({ screen: 'jobs' }), { active: v.screen === 'jobs', meta: running ? running + ' running' : '' }));
-  body.append(item('⚙', 'Settings', () => UI.go({ screen: 'settings' }), { active: v.screen === 'settings' }));
-  body.append(item('✓', 'Diagnostics', () => UI.go({ screen: 'diagnostics' }), { active: v.screen === 'diagnostics' }));
-  d.append(h('div', { class: 'dr-head' }, h('span', { class: 'accent' }, '◆'), h('span', { class: 'grow' }, 'Studio'), h('span', { class: 'dim', style: { fontSize: '11px' } }, 'v' + APP_VERSION)), body);
+const TAB_OF = { home: 'home', biblelist: 'home', chats: 'chats', files: 'files', gallery: 'gallery' };
+function curProjectId() {
+  const v = UI.view; const fromView = v?.id && FS.get(v.id) ? FS.projectOf(v.id) : null; if (fromView) return fromView.id;
+  const c = FS.get(SETTINGS.currentProjectId); if (c && c.type === 'project' && !FS.inTrash(c.id)) return c.id;
+  return FS.projects()[0]?.id || null;
+}
+const AV_COLORS = ['#0078d4', '#8a5cd1', '#c24f7a', '#2f8f6b', '#b8742a', '#3f7fbf', '#9c5a3c'];
+function projAv(p) { let x = 0; for (const ch of p.name) x = (x * 31 + ch.charCodeAt(0)) >>> 0; return h('span', { class: 'pav', style: { background: AV_COLORS[x % AV_COLORS.length] } }, (p.name.trim()[0] || '?').toUpperCase()); }
+function drawProjPill() {
+  const b = $('#tb-proj'); const p = FS.get(curProjectId()); b.innerHTML = '';
+  b.append(p ? projAv(p) : h('span', { class: 'pav', style: { background: 'var(--accent-bg)' } }, 'S'), h('span', { class: 'nm' }, p ? p.name : 'Studio'), icon('down', { cls: 'sm' }));
+}
+function drawBnav(tab) {
+  const nav = $('#bnav'); nav.classList.toggle('on', !!tab); nav.innerHTML = ''; if (!tab) return;
+  const pid = curProjectId();
+  const t = (key, ic, label, view) => h('button', { class: 'tab' + (tab === key ? ' on' : ''), onclick: () => UI.tab(view) }, icon(ic), label);
+  nav.append(t('home', 'home', 'Home', { screen: 'home' }), t('chats', 'chat', 'Chats', { screen: 'chats', id: pid || undefined }),
+    h('button', { class: 'fab', 'aria-label': 'Create', onclick: () => createSheet() }, icon('plus')),
+    t('files', 'folder', 'Files', { screen: 'files', id: pid || 'root' }), t('gallery', 'gallery', 'Gallery', { screen: 'gallery', id: pid || 'root' }));
+}
+function projectSheet() {
+  const cur = curProjectId();
+  const switchTo = id => {
+    SETTINGS.currentProjectId = id; saveSettings();
+    const scr = UI.view?.screen; UI.tab(['chats', 'files', 'gallery'].includes(scr) ? { screen: scr, id } : { screen: 'home' });
+  };
+  const running = [...Jobs.list.values()].filter(j => j.status === 'running').length; const inTrash = FS.children('trash').length;
+  Modal.menu('Studio · v' + APP_VERSION, [
+    { section: 'Projects' },
+    ...FS.projects().map(p => ({ tile: projAv(p), label: p.name, meta: p.id === cur ? 'current' : '', onClick: () => switchTo(p.id) })),
+    { icon: '+', label: 'New project', onClick: newProjectFlow },
+    cur && { icon: '◆', label: 'Project settings', onClick: () => UI.go({ screen: 'project', id: cur }) },
+    { sep: true }, { section: 'Workspace' },
+    { icon: '▤', label: 'All files', onClick: () => UI.go({ screen: 'files', id: 'root' }) },
+    { icon: '▣', label: 'Library', onClick: () => UI.go({ screen: 'files', id: 'library' }) },
+    { icon: 'book', label: 'Library bible', onClick: () => UI.go({ screen: 'biblelist', id: 'library' }) },
+    { icon: '▦', label: 'Gallery (all projects)', onClick: () => UI.go({ screen: 'gallery', id: 'root' }) },
+    { icon: 'activity', label: 'Jobs', meta: running ? running + ' running' : '', onClick: () => UI.go({ screen: 'jobs' }) },
+    { icon: '⌫', label: 'Trash', meta: inTrash ? String(inTrash) : '', onClick: () => UI.go({ screen: 'files', id: 'trash' }) },
+    { icon: 'flask', label: 'Diagnostics', onClick: () => UI.go({ screen: 'diagnostics' }) },
+    { icon: '⚙', label: 'Settings', onClick: () => UI.go({ screen: 'settings' }) },
+  ]);
+}
+async function ensureProjectId() { return curProjectId() || (await Projects.create('Sandbox')).id; }
+async function newDocFlow(pid) {
+  const t = await Modal.prompt({ title: 'New document', label: 'Name', placeholder: 'e.g. Chapter 1' }); if (!t || !t.trim()) return;
+  try { const d = await FS.create({ parentId: pid, type: 'doc', name: t.trim(), data: { text: '' } }); openNode(d.id); } catch (e) { toast(e.message, 'err'); }
+}
+async function newFolderFlow(pid) {
+  const t = await Modal.prompt({ title: 'New folder', label: 'Name' }); if (!t || !t.trim()) return;
+  try { const f = await FS.create({ parentId: pid, type: 'folder', name: t.trim() }); UI.go({ screen: 'files', id: f.id }); } catch (e) { toast(e.message, 'err'); }
+}
+function createTiles(done, extra = []) {
+  const go = fn => async () => { done && done(); fn(await ensureProjectId()); };
+  const tile = ([ic, color, t, d, fn]) => h('button', { class: 'tilebtn', onclick: go(fn) }, tintTile(ic, color, false), h('span', null, h('span', { class: 't' }, t), h('span', { class: 'd' }, d)));
+  return h('div', { class: 'tiles' }, [
+    ['chat', '#4fc1ff', 'Chat', 'Ask the assistant', id => newSession(id)],
+    ['image', '#c586c0', 'Images', 'Prompt → pictures', id => UI.go({ screen: 'studio', id })],
+    ['doc', '#4ec9b0', 'Writer', 'Stories, notes', id => newDocFlow(id)],
+    ['comic', '#e8a87c', 'Comics', 'Plan, draw, letter', id => newComicFlow(id)],
+    ['users', '#f28b9b', 'Roleplay', 'Chat as characters', id => newRoleplayFlow(id)],
+    ['book', '#dcdcaa', 'Bible', 'Characters, styles', id => UI.go({ screen: 'biblelist', id })],
+    ...extra].map(tile));
+}
+function createSheet() {
+  let m; const p = FS.get(curProjectId());
+  m = Modal.open({ title: 'Create' + (p ? ' in ' + p.name : ''), body: createTiles(() => m.close(), [
+    ['user', '#f28b9b', 'Character', 'A bible entry', id => newBibleFlow(id, 'character')],
+    ['folder', '#dcb67a', 'Folder', 'In this project', id => newFolderFlow(id)],
+    ['upload', '#9cdcfe', 'Upload', 'Images from device', id => uploadFlow(id)],
+    ['project', '#4daafc', 'Project', 'A new workspace', () => newProjectFlow()]]) });
+}
+function searchSheet() {
+  const input = h('input', { type: 'search', placeholder: 'Search names and tags…' }); const res = h('div', { style: { marginTop: '8px' } }); let m;
+  const draw = () => {
+    res.innerHTML = ''; const q = norm(input.value);
+    if (!q) { res.append(h('div', { class: 'hint' }, 'Finds files, chats, images and bible entries in every project and the Library.')); return; }
+    const hits = [...FS.nodes.values()].filter(n => !['root', 'trash'].includes(n.id) && !FS.inTrash(n.id) && (norm(n.name).includes(q) || (n.tags || []).some(t => norm(t).includes(q))))
+      .sort((a, b) => (b.updated || 0) - (a.updated || 0)).slice(0, 40);
+    if (!hits.length) res.append(h('div', { class: 'empty' }, 'Nothing found.'));
+    for (const n of hits) res.append(h('div', { class: 'menu-item', onclick: () => { m.close(); openNode(n.id); } }, h('span', { class: 'mi' }, typeIcon(n)),
+      h('div', { class: 'grow', style: { minWidth: 0 } }, h('div', { class: 'ellipsis' }, n.name), h('div', { class: 'dim ellipsis', style: { fontSize: '12px' } }, P(n.parentId)))));
+  };
+  input.addEventListener('input', draw);
+  m = Modal.open({ title: 'Search', body: h('div', null, input, res) }); draw(); setTimeout(() => input.focus(), 50);
 }
 
-// ── chat screen ─────────────────────────────────────────────────────────────
+function runningBanners() {
+  const out = [];
+  const ban = (tile, title, sub, pct, onOpen, onStop) => h('div', { class: 'jobban', onclick: onOpen }, tile,
+    h('div', { class: 'grow', style: { minWidth: 0 } }, h('div', { class: 'ellipsis', style: { color: 'var(--fg2)', fontWeight: 600 } }, title), h('div', { class: 'dim ellipsis', style: { fontSize: '12px' } }, sub),
+      pct != null ? h('div', { class: 'progress' }, h('div', { style: { width: pct + '%' } })) : null),
+    h('button', { class: 'small danger', onclick: e => { e.stopPropagation(); onStop(); } }, 'Stop'));
+  for (const sid of RUNS.keys()) { const s = FS.get(sid); if (!s || !Engine.isRunning(sid)) continue; out.push(ban(typeTile(s), s.name, 'Assistant is working…', null, () => UI.go({ screen: 'chat', id: sid }), () => Engine.stop(sid))); }
+  for (const j of Jobs.list.values()) if (j.status === 'running') {
+    const pr = j.progress || {}; const pct = pr.total ? Math.round(pr.done / pr.total * 100) : 0;
+    out.push(ban(tintTile('activity', '#4daafc'), j.title, `${pr.total ? pr.done + ' / ' + pr.total : 'running'}${pr.label ? ' · ' + pr.label : ''}`, pct, () => UI.go({ screen: 'jobs' }), () => Jobs.cancel(j.id)));
+  }
+  return out;
+}
+function nodeRow(n, { onMore } = {}) {
+  return h('div', { class: 'li', onclick: () => openNode(n.id) }, typeTile(n),
+    h('div', { class: 'grow' }, h('div', { class: 'nm ellipsis' }, n.name), h('div', { class: 'meta ellipsis' }, nodeMeta(n))),
+    n.type === 'session' && Engine.isRunning(n.id) ? h('span', { class: 'spin' }) : null,
+    onMore ? h('button', { class: 'ghost icon', 'aria-label': 'More', onclick: e => { e.stopPropagation(); onMore(); } }, icon('dots')) : icon('right', { cls: 'sm dim' }));
+}
+function liveRegion(el, draw, keyFn) {
+  let key = null; const run = () => { const k = keyFn(); if (k === key) return; key = k; el.innerHTML = ''; el.append(...[draw()].flat().filter(Boolean)); };
+  const lis = () => run(); Jobs.listeners.add(lis); Engine.listeners.add(lis);
+  UI.cleanup = (prev => () => { prev && prev(); Jobs.listeners.delete(lis); Engine.listeners.delete(lis); })(UI.cleanup);
+  run(); return el;
+}
+const runKey = () => [...RUNS.keys()].filter(id => Engine.isRunning(id)).join(',') + '|' + [...Jobs.list.values()].filter(j => j.status === 'running').map(j => j.id + ':' + j.progress?.done + ':' + j.progress?.label).join(',');
+SCREENS.home = {
+  title() { return { t1: 'Home', t2: FS.get(curProjectId())?.name || '' }; },
+  context() { const pid = curProjectId(); return pid ? `Home screen of project ${P(pid)}` : 'Home screen'; },
+  more() { const pid = curProjectId(); return pid ? [{ icon: '◆', label: 'Project settings', onClick: () => UI.go({ screen: 'project', id: pid }) }, { icon: '✦', label: 'Ask the assistant about this project', onClick: () => askAssistant(pid, `Project ${P(pid)}`) }] : []; },
+  render(v, main) {
+    const pid = curProjectId();
+    const ban = liveRegion(h('div'), runningBanners, runKey);
+    const parts = [ban];
+    if (!pid) parts.push(h('div', { class: 'card' }, h('div', { style: { marginBottom: '10px' } }, 'No projects yet. A project holds chats, images, documents and comics.'), h('button', { class: 'primary', onclick: newProjectFlow }, icon('plus'), 'New project')));
+    else {
+      const recent = FS.descendants(pid).filter(n => ['session', 'doc', 'comic'].includes(n.type)).sort((a, b) => (b.data?.lastActive || b.updated) - (a.data?.lastActive || a.updated)).slice(0, 4);
+      if (recent.length) parts.push(h('div', { class: 'sec' }, 'Continue'), h('div', { class: 'list' }, recent.map(n => nodeRow(n))));
+    }
+    parts.push(h('div', { class: 'sec' }, 'Create'), createTiles());
+    parts.push(h('div', { class: 'hint', style: { textAlign: 'center', marginTop: '18px' } }, 'Studio v' + APP_VERSION + ' · tap the project name to switch'));
+    screenWrap(main, parts);
+  },
+};
+SCREENS.chats = {
+  title(v) { return { t1: 'Chats', t2: FS.get(v.id)?.name || '' }; },
+  context(v) { return v.id ? `Chat list of ${P(v.id)}` : 'Chat list'; },
+  more(v) { return v.id ? [{ icon: '◆', label: 'Project settings', onClick: () => UI.go({ screen: 'project', id: v.id }) }, { icon: '▸', label: 'Project files', onClick: () => UI.go({ screen: 'files', id: v.id }) }] : []; },
+  render(v, main) {
+    const pid = v.id && FS.get(v.id)?.type === 'project' ? v.id : curProjectId();
+    if (!pid) { screenWrap(main, h('div', { class: 'empty' }, 'No projects yet.'), h('button', { class: 'primary', onclick: newProjectFlow }, icon('plus'), 'New project')); return; }
+    const list = liveRegion(h('div', { class: 'list' }), () => { const ss = sessionsOf(pid); return ss.length ? ss.map(s => nodeRow(s, { onMore: () => itemMenu(s) })) : h('div', { class: 'empty' }, 'No chats in this project yet.'); }, runKey);
+    screenWrap(main, h('div', { class: 'row', style: { marginBottom: '12px' } },
+      h('button', { class: 'primary grow', onclick: () => newSession(pid) }, icon('plus'), 'New chat'),
+      h('button', { class: 'grow', onclick: () => newRoleplayFlow(pid) }, icon('users'), 'New roleplay')), list);
+  },
+};
+
 UI.openCards = new Set();
 const STEP_ICON = { ok: '✓', error: '✗', running: '◌', pending: '◌', approved: '◌', awaiting: '?', declined: '⊘', cancelled: '⊘' };
 const STEP_CLS = { ok: 'st-ok', error: 'st-err', declined: 'st-err', cancelled: 'st-err', awaiting: 'st-wait' };
@@ -3178,7 +3286,6 @@ function branchSwitch(session, m) {
   return h('span', { class: 'branch' }, h('button', { class: 'ghost small', disabled: busy || i === 0, onclick: () => go(-1) }, '‹'), `${i + 1}/${sibs.length}`, h('button', { class: 'ghost small', disabled: busy || i === sibs.length - 1, onclick: () => go(1) }, '›'));
 }
 function copyText(t, done = 'Copied') {
-  // the clipboard API can be blocked inside Perchance's iframe: fall back to execCommand, then to a box to copy by hand
   const legacy = () => { const ta = h('textarea', { value: t, style: { position: 'fixed', top: '0', left: '0', opacity: '0' } }); document.body.append(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { } ta.remove(); return ok; };
   const manual = () => { const ta = h('textarea', { rows: 12, value: t, readonly: true }); Modal.open({ title: 'Copy this text', body: [h('div', { class: 'hint' }, 'Copying was blocked here. Long-press the text, Select all, Copy.'), ta] }); setTimeout(() => { ta.focus(); ta.select(); }, 50); };
   (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast(done), () => { if (legacy()) toast(done); else manual(); });
@@ -3222,12 +3329,12 @@ function renderAssistantMsg(session, m) {
   const foot = h('div', { class: 'msg-foot' });
   if (!running) {
     foot.append(branchSwitch(session, m) || '',
-      h('button', { onclick: () => copyText(assistantText(m)) }, 'Copy'),
-      h('button', { onclick: () => Engine.regenerate(session, m) }, '↻ Retry'),
-      h('button', { onclick: () => Modal.menu('Reply', [
+      ib('copy', 'Copy', () => copyText(assistantText(m)), ''),
+      ib('retry', 'Retry', () => Engine.regenerate(session, m), ''),
+      ib('dots', 'More', () => Modal.menu('Reply', [
         { icon: '★', label: m.pinned ? 'Unpin' : 'Pin (always kept in context)', onClick: async () => { m.pinned = !m.pinned; await Chat.put(m); chatView?.renderAll(); } },
         { icon: '✕', label: 'Delete this reply', danger: true, onClick: async () => { await Chat.deleteBranch(session, m.id); chatView?.renderAll(); } },
-      ]) }, '⋯'));
+      ]), ''));
     if (m.pinned) foot.prepend(h('span', { class: 'yellow' }, '★'));
   }
   return h('div', { class: 'msg assistant', 'data-id': m.id }, body, status.childNodes.length ? status : null, foot);
@@ -3255,8 +3362,8 @@ SCREENS.chat = {
     const layer = h('div', { id: 'layerbar' });
     const rp = Sessions.isRoleplay(s);
     const ta = h('textarea', { rows: 1, placeholder: rp ? `Reply as ${Roleplay.persona(s).name}… (*actions* in asterisks)` : 'Message the assistant…' });
-    const sendBtn = h('button', { class: 'primary send' }, 'Send');
-    const clipBtn = h('button', { class: 'icon', style: { minHeight: '40px' }, 'aria-label': 'Attach image' }, '📎');
+    const sendBtn = h('button', { class: 'primary send round', 'aria-label': 'Send' }, icon('send'));
+    const clipBtn = h('button', { class: 'round attachbtn', 'aria-label': 'Attach image' }, icon('clip'));
     UI.pendingImages = UI.pendingImages || new Map();
     const pend = () => (UI.pendingImages.get(s.id) || []).filter(id => FS.get(id)?.type === 'image');
     const setPend = ids => { UI.pendingImages.set(s.id, [...new Set(ids)].slice(0, 4)); renderAttach(); };
@@ -3264,30 +3371,27 @@ SCREENS.chat = {
       { icon: '⤒', label: 'From this device…', onClick: () => pickDeviceImages(FS.projectOf(s.id)?.id, ids => setPend([...pend(), ...ids])) },
       { icon: '▦', label: 'From your files…', onClick: () => pickImagesModal(FS.projectOf(s.id)?.id, ids => setPend([...pend(), ...ids])) },
     ]);
-    const attach = h('div', { class: 'attach' }); const meter = h('div', { class: 'meter' });
-    const composer = h('div', { id: 'composer' }, h('div', { style: { maxWidth: '760px', margin: '0 auto' } }, meter, attach), h('div', { class: 'inrow' }, rp ? null : clipBtn, ta, sendBtn));
-    main.append(h('div', { id: 'chat' }, layer, msgs, composer));
+    const attach = h('div', { class: 'attach' });
+    const prefill = t => { ta.value = t; ta.dispatchEvent(new Event('input')); ta.focus(); try { ta.setSelectionRange(t.length, t.length); } catch (e) { } };
+    const chip = (ic, label, fn) => h('button', { class: 'chip', onclick: fn }, icon(ic, { cls: 'sm' }), label);
+    const tools = rp ? null : h('div', { class: 'tools' },
+      chip('image', 'Image', () => prefill('Make an image of ')), chip('pen', 'Write', () => prefill('Write a document called ')),
+      chip('comic', 'Comic', () => prefill('Plan a comic about ')), chip('users', 'Roleplay', () => newRoleplayFlow(FS.projectOf(s.id)?.id)),
+      chip('star', 'Remember', () => prefill('Remember that ')));
+    const composer = h('div', { id: 'composer' }, tools, h('div', { style: { maxWidth: '760px', margin: '0 auto' } }, attach), h('div', { class: 'inrow' }, rp ? null : clipBtn, ta, sendBtn));
+    main.append(h('div', { id: 'chat' }, rp ? layer : null, msgs, composer));
     const nearBottom = () => msgs.scrollTop + msgs.clientHeight >= msgs.scrollHeight - 90;
     const toBottom = () => { msgs.scrollTop = msgs.scrollHeight; };
     const renderLayer = () => {
       layer.innerHTML = ''; const prof = profOf(s); const proj = FS.projectOf(s.id);
       if (rp) {
         const chars = Roleplay.chars(s);
-        layer.append(...chars.map(c => h('span', { class: 'chip on', onclick: () => openNode(c.id) }, '☻ ' + c.name)),
+        layer.append(...chars.map(c => h('span', { class: 'chip on', onclick: () => openNode(c.id) }, icon('user', { cls: 'sm' }), c.name)),
           chars.length ? '' : h('span', { class: 'chip red', onclick: () => UI.go({ screen: 'session', id: s.id }) }, 'no characters'),
           h('span', { class: 'chip', onclick: () => UI.go({ screen: 'session', id: s.id }) }, 'you: ' + Roleplay.persona(s).name),
-          h('span', { class: 'chip' + (s.data.rp?.scenario ? ' on' : ''), onclick: () => UI.go({ screen: 'session', id: s.id }) }, 'scenario' + (s.data.rp?.scenario ? ' ✓' : ' –')));
-        return;
+          h('span', { class: 'chip' + (s.data.rp?.scenario ? ' on' : ''), onclick: () => UI.go({ screen: 'session', id: s.id }) }, 'scenario' + (s.data.rp?.scenario ? ' ✓' : ' –')),
+          h('span', { class: 'chip', onclick: () => evaluateChat(s) }, icon('check', { cls: 'sm' }), 'check characters'));
       }
-      layer.append(
-        h('span', { class: 'chip on', onclick: () => UI.go({ screen: 'session', id: s.id }) }, '☺ ' + (prof?.name || 'no profile')),
-        h('span', { class: 'chip' + (proj?.data?.instructions ? ' on' : ''), onclick: () => UI.go({ screen: 'project', id: proj.id }) }, 'project instructions' + (proj?.data?.instructions ? ' ✓' : ' –')),
-        h('span', { class: 'chip' + (s.data.instructions ? ' on' : ''), onclick: () => UI.go({ screen: 'session', id: s.id }) }, 'session instructions' + (s.data.instructions ? ' ✓' : ' –')));
-    };
-    const renderMeter = () => {
-      meter.innerHTML = ''; const st = UI.ctxStats.get(s.id);
-      meter.append(h('span', { onclick: () => showCtxStats(s) }, st ? `context ${fmtK(st.total)} / ${fmtK(st.budget)}` : `context – / ${fmtK(SETTINGS.budget)}`),
-        h('span', { class: 'spacer' }), rp ? h('span', { onclick: () => evaluateChat(s) }, 'check characters') : h('span', { onclick: () => permMenu(s) }, { auto: 'Auto', ask: 'Ask', custom: 'Custom' }[Perm.mode(s)]));
     };
     const renderAttach = () => {
       attach.innerHTML = '';
@@ -3296,7 +3400,7 @@ SCREENS.chat = {
         attach.append(h('span', { class: 'chip on', style: { padding: '2px 2px 2px 2px' } }, im, h('button', { class: 'ghost small', style: { minHeight: '22px' }, 'aria-label': 'Remove', onclick: () => setPend(pend().filter(x => x !== id)) }, '✕'))); }
       if (pend().length > 1) attach.append(h('span', { class: 'hint' }, 'The assistant sees the first image directly; the others by name (it can look at them with its vision tools).'));
     };
-    const updateSend = () => { const run = Engine.isRunning(s.id); sendBtn.textContent = run ? 'Stop' : 'Send'; sendBtn.className = (run ? 'danger' : 'primary') + ' send'; };
+    const updateSend = () => { const run = Engine.isRunning(s.id); if (sendBtn._run === run) return; sendBtn._run = run; sendBtn.className = (run ? 'danger' : 'primary') + ' send round'; sendBtn.setAttribute('aria-label', run ? 'Stop' : 'Send'); sendBtn.replaceChildren(icon(run ? 'stop' : 'send')); };
     const renderAll = () => {
       const keep = nearBottom(); inner.innerHTML = '';
       const path = Chat.activePath(s);
@@ -3315,7 +3419,7 @@ SCREENS.chat = {
       }
       for (const m of path) inner.append(m.role === 'user' ? renderUserMsg(s, m) : renderAssistantMsg(s, m));
       if (keep || !renderAll.did) toBottom(); renderAll.did = true;
-      updateSend(); renderMeter(); renderLayer();
+      updateSend(); renderLayer();
     };
     const pending = new Set(); let raf = 0, full = false;
     const flush = () => {
@@ -3326,7 +3430,7 @@ SCREENS.chat = {
         if (!m || !old) { pending.clear(); renderAll(); return; }
         old.replaceWith(renderAssistantMsg(s, m));
       }
-      pending.clear(); if (keep) toBottom(); updateSend(); renderMeter();
+      pending.clear(); if (keep) toBottom(); updateSend();
     };
     const listener = (sid, msg) => { if (sid !== s.id) return; if (!msg) full = true; else pending.add(msg.id); if (!raf) raf = requestAnimationFrame(flush); if (!msg || msg.status !== 'running') UI.refreshChrome(); };
     Engine.listeners.add(listener);
@@ -3336,6 +3440,7 @@ SCREENS.chat = {
     chatView = { renderAll };
     const autosize = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, window.innerHeight * 0.4) + 'px'; };
     ta.addEventListener('input', autosize);
+    if (tools) { const tv = () => { tools.style.display = ta.value ? 'none' : ''; }; ta.addEventListener('input', tv); setTimeout(tv); }
     const draftKey = 'draft:' + s.id; ta.value = sessionStorage.getItem(draftKey) || ''; autosize();
     ta.addEventListener('input', () => sessionStorage.setItem(draftKey, ta.value));
     const send = () => {
@@ -3348,7 +3453,7 @@ SCREENS.chat = {
     };
     sendBtn.onclick = send;
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
-    renderAttach(); renderLayer(); renderMeter();
+    renderAttach(); renderLayer();
     Chat.load(s.id).then(renderAll);
   },
 };
@@ -3363,12 +3468,11 @@ function showCtxStats(s) {
     h('table', { class: 'kv' }, rows)) });
 }
 
-// ── shared form bits ────────────────────────────────────────────────────────
 function field(label, input, hint) { return h('div', null, h('div', { class: 'label' }, label), input, hint ? h('div', { class: 'hint' }, hint) : null); }
 function autosaveTextarea(value, onSave, rows = 8, placeholder = '') {
   const st = h('span', { class: 'dim', style: { fontSize: '11px' } }, '');
   const ta = h('textarea', { rows, value, placeholder });
-  let last = value; // only save real edits (a flush on leaving the screen must not rewrite unchanged values)
+  let last = value;
   const save = debounce(async () => { if (ta.value === last) return; last = ta.value; await onSave(ta.value); st.textContent = 'saved'; setTimeout(() => st.textContent = '', 1200); }, 700);
   ta.addEventListener('input', () => { st.textContent = '…'; save(); });
   ta.addEventListener('blur', () => save.flush());
@@ -3386,7 +3490,6 @@ function seg(options, value, onChange) {
 }
 function screenWrap(main, ...kids) { const s = h('div', { class: 'screen' }, h('div', { class: 'screen-inner' }, kids)); main.append(s); return s; }
 
-// ── session settings ────────────────────────────────────────────────────────
 SCREENS.session = {
   title(v) { const s = FS.get(v.id); return { t1: 'Session settings', t2: s.name }; },
   context(v) { return `Session settings of ${P(v.id)}`; },
@@ -3452,7 +3555,6 @@ SCREENS.session = {
   },
 };
 
-// ── project settings ────────────────────────────────────────────────────────
 SCREENS.project = {
   title(v) { return { t1: FS.get(v.id).name, t2: 'Project settings' }; },
   context(v) { return `Project settings of ${P(v.id)}`; },
@@ -3478,7 +3580,6 @@ SCREENS.project = {
   },
 };
 
-// ── profile editor ──────────────────────────────────────────────────────────
 SCREENS.profile = {
   title(v) { return { t1: FS.get(v.id).name, t2: 'Assistant profile' }; },
   context(v) { return `Profile ${P(v.id)}`; },
@@ -3501,7 +3602,6 @@ SCREENS.profile = {
   },
 };
 
-// ── files ───────────────────────────────────────────────────────────────────
 function nodeMeta(n) {
   if (FS.isContainer(n)) return countLabel(n);
   if (n.type === 'doc') return `${(n.data.text || '').length} chars · ${fmtAgo(n.updated)}`;
@@ -3570,11 +3670,14 @@ SCREENS.files = {
     const proj = FS.projectOf(folder.id);
     const tb = h('div', { class: 'toolbar' });
     if (folder.id === 'trash') { if (FS.children('trash').length) tb.append(h('button', { class: 'danger', onclick: async () => { if (await Modal.confirm({ title: 'Empty Trash?', body: `Permanently delete ${FS.children('trash').length} item(s) and everything inside them?`, okLabel: 'Empty Trash', danger: true })) { for (const c of FS.children('trash')) await FS.purge(c.id); UI.render(); } } }, 'Empty Trash')); }
-    else tb.append(h('button', { class: 'primary', onclick: () => newItemMenu(folder) }, '+ New'));
-    tb.append(h('button', { onclick: () => { sel.on = !sel.on; sel.ids.clear(); UI.render(); } }, sel.on ? 'Done' : 'Select'));
-    if (folder.type === 'project') tb.append(h('button', { onclick: () => newSession(folder.id) }, 'New chat'), h('button', { onclick: () => UI.go({ screen: 'project', id: folder.id }) }, 'Settings'));
-    if (folder.id !== 'trash') tb.append(h('button', { onclick: () => askAssistant(proj?.id, UI.contextFor()) }, 'Ask assistant'));
-    if (folder.id !== 'trash' && Images.inFolder(folder.id, true).length) tb.append(h('button', { onclick: () => UI.go({ screen: 'gallery', id: folder.id }) }, 'Gallery view'));
+    else tb.append(h('button', { class: 'primary', onclick: () => newItemMenu(folder) }, icon('plus'), 'New'));
+    tb.append(h('button', { onclick: () => { sel.on = !sel.on; sel.ids.clear(); UI.render(); } }, icon(sel.on ? 'check' : 'select', { cls: 'sm' }), sel.on ? 'Done' : 'Select'));
+    const extra = [folder.type === 'project' && { icon: '✦', label: 'New chat', onClick: () => newSession(folder.id) },
+      folder.type === 'project' && { icon: '◆', label: 'Project settings', onClick: () => UI.go({ screen: 'project', id: folder.id }) },
+      folder.id !== 'trash' && Images.inFolder(folder.id, true).length && { icon: '▦', label: 'Gallery view', onClick: () => UI.go({ screen: 'gallery', id: folder.id }) },
+      folder.id !== 'trash' && { icon: '✦', label: 'Ask assistant about this folder', onClick: () => askAssistant(proj?.id, UI.contextFor()) }].filter(Boolean);
+    if (folder.id !== 'trash') tb.append(h('button', { class: 'tonal', onclick: () => askAssistant(proj?.id, UI.contextFor()) }, icon('sparkle', { cls: 'sm' }), 'Ask'));
+    if (extra.length) tb.append(h('span', { class: 'spacer' }), ib('dots', 'More actions', () => Modal.menu(folder.id === 'root' ? 'All files' : folder.name, extra), ''));
     const kids = FS.children(folder.id);
     const list = h('div', { class: 'list' });
     if (!kids.length) list.append(h('div', { class: 'empty' }, folder.id === 'trash' ? 'Trash is empty.' : 'Empty folder.'));
@@ -3582,13 +3685,13 @@ SCREENS.files = {
       const row = h('div', { class: 'li' + (sel.ids.has(n.id) ? ' sel' : '') });
       const toggle = () => { if (sel.ids.has(n.id)) sel.ids.delete(n.id); else sel.ids.add(n.id); row.classList.toggle('sel'); drawBar(); UI.lastContext = SCREENS.files.context(v); };
       if (sel.on) row.append(h('input', { type: 'checkbox', checked: sel.ids.has(n.id), onclick: e => { e.stopPropagation(); toggle(); } }));
-      let icon;
-      if (n.type === 'image') { icon = h('img', { class: 'lthumb', alt: '' }); setImgSrc(icon, n.data.blobId); }
-      else icon = h('span', { class: 'ic ' + (n.type === 'project' ? 'accent' : n.type === 'session' ? 'yellow' : 'dim') }, TYPE_ICON[n.type] || '·');
-      row.append(icon,
-        h('div', { class: 'grow' }, h('div', { class: 'ellipsis' }, n.name), h('div', { class: 'meta ellipsis' }, n.trash ? `from ${n.trash.fromPath} · ${fmtAgo(n.trash.at)}` : nodeMeta(n)),
+      let ico;
+      if (n.type === 'image') { ico = h('img', { class: 'lthumb', alt: '' }); setImgSrc(ico, n.data.blobId); }
+      else ico = typeTile(n);
+      row.append(ico,
+        h('div', { class: 'grow' }, h('div', { class: 'nm ellipsis' }, n.name), h('div', { class: 'meta ellipsis' }, n.trash ? `from ${n.trash.fromPath} · ${fmtAgo(n.trash.at)}` : nodeMeta(n)),
           n.tags?.length ? h('div', null, n.tags.map(t => h('span', { class: 'tag' }, t))) : null),
-        h('button', { class: 'ghost icon', onclick: e => { e.stopPropagation(); itemMenu(n); } }, '⋯'));
+        h('button', { class: 'ghost icon', 'aria-label': 'More', onclick: e => { e.stopPropagation(); itemMenu(n); } }, icon('dots')));
       row.onclick = () => { if (sel.on) toggle(); else if (FS.inTrash(n.id) && !FS.isContainer(n)) itemMenu(n); else openNode(n.id); };
       list.append(row);
     }
@@ -3611,7 +3714,6 @@ SCREENS.files = {
   },
 };
 
-// ── document editor ─────────────────────────────────────────────────────────
 SCREENS.doc = {
   title(v) { return { t1: FS.get(v.id).name, t2: P(FS.get(v.id).parentId) }; },
   context(v) { return `Document ${P(v.id)} (open in the editor)`; },
@@ -3619,7 +3721,7 @@ SCREENS.doc = {
   render(v, main) {
     const n = FS.get(v.id);
     if (FS.inTrash(n.id)) { screenWrap(main, h('div', { class: 'card' }, 'This document is in Trash.', h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { onclick: () => itemMenu(n) }, 'Restore…')))); return; }
-    let ai = null; // {handle, label} while the AI is writing
+    let ai = null;
     const name = h('input', { type: 'text', value: n.name, onchange: async () => { await FS.update(n.id, { name: name.value }); name.value = n.name; UI.refreshChrome(); } });
     const tags = h('input', { type: 'text', value: (n.tags || []).join(', '), placeholder: 'tags, comma separated', onchange: async () => { await FS.update(n.id, { tags: tags.value.split(',') }); } });
     const ed = autosaveTextarea(n.data.text || '', async t => { if (ai) return; await FS.update(n.id, { data: { text: t } }); }, 18, 'Write here…');
@@ -3627,7 +3729,6 @@ SCREENS.doc = {
     const count = h('span', { class: 'dim', style: { fontSize: '11px' } });
     const setCount = () => { count.textContent = `${ta.value.length} chars`; };
     ta.addEventListener('input', setCount); setCount();
-    // remember the selection: tapping a button on a phone can clear it
     let sel = { start: 0, end: 0 };
     const remember = () => { if (document.activeElement !== ta || ai) return; const had = sel.end > sel.start; sel = { start: ta.selectionStart, end: ta.selectionEnd }; if (had !== sel.end > sel.start) drawBar(); };
     ['select', 'keyup', 'mouseup', 'touchend', 'input'].forEach(e => ta.addEventListener(e, remember));
@@ -3690,12 +3791,11 @@ SCREENS.doc = {
       h('div', { class: 'row wrap', style: { marginTop: '8px' } },
         h('button', { onclick: () => askAssistant(FS.projectOf(n.id)?.id, SCREENS.doc.context(v)) }, 'Ask assistant'),
         h('button', { onclick: () => copyText(ta.value) }, 'Copy text'),
-        h('button', { onclick: () => itemMenu(n) }, '⋯ More'),
+        h('button', { onclick: () => itemMenu(n) }, icon('dots', { cls: 'sm' }), 'More'),
         h('span', { class: 'spacer' }), count));
   },
 };
 
-// ── roleplay setup ──────────────────────────────────────────────────────────
 function charPicker(projectId, selected = []) {
   const chosen = new Set(selected);
   const list = h('div', { class: 'list' }, Bible.entries(projectId, 'character').map(c => h('label', { class: 'li', style: { cursor: 'pointer' } },
@@ -3747,7 +3847,6 @@ function evaluateChat(s) {
   resultModal('Character check', s, () => TOOLS.get('roleplay.evaluate').run({ session: s.id }, userCtx(FS.projectOf(s.id)?.id)), 'Reading the chat…');
 }
 
-// ── settings ────────────────────────────────────────────────────────────────
 SCREENS.settings = {
   title() { return { t1: 'Settings', t2: 'Studio v' + APP_VERSION }; },
   context() { return 'Settings screen'; },
@@ -3795,7 +3894,6 @@ SCREENS.settings = {
   },
 };
 
-// ── jobs ────────────────────────────────────────────────────────────────────
 SCREENS.jobs = {
   title() { return { t1: 'Jobs', t2: 'Background work' }; },
   context() { return 'Jobs screen'; },
@@ -3839,7 +3937,6 @@ function diagReport(j) {
   }
   return lines.join('\n');
 }
-// ── diagnostics ─────────────────────────────────────────────────────────────
 SCREENS.diagnostics = {
   title() { return { t1: 'Diagnostics', t2: 'Tool-call test with the real model' }; },
   context() { return 'Diagnostics screen'; },
@@ -3882,9 +3979,6 @@ SCREENS.diagnostics = {
   },
 };
 
-// ════════════════════════════════════════════════════════════════════════════
-// Phase 2 screens — image studio, gallery, image viewer, recipes, bible
-// ════════════════════════════════════════════════════════════════════════════
 const userCtx = projectId => ({ session: null, projectId: projectId || null, actor: 'user' });
 async function busy(btn, label, fn) {
   const old = btn.textContent; btn.disabled = true; btn.textContent = label;
@@ -3961,7 +4055,6 @@ async function savePromptFlow(projectId, data) {
 }
 const COUNTS = [1, 2, 3, 4, 6, 8];
 
-// ── image studio ────────────────────────────────────────────────────────────
 SCREENS.studio = {
   title(v) { return { t1: 'Image studio', t2: FS.get(v.id).name }; },
   context(v) {
@@ -3972,10 +4065,8 @@ SCREENS.studio = {
   render(v, main) {
     const p = FS.get(v.id); const d = studioDraft(p);
     const save = debounce(async () => { await FS.update(p.id, { data: { studio: { ...d } } }); UI.lastContext = SCREENS.studio.context(v); }, 500);
-    // idea → prompt
     const idea = h('textarea', { rows: 2, placeholder: 'Rough idea, e.g. "Kael in a misty forest at dawn, painterly"' });
     const composeBtn = h('button', null, 'Write prompt');
-    // prompt
     const pta = h('textarea', { rows: 7, value: d.prompt, placeholder: 'Prompt… write [Name] to use a bible entry' });
     const meter = h('span', { class: 'dim', style: { fontSize: '11px' } });
     const updMeter = () => { meter.textContent = `~${t5Tokens(Bible.expand(pta.value, p.id).text)}/512 tokens`; };
@@ -3995,7 +4086,6 @@ SCREENS.studio = {
         ...recipesOf(p.id).slice(0, 30).map(r => ({ icon: '❝', label: `Load: ${r.name}${FS.projectOf(r.id) ? '' : ' (library)'}`, onClick: () => { Object.assign(d, recipeToDraft(r.data)); save.flush(); UI.render(); } })),
       ]) }, 'Recipes'),
       h('button', { class: 'small', onclick: () => copyText(pta.value) }, 'Copy'), undoBtn, h('span', { class: 'spacer' }), meter);
-    // styles
     const styleRow = h('div', { class: 'row wrap', style: { marginTop: '8px' } });
     const drawStyles = () => {
       styleRow.innerHTML = ''; const styles = Bible.entries(p.id, 'style');
@@ -4004,7 +4094,6 @@ SCREENS.studio = {
       styleRow.append(h('span', { class: 'chip', style: { minHeight: '30px', cursor: 'pointer' }, onclick: () => newBibleFlow(p.id, 'style') }, '+ style'));
     };
     drawStyles();
-    // settings
     const neg = h('textarea', { rows: 3, value: d.negative, placeholder: 'Negative prompt (keep empty, or long: 70+ tokens)' });
     neg.addEventListener('input', () => { d.negative = neg.value; save(); });
     const seed = h('input', { type: 'number', value: d.seed ?? '', placeholder: 'random', style: { width: '9em' } });
@@ -4024,7 +4113,6 @@ SCREENS.studio = {
         h('div', { class: 'row wrap', style: { marginTop: '6px' } }, h('button', { class: 'small', onclick: () => { neg.value = STANDARD_NEGATIVE; neg.dispatchEvent(new Event('input')); } }, 'Standard negative'), h('button', { class: 'small', onclick: () => { neg.value = ''; neg.dispatchEvent(new Event('input')); } }, 'Clear'))));
     if (sessionStorage.getItem('studio-settings-open') === '1') setBox.open = true;
     setBox.addEventListener('toggle', () => sessionStorage.setItem('studio-settings-open', setBox.open ? '1' : '0'));
-    // generate + results
     const genBtn = h('button', { class: 'primary', style: { flex: 1, minHeight: '44px' } }, 'Generate');
     const results = h('div', { style: { marginTop: '12px' } });
     const running = () => generationJobs(p.id).find(j => j.status === 'running');
@@ -4069,7 +4157,6 @@ SCREENS.studio = {
   },
 };
 
-// ── gallery ─────────────────────────────────────────────────────────────────
 function galleryImages(v) {
   const f = FS.get(v.id);
   let all = Images.inFolder(f.id, true).filter(n => f.id === 'trash' || !FS.inTrash(n.id));
@@ -4108,11 +4195,11 @@ SCREENS.gallery = {
     const glis = j => { if (j && j.kind === 'vision_batch' && j.status !== 'running' && UI.view === v && !sel.on) UI.render(); };
     Jobs.listeners.add(glis); UI.cleanup = () => Jobs.listeners.delete(glis);
     const tb = h('div', { class: 'toolbar' },
-      list.length ? h('button', { onclick: () => batchMenu(list, null, P(f.id)) }, 'AI…') : null,
-      h('button', { onclick: async () => { const to = await Modal.pickFolder('Show images in'); if (to) UI.go({ screen: 'gallery', id: to }, { replace: true }); } }, '▸ ' + trunc(f.id === 'root' ? 'All' : f.name, 18)),
-      h('button', { onclick: () => uploadFlow(f.id) }, 'Upload'),
-      h('button', { onclick: () => { sel.on = !sel.on; sel.ids.clear(); rer(); } }, sel.on ? 'Done' : 'Select'),
-      proj ? h('button', { onclick: () => UI.go({ screen: 'studio', id: proj.id }) }, 'Studio') : null);
+      list.length ? h('button', { onclick: () => batchMenu(list, null, P(f.id)) }, icon('sparkle', { cls: 'sm' }), 'AI…') : null,
+      h('button', { onclick: async () => { const to = await Modal.pickFolder('Show images in'); if (to) UI.go({ screen: 'gallery', id: to }, { replace: true }); } }, icon('folder', { cls: 'sm' }), trunc(f.id === 'root' ? 'All' : f.name, 18)),
+      h('button', { onclick: () => uploadFlow(f.id) }, icon('upload', { cls: 'sm' }), 'Upload'),
+      h('button', { onclick: () => { sel.on = !sel.on; sel.ids.clear(); rer(); } }, icon(sel.on ? 'check' : 'select', { cls: 'sm' }), sel.on ? 'Done' : 'Select'),
+      proj ? h('button', { class: 'primary', onclick: () => UI.go({ screen: 'studio', id: proj.id }) }, icon('image', { cls: 'sm' }), 'Studio') : null);
     const filters = h('div', { class: 'row wrap', style: { marginBottom: '8px' } },
       seg([['new', 'Newest'], ['rating', 'Rating']], v.sort, val => { v.sort = val; rer(); }),
       seg([[0, 'All'], [3, '3★+'], [5, '5★']], v.min || 0, val => { v.min = val; rer(); }),
@@ -4145,7 +4232,6 @@ SCREENS.gallery = {
   },
 };
 
-// ── image viewer ────────────────────────────────────────────────────────────
 function stars(value, onChange) {
   const el = h('div', { class: 'stars' });
   const draw = val => { el.innerHTML = ''; for (let i = 1; i <= 5; i++) el.append(h('button', { class: i <= val ? 'on' : '', 'aria-label': i + ' stars', onclick: () => { const nv = val === i ? 0 : i; draw(nv); onChange(nv); } }, i <= val ? '★' : '☆')); };
@@ -4194,7 +4280,6 @@ SCREENS.image = {
   },
 };
 
-// ── prompt recipe editor ────────────────────────────────────────────────────
 SCREENS.prompt = {
   title(v) { const n = FS.get(v.id); return { t1: n.name, t2: 'Prompt recipe · ' + P(n.parentId) }; },
   context(v) { const n = FS.get(v.id); return `Prompt recipe ${P(n.id)} (open in the editor): "${trunc(n.data.prompt, 300)}"`; },
@@ -4221,11 +4306,10 @@ SCREENS.prompt = {
         h('button', { class: 'primary', onclick: () => openStudio(proj?.id, recipeToDraft(cur()), { generate: true }) }, 'Generate'),
         h('button', { onclick: () => openStudio(proj?.id, recipeToDraft(cur())) }, 'Open in studio'),
         h('button', { onclick: () => askAssistant(proj?.id || anyProjectId(), SCREENS.prompt.context(v)) }, 'Ask assistant'),
-        h('button', { onclick: () => itemMenu(n) }, '⋯ More')));
+        h('button', { onclick: () => itemMenu(n) }, icon('dots', { cls: 'sm' }), 'More')));
   },
 };
 
-// ── bible ───────────────────────────────────────────────────────────────────
 async function newBibleFlow(projectId, kind, library) {
   const name = await Modal.prompt({ title: `New ${kind}${library ? ' (Library)' : ''}`, label: 'Name', placeholder: kind === 'variable' ? 'e.g. HERO_OUTFIT' : kind === 'character' ? 'e.g. Kael' : '' });
   if (!name || !name.trim()) return;
@@ -4242,8 +4326,8 @@ SCREENS.biblelist = {
       parts.push(h('div', { class: 'row', style: { marginTop: '12px' } }, h('div', { class: 'label grow', style: { margin: 0 } }, TYPE_LABEL[kind] + 's'),
         h('button', { class: 'small', onclick: () => pid ? Modal.menu(`New ${kind}`, [{ icon: '◆', label: 'In this project', onClick: () => newBibleFlow(pid, kind) }, { icon: '▣', label: 'In the Library (all projects)', onClick: () => newBibleFlow(pid, kind, true) }]) : newBibleFlow(null, kind, true) }, '+ New')));
       parts.push(es.length ? h('div', { class: 'list', style: { marginTop: '6px' } }, es.map(n => h('div', { class: 'li', onclick: () => openNode(n.id) },
-        h('span', { class: 'ic dim' }, TYPE_ICON[n.type]),
-        h('div', { class: 'grow' }, h('div', { class: 'ellipsis' }, `[${n.name}]`, Bible.scope(n) === 'library' && pid ? h('span', { class: 'dim' }, ' · library') : null), h('div', { class: 'meta ellipsis' }, Bible.text(n) || '(empty)'))))) : h('div', { class: 'hint' }, 'None yet.'));
+        typeTile(n),
+        h('div', { class: 'grow' }, h('div', { class: 'nm ellipsis' }, `[${n.name}]`, Bible.scope(n) === 'library' && pid ? h('span', { class: 'dim' }, ' · library') : null), h('div', { class: 'meta ellipsis' }, Bible.text(n) || '(empty)'))))) : h('div', { class: 'hint' }, 'None yet.'));
     }
     if (pid) parts.push(h('div', { class: 'row wrap', style: { marginTop: '14px' } }, h('button', { onclick: () => UI.go({ screen: 'biblelist', id: 'library' }) }, 'Library bible'), h('button', { onclick: () => askAssistant(pid, SCREENS.biblelist.context(v)) }, 'Ask assistant')));
     screenWrap(main, parts);
@@ -4272,11 +4356,10 @@ SCREENS.bible = {
         kind === 'character' && proj ? h('button', { onclick: () => simulateFlow(proj.id, [n.id]) }, 'Test in a scene') : null,
         kind === 'character' ? h('button', { class: 'primary', onclick: () => openStudio(proj?.id, { prompt: `A detailed digital painting. A full-body portrait of [${n.name}] standing in a neutral studio setting with soft lighting. It's a world-class masterpiece with impeccable attention to detail.` }) }, 'Try in studio') : null,
         h('button', { onclick: () => askAssistant(proj?.id || anyProjectId(), SCREENS.bible.context(v)) }, 'Ask assistant'),
-        h('button', { onclick: () => itemMenu(n) }, '⋯ More')));
+        h('button', { onclick: () => itemMenu(n) }, icon('dots', { cls: 'sm' }), 'More')));
   },
 };
 
-// ── comics ──────────────────────────────────────────────────────────────────
 async function newComicFlow(projectId) {
   if (!projectId) return toast('Open a project first.', 'err');
   const name = await Modal.prompt({ title: 'New comic', label: 'Name', placeholder: 'e.g. Night Shift' });
@@ -4368,7 +4451,7 @@ SCREENS.comic = {
           pg.panels.length > Comics.rects(pg.layout).length ? h('div', { class: 'hint' }, `${pg.panels.length - Comics.rects(pg.layout).length} more panel(s) are hidden by this layout (kept; pick a layout with more panels to show them).`) : null));
       });
       dyn.append(h('div', { class: 'row wrap', style: { marginTop: '10px' } },
-        h('button', { onclick: async () => { n.data.pages.push(Comics.newPage(n.data.pages.slice(-1)[0]?.layout || '4')); await Comics.save(n); draw(); UI.refreshChrome(); } }, '+ Add page'),
+        h('button', { onclick: async () => { n.data.pages.push(Comics.newPage(n.data.pages.slice(-1)[0]?.layout || '4')); await Comics.save(n); draw(); UI.refreshChrome(); } }, icon('plus', { cls: 'sm' }), 'Add page'),
         h('button', { onclick: () => askAssistant(proj?.id, SCREENS.comic.context(v)) }, 'Ask assistant')));
       if (!n.data.pages.length) dyn.append(h('div', { class: 'empty' }, 'No pages yet.'));
     };
@@ -4446,7 +4529,6 @@ SCREENS.panel = {
   },
 };
 
-// ── chat: images, prompt cards and job progress under tool cards ────────────
 function stepExtras(session, step) {
   const out = [];
   const job = step.jobId ? Jobs.list.get(step.jobId) : null;
@@ -4471,7 +4553,6 @@ function stepExtras(session, step) {
   return out;
 }
 
-// ── Phase 3 UI helpers: picking images, vision actions ──────────────────────
 function pickDeviceImages(projectId, cb) {
   const pid = anyProjectId(projectId); if (!pid) return toast('Create a project first.', 'err');
   const input = h('input', { type: 'file', accept: 'image/*', multiple: true, style: { display: 'none' } });
@@ -4534,7 +4615,6 @@ function batchMenu(nodes, done, where) {
   ]);
 }
 
-// ── init ────────────────────────────────────────────────────────────────────
 function profOf(session) { const p = FS.get(session?.data?.profileId); return p && !FS.inTrash(p.id) ? p : FS.get('profile-studio'); }
 async function init() {
   $('#main').append(h('div', { class: 'screen' }, h('div', { class: 'hint' }, 'Loading Studio…')));
@@ -4546,10 +4626,7 @@ async function init() {
       const s = await Sessions.create(p.id, { title: 'Welcome' });
       SETTINGS.lastSessionId = s.id; await saveSettings(); UI.expanded.add(p.id);
     }
-    Jobs.listeners.add(() => { if (document.body.classList.contains('drawer-open')) renderDrawer(); });
-    const last = FS.get(SETTINGS.lastSessionId);
-    if (last && last.type === 'session' && !FS.inTrash(last.id)) UI.go({ screen: 'chat', id: last.id }, { noPush: true });
-    else UI.go({ screen: 'files', id: FS.projects()[0]?.id || 'root' }, { noPush: true });
+    UI.go({ screen: 'home' }, { noPush: true });
     if (!LLM.available()) toast('AI text plugin not found: the assistant will not work until the lists panel imports it.', 'err');
   } catch (e) {
     console.error(e);

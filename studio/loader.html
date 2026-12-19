@@ -14,7 +14,6 @@
   window.addEventListener('error', e => badge('error: ' + e.message + ' (line ' + e.lineno + ')', '#f48771', true));
   window.addEventListener('unhandledrejection', e => badge('error: ' + (e.reason && e.reason.message || e.reason), '#f48771', true));
 
-  // 1. Latest commit id on the branch (fresh within seconds of a push).
   let ref = BRANCH, stale = false;
   try {
     const r = await fetch('https://api.github.com/repos/' + OWNER + '/' + REPO + '/git/ref/heads/' + BRANCH, { cache: 'no-store' });
@@ -24,7 +23,6 @@
     stale = true;
   }
 
-  // 2. Fetch the app at that exact commit (never stale); fall back to the branch (up to ~5 min old).
   let html;
   try {
     const r = await fetch('https://raw.githubusercontent.com/' + OWNER + '/' + REPO + '/' + ref + '/' + GEN + '/app.html', { cache: stale ? 'no-store' : 'default' });
@@ -36,7 +34,6 @@
     return;
   }
 
-  // 3. Inject head (styles, icon), body markup, then run scripts in order.
   const doc = new DOMParser().parseFromString(html, 'text/html');
   if (doc.title) document.title = doc.title;
   for (const n of [...doc.head.children]) {
