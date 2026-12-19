@@ -1,0 +1,5 @@
+textToImagePlugin = {import:text-to-image-plugin}
+
+// Loader generator: the app's real code lives at
+//   github.com/riesegarder/pc-gens/blob/main/prompt-refiner/app.html
+// and is fetched by the HTML panel. Only edit this panel when a plugin import changes.

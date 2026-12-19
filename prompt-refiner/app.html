@@ -1,0 +1,2224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prompt Refiner v1.2</title>
+<link rel="icon" href="https://code.visualstudio.com/favicon.ico">
+<style>
+  :root {
+    --bg: #1e1e1e;
+    --bg2: #252526;
+    --bg3: #2d2d30;
+    --bg4: #3c3c3c;
+    --border: #454545;
+    --fg: #d4d4d4;
+    --fg-dim: #858585;
+    --accent: #0e639c;
+    --accent-hover: #1177bb;
+    --accent-text: #569cd6;
+    --red: #f14c4c;
+    --green: #4ec9b0;
+    --yellow: #dcdcaa;
+    --font: 'Consolas', 'Courier New', monospace;
+    --radius: 2px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 13px; height: 100%; }
+
+  /* ── Layout ── */
+  #app { display: flex; flex-direction: column; min-height: 100vh; }
+  #nav { display: flex; align-items: center; gap: 4px; padding: 4px 8px; background: #333333; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  #nav .nav-title { color: var(--fg-dim); font-size: 12px; margin-right: 8px; }
+  #main-content { flex: 1; display: flex; flex-direction: column; }
+
+  /* ── Nav buttons ── */
+  .nav-btn { background: transparent; border: 1px solid transparent; color: var(--fg-dim); padding: 3px 10px; cursor: pointer; font-family: var(--font); font-size: 12px; border-radius: var(--radius); }
+  .nav-btn:hover { background: var(--bg4); color: var(--fg); }
+  .nav-btn.active { background: var(--bg); color: var(--fg); border-color: var(--border); }
+
+  /* ── Input Panel ── */
+  #input-panel { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 8px; }
+  .input-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; align-items: flex-start; }
+  .input-col { display: flex; flex-direction: column; gap: 3px; flex: 1 1 200px; min-width: 0; }
+  .input-col.grow { flex: 3 1 320px; }
+  label { color: var(--fg-dim); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+  textarea, input[type=number], select {
+    background: var(--bg3); border: 1px solid var(--border); color: var(--fg); font-family: var(--font); font-size: 12px;
+    padding: 4px 6px; border-radius: var(--radius); width: 100%;
+  }
+  textarea:focus, input[type=number]:focus, select:focus { outline: 1px solid var(--accent-text); border-color: var(--accent-text); }
+  textarea { resize: vertical; }
+  #prompt-ta { min-height: 64px; }
+  #scratch-ta { min-height: 52px; }
+  #neg-ta { min-height: 40px; }
+
+  /* ── Seed row ── */
+  .seed-row { display: flex; gap: 4px; align-items: center; }
+  .seed-row input { width: 110px; flex-shrink: 0; }
+  .seed-btn { background: var(--bg4); border: 1px solid var(--border); color: var(--fg); padding: 3px 7px; cursor: pointer; font-family: var(--font); font-size: 12px; border-radius: var(--radius); white-space: nowrap; }
+  .seed-btn:hover { background: var(--border); }
+
+  /* ── Resolution toggle ── */
+  .res-group { display: flex; gap: 3px; flex-wrap: wrap; }
+  .res-btn { background: var(--bg3); border: 1px solid var(--border); color: var(--fg-dim); padding: 3px 8px; cursor: pointer; font-family: var(--font); font-size: 12px; border-radius: var(--radius); }
+  .res-btn:hover { background: var(--bg4); color: var(--fg); }
+  .res-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* ── Style preset row ── */
+  .preset-row { display: flex; gap: 4px; align-items: center; }
+  .preset-row select { flex: 1; min-width: 0; }
+  .preset-btn { background: var(--bg4); border: 1px solid var(--border); color: var(--fg-dim); padding: 3px 8px; cursor: pointer; font-family: var(--font); font-size: 12px; border-radius: var(--radius); white-space: nowrap; }
+  .preset-btn:hover { color: var(--fg); background: var(--border); }
+  .preset-btn:disabled { opacity: 0.4; cursor: default; }
+
+  /* ── Generate button ── */
+  #generate-btn { background: var(--accent); border: none; color: #fff; padding: 5px 18px; cursor: pointer; font-family: var(--font); font-size: 13px; border-radius: var(--radius); align-self: flex-end; }
+  #generate-btn:hover { background: var(--accent-hover); }
+
+  /* ── Tabs ── */
+  #tabs-bar { display: flex; align-items: center; gap: 0; overflow-x: auto; background: var(--bg2); border-bottom: 1px solid var(--border); flex-shrink: 0; min-height: 32px; padding: 0 4px; }
+  #tabs-bar::-webkit-scrollbar { height: 4px; }
+  #tabs-bar::-webkit-scrollbar-track { background: var(--bg2); }
+  #tabs-bar::-webkit-scrollbar-thumb { background: var(--border); }
+  .tab { display: flex; align-items: center; gap: 4px; padding: 4px 10px 4px 8px; cursor: pointer; border-right: 1px solid var(--border); white-space: nowrap; background: var(--bg3); color: var(--fg-dim); font-size: 12px; max-width: 180px; flex-shrink: 0; position: relative; }
+  .tab:hover { background: var(--bg4); color: var(--fg); }
+  .tab.active { background: var(--bg); color: var(--fg); }
+  .tab .tab-label { overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+  .tab .tab-variant-badge { color: var(--fg-dim); font-size: 10px; }
+  .tab .tab-close { color: var(--fg-dim); background: none; border: none; cursor: pointer; font-size: 13px; padding: 0 2px; line-height: 1; }
+  .tab .tab-close:hover { color: var(--red); }
+  .tab-progress { font-size: 10px; color: var(--fg-dim); margin-left: 4px; }
+  #tabs-clear-btn { margin-left: auto; background: transparent; border: none; color: var(--fg-dim); font-size: 11px; font-family: var(--font); cursor: pointer; padding: 4px 8px; white-space: nowrap; flex-shrink: 0; }
+  #tabs-clear-btn:hover { color: var(--red); }
+
+  /* ── Grid ── */
+  #grid-view { display: none; padding: 8px; }
+  #grid-view.visible { display: block; }
+  .grid-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .grid-progress { color: var(--fg-dim); font-size: 12px; }
+  #keep-gen-btn { background: var(--bg4); border: 1px solid var(--border); color: var(--fg); padding: 3px 10px; cursor: pointer; font-family: var(--font); font-size: 12px; border-radius: var(--radius); }
+  #keep-gen-btn:hover { background: var(--border); }
+  .image-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
+  .img-cell { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; position: relative; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .img-cell img { width: 100%; height: auto; object-fit: unset; display: block; }
+  /* square cell modes */
+  .img-cell.square-crop, .img-cell.square-fit { aspect-ratio: 1; }
+  .img-cell.square-crop img { height: 100%; object-fit: cover; }
+  .img-cell.square-fit  img { height: 100%; object-fit: contain; }
+  .spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--accent-text); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .img-cell .error-state { display: flex; flex-direction: column; gap: 6px; align-items: center; justify-content: center; padding: 10px; text-align: center; color: var(--red); font-size: 11px; width: 100%; height: 100%; }
+  .img-cell .error-state .retry-btn { background: var(--bg4); border: 1px solid var(--border); color: var(--fg); padding: 3px 8px; cursor: pointer; font-family: var(--font); font-size: 11px; border-radius: var(--radius); }
+  .img-cell .error-state .retry-btn:hover { background: var(--border); }
+  .source-badge { position: absolute; top: 4px; left: 4px; background: rgba(0,0,0,0.6); color: var(--fg-dim); font-size: 10px; padding: 1px 5px; border-radius: var(--radius); pointer-events: none; }
+
+  /* ── Scroll-to-top ── */
+  #scroll-top-btn { position: fixed; bottom: 18px; right: 18px; background: var(--bg4); border: 1px solid var(--border); color: var(--fg); width: 34px; height: 34px; cursor: pointer; font-size: 16px; border-radius: var(--radius); opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 90; display: flex; align-items: center; justify-content: center; font-family: var(--font); }
+  #scroll-top-btn.show { opacity: 1; pointer-events: auto; }
+  #scroll-top-btn:hover { background: var(--border); }
+
+  /* ── Image Modal ── */
+  #img-modal { display: none; position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,0.75); align-items: center; justify-content: center; cursor: pointer; }
+  #img-modal.open { display: flex; }
+  #img-modal-inner { background: var(--bg2); border: 1px solid var(--border); max-width: 98vw; max-height: 95vh; display: flex; flex-direction: row; align-items: stretch; position: relative; overflow: hidden; border-radius: var(--radius); cursor: default; }
+  #img-modal-center { display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+  #img-modal-nav-info-bar { padding: 4px 10px; background: var(--bg3); border-bottom: 1px solid var(--border); font-size: 11px; color: var(--fg-dim); text-align: center; display: flex; align-items: center; justify-content: center; min-height: 26px; }
+  #img-modal-img { max-width: 85vw; max-height: 78vh; object-fit: contain; display: block; }
+  #img-modal-toolbar { display: flex; gap: 6px; padding: 6px 8px; background: var(--bg3); border-top: 1px solid var(--border); flex-wrap: wrap; }
+  .modal-btn { background: var(--bg4); border: 1px solid var(--border); color: var(--fg); padding: 3px 10px; cursor: pointer; font-family: var(--font); font-size: 12px; border-radius: var(--radius); }
+  .modal-btn:hover { background: var(--border); }
+  .modal-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .modal-btn.primary:hover { background: var(--accent-hover); }
+  .modal-nav-btn { background: rgba(0,0,0,0.25); border: none; color: var(--fg); font-size: 30px; cursor: pointer; padding: 0 14px; display: flex; align-items: center; transition: background 0.15s; flex-shrink: 0; }
+  .modal-nav-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
+
+  /* ── Params overlay ── */
+  #params-overlay { display: none; position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.6); align-items: center; justify-content: center; }
+  #params-overlay.open { display: flex; }
+  #params-box { background: var(--bg2); border: 1px solid var(--border); padding: 14px 16px; max-width: 540px; width: 95%; max-height: 85vh; overflow-y: auto; border-radius: var(--radius); }
+  #params-box h3 { color: var(--yellow); font-size: 12px; margin-bottom: 10px; }
+  .param-row { display: flex; gap: 8px; margin-bottom: 5px; font-size: 12px; }
+  .param-key { color: var(--fg-dim); min-width: 110px; flex-shrink: 0; }
+  .param-val { color: var(--fg); word-break: break-all; }
+  #params-close-btn { margin-top: 10px; background: var(--bg4); border: 1px solid var(--border); color: var(--fg); padding: 3px 10px; cursor: pointer; font-family: var(--font); font-size: 12px; border-radius: var(--radius); }
+
+  /* ── Dialogs (generic) ── */
+  .dialog-backdrop { display: none; position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,0.55); align-items: center; justify-content: center; }
+  .dialog-backdrop.open { display: flex; }
+  .dialog-box { background: var(--bg2); border: 1px solid var(--border); padding: 14px 16px; max-width: 440px; width: 95%; border-radius: var(--radius); }
+  .dialog-box h3 { color: var(--yellow); font-size: 12px; margin-bottom: 10px; }
+  .dialog-box label { display: block; margin-top: 8px; margin-bottom: 3px; color: var(--fg-dim); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .dialog-box input, .dialog-box textarea, .dialog-box select { width: 100%; background: var(--bg3); border: 1px solid var(--border); color: var(--fg); font-family: var(--font); font-size: 12px; padding: 4px 6px; border-radius: var(--radius); }
+  .dialog-box textarea { min-height: 52px; resize: vertical; }
+  .dialog-actions { display: flex; gap: 6px; margin-top: 12px; justify-content: flex-end; }
+  .dialog-actions button { background: var(--bg4); border: 1px solid var(--border); color: var(--fg); padding: 3px 12px; cursor: pointer; font-family: var(--font); font-size: 12px; border-radius: var(--radius); }
+  .dialog-actions button:hover { background: var(--border); }
+  .dialog-actions button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .dialog-actions button.primary:hover { background: var(--accent-hover); }
+  .dialog-actions button.danger { border-color: var(--red); color: var(--red); }
+  .dialog-actions button.danger:hover { background: var(--red); color: #fff; }
+
+  /* ── Gallery ── */
+  #gallery-view { display: none; padding: 8px; }
+  #gallery-view.visible { display: block; }
+  .gallery-toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .gallery-toolbar select { background: var(--bg3); border: 1px solid var(--border); color: var(--fg); padding: 3px 6px; font-family: var(--font); font-size: 12px; border-radius: var(--radius); }
+  .gallery-toolbar button { background: var(--bg4); border: 1px solid var(--border); color: var(--fg); padding: 3px 10px; cursor: pointer; font-family: var(--font); font-size: 12px; border-radius: var(--radius); }
+  .gallery-toolbar button:hover { background: var(--border); }
+  .gallery-toolbar .gallery-label { color: var(--fg-dim); font-size: 11px; }
+  .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; }
+  .gallery-cell { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; cursor: pointer; position: relative; }
+  .gallery-cell img { width: 100%; display: block; object-fit: cover; aspect-ratio: 1; }
+  .gallery-cell .gallery-caption { padding: 4px 6px; font-size: 11px; color: var(--fg-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gallery-cell:hover { border-color: var(--accent-text); }
+
+  /* ── Gallery Detail Modal ── */
+  #gallery-detail { display: none; position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,0.75); align-items: center; justify-content: center; }
+  #gallery-detail.open { display: flex; }
+  #gallery-detail-inner { background: var(--bg2); border: 1px solid var(--border); max-width: 95vw; max-height: 95vh; display: flex; flex-direction: column; border-radius: var(--radius); overflow: hidden; }
+  #gallery-detail-img { max-width: 85vw; max-height: 75vh; object-fit: contain; display: block; }
+  #gallery-detail-toolbar { display: flex; gap: 6px; padding: 8px; background: var(--bg3); border-top: 1px solid var(--border); flex-wrap: wrap; align-items: center; }
+  #gallery-detail-close { position: absolute; top: 4px; right: 6px; background: none; border: none; color: var(--fg-dim); font-size: 18px; cursor: pointer; }
+  #gallery-detail-close:hover { color: var(--fg); }
+  .gallery-detail-field { display: flex; align-items: center; gap: 4px; }
+  .gallery-detail-field input, .gallery-detail-field select { background: var(--bg3); border: 1px solid var(--border); color: var(--fg); font-family: var(--font); font-size: 12px; padding: 2px 5px; border-radius: var(--radius); }
+  .gallery-detail-field label { color: var(--fg-dim); font-size: 11px; white-space: nowrap; }
+  .save-btn { background: var(--accent); border: none; color: #fff; padding: 2px 8px; cursor: pointer; font-family: var(--font); font-size: 11px; border-radius: var(--radius); }
+  .save-btn:hover { background: var(--accent-hover); }
+  .detail-action-btn { background: var(--bg4); border: 1px solid var(--border); color: var(--fg); padding: 3px 10px; cursor: pointer; font-family: var(--font); font-size: 12px; border-radius: var(--radius); }
+  .detail-action-btn:hover { background: var(--border); }
+  .detail-action-btn.danger { color: var(--red); }
+  .detail-action-btn.danger:hover { background: var(--red); color: #fff; border-color: var(--red); }
+
+  /* ── Variant dialog extras ── */
+  .variant-thumb { width: 80px; height: 80px; object-fit: cover; border: 1px solid var(--border); border-radius: var(--radius); }
+  .num-input-small { width: 80px !important; }
+
+  /* ── Variant reconciliation dialogs ── */
+  .conflict-item { background: var(--bg3); border: 1px solid var(--border); padding: 8px 10px; margin-bottom: 6px; border-radius: var(--radius); }
+  .conflict-diff-table { width: 100%; font-size: 11px; border-collapse: collapse; margin-top: 6px; }
+  .conflict-diff-table td { padding: 2px 0; vertical-align: top; }
+  .conflict-diff-table td:first-child { color: var(--fg-dim); white-space: nowrap; padding-right: 10px; min-width: 80px; }
+  .conflict-diff-table td:last-child { color: var(--fg); word-break: break-all; }
+  .conflict-diff-table .img-row td:first-child { color: var(--accent-text); }
+
+  /* ── Tooltip ── */
+  [data-tip] { position: relative; }
+  [data-tip]::after {
+    content: attr(data-tip);
+    position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+    background: #111; color: var(--fg); font-size: 11px; font-family: var(--font);
+    padding: 4px 8px; border-radius: var(--radius); border: 1px solid var(--border);
+    white-space: pre-wrap; max-width: 260px; width: max-content;
+    pointer-events: none; opacity: 0; transition: opacity 0.12s; z-index: 9999; line-height: 1.5;
+  }
+  [data-tip]:hover::after { opacity: 1; }
+
+  /* ── Help view ── */
+  #help-view { display: none; padding: 16px 20px; max-width: 720px; }
+  #help-view.visible { display: block; }
+  #help-view h2 { color: var(--yellow); font-size: 13px; margin: 18px 0 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+  #help-view h2:first-child { margin-top: 0; }
+  #help-view h3 { color: var(--accent-text); font-size: 12px; margin: 12px 0 4px; }
+  #help-view p, #help-view li { font-size: 12px; color: var(--fg-dim); line-height: 1.7; }
+  #help-view ul { padding-left: 18px; margin: 4px 0; }
+  #help-view li { margin-bottom: 2px; }
+  #help-view .hl { color: var(--fg); }
+  #help-view .key { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius); padding: 1px 5px; font-size: 11px; color: var(--fg); }
+  #help-view hr { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
+
+  /* ── Changelog view ── */
+  #changelog-view { display: none; padding: 16px 20px; max-width: 680px; }
+  #changelog-view.visible { display: block; }
+  .cl-version { margin-bottom: 24px; }
+  .cl-version-header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+  .cl-version-tag { color: var(--yellow); font-size: 13px; font-weight: bold; }
+  .cl-version-date { color: var(--fg-dim); font-size: 11px; }
+  .cl-version-label { color: var(--accent-text); font-size: 11px; border: 1px solid var(--accent-text); padding: 0 5px; border-radius: var(--radius); }
+  .cl-entry { font-size: 12px; color: var(--fg-dim); line-height: 1.7; padding-left: 12px; position: relative; }
+  .cl-entry::before { content: '–'; position: absolute; left: 0; color: var(--border); }
+  .cl-entry .hl { color: var(--fg); }
+  .cl-entry .tag-fix  { color: var(--green);  font-size: 10px; border: 1px solid var(--green);  padding: 0 4px; border-radius: var(--radius); margin-right: 4px; vertical-align: middle; }
+  .cl-entry .tag-feat { color: var(--accent-text); font-size: 10px; border: 1px solid var(--accent-text); padding: 0 4px; border-radius: var(--radius); margin-right: 4px; vertical-align: middle; }
+  .cl-hr { border: none; border-top: 1px solid var(--border); margin: 6px 0 16px; }
+
+  /* ── View toggle (Grid / Feed) ── */
+  .view-toggle { display:flex; gap:2px; }
+  .view-toggle-btn { background:var(--bg3); border:1px solid var(--border); color:var(--fg-dim); padding:3px 10px; cursor:pointer; font-family:var(--font); font-size:12px; border-radius:var(--radius); }
+  .view-toggle-btn:hover { background:var(--bg4); color:var(--fg); }
+  .view-toggle-btn.active { background:var(--bg); color:var(--fg); border-color:var(--border); }
+
+  /* ── Feed View ── */
+  #feed-panel { display:none; padding:4px 8px 12px; }
+  #feed-counter-row { text-align:center; color:var(--fg-dim); font-size:11px; margin-bottom:6px; }
+  #feed-layout { display:flex; align-items:stretch; min-height:240px; gap:4px; }
+  .feed-nav-btn { background:transparent; border:1px solid var(--border); color:var(--fg-dim); font-size:32px; cursor:pointer; padding:0 12px; display:flex; align-items:center; transition:background 0.15s, color 0.15s; flex-shrink:0; border-radius:var(--radius); }
+  .feed-nav-btn:hover:not(:disabled) { background:var(--bg4); color:var(--fg); }
+  .feed-nav-btn:disabled { opacity:0.25; cursor:default; }
+  #feed-image-area { flex:1; display:flex; align-items:center; justify-content:center; min-height:240px; background:var(--bg3); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+  #feed-img { max-width:100%; max-height:74vh; object-fit:contain; display:block; }
+  #feed-actions { display:flex; gap:6px; justify-content:center; margin-top:8px; flex-wrap:wrap; }
+  .feed-action-btn { background:var(--bg4); border:1px solid var(--border); color:var(--fg); padding:4px 16px; cursor:pointer; font-family:var(--font); font-size:12px; border-radius:var(--radius); }
+  .feed-action-btn:hover { background:var(--border); }
+  .feed-action-btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .feed-action-btn.primary:hover { background:var(--accent-hover); }
+  .feed-action-btn.danger { color:var(--red); }
+  .feed-action-btn.danger:hover { background:var(--red); color:#fff; border-color:var(--red); }
+  #feed-config-row { display:flex; align-items:center; gap:6px; justify-content:center; margin-top:8px; color:var(--fg-dim); font-size:11px; }
+  #feed-cont-count { width:48px !important; background:var(--bg3); border:1px solid var(--border); color:var(--fg); font-family:var(--font); font-size:12px; padding:2px 4px; border-radius:var(--radius); }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ── Nav ── -->
+  <div id="nav">
+    <span class="nav-title">prompt-refiner</span>
+    <button class="nav-btn active" id="nav-gen" onclick="showView('generator')">Generator</button>
+    <button class="nav-btn" id="nav-gal" onclick="showView('gallery')">Gallery</button>
+    <button class="nav-btn" id="nav-cl" onclick="showView('changelog')" style="margin-left:auto;">Changelog</button>
+    <button class="nav-btn" id="nav-help" onclick="showView('help')">? Help</button>
+    <span style="color:var(--fg-dim); font-size:11px; padding:0 6px; white-space:nowrap;">v1.2</span>
+  </div>
+
+  <div id="main-content">
+
+    <!-- ── Input Panel ── -->
+    <div id="input-panel">
+      <div class="input-row">
+        <!-- Prompt -->
+        <div class="input-col grow">
+          <label>Prompt</label>
+          <textarea id="prompt-ta" placeholder="Describe the image..." data-tip="Describe what you want to see.&#10;Wrap a scratchpad variable name in square brackets in the prompt to inject its value."></textarea>
+        </div>
+        <!-- Scratchpad -->
+        <div class="input-col grow">
+          <label>Scratchpad (variables: VAR = value)</label>
+          <textarea id="scratch-ta" placeholder="CHLOE = A young woman with brown hair.&#10;Notes go here..." data-tip="Define ALL_CAPS variables here (VAR = value).&#10;Wrap a variable name in square brackets in the prompt to inject it.&#10;Variables can reference each other."></textarea>
+        </div>
+        <!-- Negative -->
+        <div class="input-col grow">
+          <label>Negative Prompt</label>
+          <textarea id="neg-ta" placeholder="blur, low quality..." data-tip="Things to avoid in the image.&#10;e.g. blur, low quality, extra limbs"></textarea>
+        </div>
+      </div>
+
+      <div class="input-row">
+        <!-- Seed -->
+        <div class="input-col">
+          <label>Seed</label>
+          <div class="seed-row">
+            <input type="number" id="seed-input" value="-1" step="1" data-tip="-1 = random seed each time.&#10;Set a fixed number to reproduce an image exactly.">
+            <button class="seed-btn" onclick="setSeed(-1)" title="Set to random (-1)">−1</button>
+            <button class="seed-btn" onclick="randomSeed()" title="Roll a random seed">🎲</button>
+            <button class="seed-btn" onclick="stepSeed(-1)" title="Decrease seed by 1">−</button>
+            <button class="seed-btn" onclick="stepSeed(1)" title="Increase seed by 1">+</button>
+          </div>
+          <div class="seed-row" style="margin-top:4px;">
+            <span style="color:var(--fg-dim);font-size:11px;white-space:nowrap;">Inc / img</span>
+            <input type="number" id="seed-inc-input" value="0" step="1" class="num-input-small" style="width:64px !important;" data-tip="Seed increment per image.&#10;0 = all images share the same seed.&#10;1 = images get seed, seed+1, seed+2 …&#10;Ignored when seed is -1 (random).">
+          </div>
+        </div>
+
+        <!-- Guidance -->
+        <div class="input-col" style="max-width:120px;">
+          <label>Guidance</label>
+          <input type="number" id="guidance-input" value="30" min="1" max="30" step="0.5" data-tip="How closely the AI follows the prompt.&#10;Higher = more literal. Range 1–30.&#10;Default 30 is recommended.">
+        </div>
+
+        <!-- Num Images -->
+        <div class="input-col" style="max-width:110px;">
+          <label># Images</label>
+          <input type="number" id="num-images-input" value="4" min="1" max="32" step="1" data-tip="How many images to generate per batch.&#10;All fire in parallel.">
+        </div>
+
+        <!-- Resolution -->
+        <div class="input-col">
+          <label>Resolution</label>
+          <div class="res-group">
+            <button class="res-btn active" data-res="512x512" onclick="selectRes(this)" title="512×512">Square</button>
+            <button class="res-btn" data-res="768x768" onclick="selectRes(this)" title="768×768">Large</button>
+            <button class="res-btn" data-res="512x768" onclick="selectRes(this)" title="512×768">Portrait</button>
+            <button class="res-btn" data-res="768x512" onclick="selectRes(this)" title="768×512">Landscape</button>
+          </div>
+        </div>
+
+        <!-- Style Preset -->
+        <div class="input-col grow">
+          <label>Style Preset</label>
+          <div class="preset-row">
+            <select id="preset-select" onchange="onPresetChange()" data-tip="Apply a saved style preset.&#10;Presets prepend/append text to your prompt."></select>
+            <button class="preset-btn" onclick="openPresetDialog('add')" title="Add new preset">+</button>
+            <button class="preset-btn" id="preset-edit-btn" onclick="openPresetDialog('edit')" disabled title="Edit selected preset">Edit</button>
+            <button class="preset-btn" id="preset-del-btn" onclick="deletePreset()" disabled title="Delete selected preset">Del</button>
+          </div>
+        </div>
+
+        <!-- Generate -->
+        <div class="input-col" style="justify-content:flex-end;">
+          <button id="generate-btn" onclick="generate()" title="Generate a new batch with current settings">▶ Generate</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Generator View ── -->
+    <div id="generator-view">
+      <!-- Tabs bar -->
+      <div id="tabs-bar">
+        <button id="tabs-clear-btn" onclick="clearAllTabs()">Clear all</button>
+      </div>
+
+      <!-- Grid / Feed -->
+      <div id="grid-view">
+        <div class="grid-header">
+          <span class="grid-progress" id="grid-progress"></span>
+          <div class="view-toggle" style="margin-left:auto;">
+            <button id="view-grid-btn" class="view-toggle-btn active" onclick="switchViewMode('grid')" title="Grid view">⊞ Grid</button>
+            <button id="view-feed-btn" class="view-toggle-btn" onclick="switchViewMode('feed')" title="Feed view — one image at a time">▤ Feed</button>
+          </div>
+          <div id="grid-controls" style="display:flex; align-items:center; gap:4px;">
+            <span style="color:var(--fg-dim); font-size:11px;">cols:</span>
+            <button class="seed-btn" onclick="changeGridCols(-1)" title="Fewer columns">−</button>
+            <span id="grid-cols-display" style="color:var(--fg); font-size:12px; min-width:16px; text-align:center;"></span>
+            <button class="seed-btn" onclick="changeGridCols(1)" title="More columns">+</button>
+            <button id="grid-cell-mode-btn" class="seed-btn" onclick="cycleGridCellMode()" title="Cycle: natural (full image) → square crop → square fit">natural</button>
+          </div>
+          <button id="keep-gen-btn" onclick="keepGenerating()" title="Re-run the current tab's settings as a new generation">Keep Generating</button>
+        </div>
+
+        <!-- Grid panel -->
+        <div class="image-grid" id="image-grid"></div>
+
+        <!-- Feed panel -->
+        <div id="feed-panel">
+          <div id="feed-counter-row"></div>
+          <div id="feed-layout">
+            <button class="feed-nav-btn" id="feed-prev-btn" onclick="feedNav(-1)">‹</button>
+            <div id="feed-image-area"></div>
+            <button class="feed-nav-btn" id="feed-next-btn" onclick="feedNav(1)">›</button>
+          </div>
+          <div id="feed-actions">
+            <button class="feed-action-btn danger" onclick="feedDelete()" title="Remove this image from the batch">Delete</button>
+            <button class="feed-action-btn" onclick="feedSkip()" title="Pass — go to next image">Skip</button>
+            <button class="feed-action-btn primary" onclick="feedSave()" title="Save to Gallery">Save</button>
+            <button class="feed-action-btn" onclick="feedVariant()" title="Generate variants of this image">Generate Variant</button>
+          </div>
+          <div id="feed-config-row">
+            <span>Auto-generate</span>
+            <input type="number" id="feed-cont-count" value="3" min="1" max="20" title="How many images to generate automatically when you reach the end of the feed">
+            <span>more when end is reached</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Gallery View ── -->
+    <div id="gallery-view">
+      <div class="gallery-toolbar">
+        <span class="gallery-label">Folder:</span>
+        <select id="gallery-folder-filter" onchange="renderGallery()">
+          <option value="__all__">All</option>
+          <option value="__unfiled__">Unfiled</option>
+        </select>
+        <span class="gallery-label">Sort:</span>
+        <button id="gallery-sort-btn" onclick="toggleGallerySort()">Newest first</button>
+        <span class="gallery-label" id="gallery-count" style="margin-left:auto;"></span>
+      </div>
+      <div class="gallery-grid" id="gallery-grid"></div>
+    </div>
+
+    <!-- ── Help View ── -->
+    <div id="help-view">
+  <h2>Getting Started</h2>
+  <p>The quickest way to get the best image:</p>
+  <ul>
+    <li><span class="hl">1. Write a prompt</span> — describe exactly what you want. Be specific about subject, style, lighting, mood.</li>
+    <li><span class="hl">2. Set # Images to 6–9</span> — generate a wide batch so you can compare.</li>
+    <li><span class="hl">3. Use Guidance 25–30</span> — higher values follow your prompt more closely.</li>
+    <li><span class="hl">4. Find an image you like</span> — click it, then hit <span class="key">Generate Variant</span>.</li>
+    <li><span class="hl">5. In the variant dialog</span> — choose <em>Per image</em> mode with a small seed increment (1–5) to explore nearby variations while keeping the same composition.</li>
+    <li><span class="hl">6. Repeat</span> — keep narrowing in until you have the perfect image, then <span class="key">Save to Gallery</span>.</li>
+  </ul>
+
+  <hr>
+  <h2>Input Panel</h2>
+
+  <h3>Prompt</h3>
+  <p>Describe the image. Use <span class="hl">[VARNAME]</span> placeholders to inject values from the scratchpad. Example: <em>A portrait of [HERO] in golden hour light.</em></p>
+
+  <h3>Scratchpad</h3>
+  <p>Define reusable variables with <span class="hl">ALL_CAPS = value</span> syntax. Variables can reference each other. Anything that isn't an assignment is ignored — use it as a notepad.</p>
+  <ul>
+    <li><span class="key">HERO = a knight in silver armour</span></li>
+    <li><span class="key">SCENE = in a dark enchanted forest</span></li>
+    <li>Prompt: <span class="key">[HERO] [SCENE]</span> → expands at generation time.</li>
+  </ul>
+
+  <h3>Negative Prompt</h3>
+  <p>Describe what to <em>avoid</em> — e.g. <em>blur, low quality, extra fingers, watermark</em>.</p>
+
+  <h3>Seed</h3>
+  <p><span class="hl">-1</span> = random. Any other integer reproduces the same image exactly (same prompt + same seed = same output). Use <span class="key">🎲</span> to roll a random seed and lock it in.</p>
+
+  <h3>Inc / img</h3>
+  <p>Seed increment applied across a batch. <span class="hl">0</span> = all images share the same seed. <span class="hl">1</span> = images get seed, seed+1, seed+2 … Ignored when seed is -1.</p>
+
+  <h3>Guidance</h3>
+  <p>How strictly the AI follows the prompt. Range 1–30. Higher = more literal, less creative. Default 30 is a good starting point.</p>
+
+  <h3>Resolution</h3>
+  <ul>
+    <li><span class="hl">Square</span> — 512×512</li>
+    <li><span class="hl">Large</span> — 768×768</li>
+    <li><span class="hl">Portrait</span> — 512×768</li>
+    <li><span class="hl">Landscape</span> — 768×512</li>
+  </ul>
+
+  <h3>Style Preset</h3>
+  <p>Saved text snippets that wrap your prompt. Each preset has a <span class="hl">pre</span> (prepended) and <span class="hl">post</span> (appended) string. Use them for recurring styles like <em>cinematic photo</em> or <em>anime illustration</em>.</p>
+
+  <hr>
+  <h2>Grid View &amp; Feed View</h2>
+  <p>Toggle between <span class="hl">⊞ Grid</span> and <span class="hl">▤ Feed</span> using the buttons in the generation header. Your preference is saved.</p>
+
+  <h3>Grid View</h3>
+  <p>Shows all generated images for the active tab as a thumbnail grid.</p>
+  <ul>
+    <li><span class="hl">Cols −/+</span> — adjust the number of grid columns (persisted).</li>
+    <li><span class="hl">natural</span> / <span class="hl">□ crop</span> / <span class="hl">□ fit</span> — toggle cell shape. <em>Natural</em> shows the full image at its real aspect ratio. <em>Crop</em> fills a square. <em>Fit</em> letterboxes inside a square.</li>
+    <li><span class="hl">Keep Generating</span> — repeats the current tab's settings as a new generation batch.</li>
+    <li>Images appear in arrival order — whichever generation finishes first takes the next available cell. Pending requests show an animated spinner.</li>
+    <li>Click any image to open it full-size.</li>
+  </ul>
+
+  <h3>Feed View</h3>
+  <p>Shows one image at a time, like a decision queue. Images appear as they load.</p>
+  <ul>
+    <li><span class="hl">‹ ›</span> — page through arrived images. A trailing spinner slot is shown while generations are in-flight; navigating past the last arrived image moves to the spinner.</li>
+    <li><span class="hl">Delete</span> — remove this image from the batch permanently.</li>
+    <li><span class="hl">Skip</span> — advance to the next image without taking action.</li>
+    <li><span class="hl">Save</span> — save to the gallery (same dialog as the image modal).</li>
+    <li><span class="hl">Generate Variant</span> — open the variant dialog for this image.</li>
+    <li><span class="hl">Auto-generate N more when end is reached</span> — when you reach the last loaded image, the feed automatically queues more generations using the same parameters. Configure how many (default 3).</li>
+  </ul>
+
+  <hr>
+  <h2>Image Modal</h2>
+  <ul>
+    <li><span class="hl">‹ ›</span> — navigate between images in the current tab.</li>
+    <li><span class="hl">Config</span> — view the exact parameters used to generate this image.</li>
+    <li><span class="hl">Save to Gallery</span> — save the image permanently with an optional name and folder.</li>
+    <li><span class="hl">Generate Variant</span> — open the variant dialog to create nearby variations.</li>
+  </ul>
+
+  <hr>
+  <h2>Variant Dialog</h2>
+  <p>Generates a new batch derived from a source image. The source image's prompt, negative, resolution, and style are reused.</p>
+  <ul>
+    <li><span class="hl">Same seed</span> — all images use the exact seed shown. Good for re-running with tweaked guidance.</li>
+    <li><span class="hl">Per grid</span> — the whole batch is shifted by one increment: <em>seed + inc</em>. Good for exploring a neighbouring seed space.</li>
+    <li><span class="hl">Per image</span> — each image gets a different seed: <em>seed, seed+inc, seed+2×inc …</em> Best for broad exploration around a favourite image.</li>
+  </ul>
+
+  <hr>
+  <h2>Tabs</h2>
+  <p>Each generation creates a tab. Tabs store their parameters and all images. Switch between tabs to compare results. Click <span class="hl">✕</span> on a tab to delete it (and its images). <span class="hl">Clear all</span> removes every tab.</p>
+
+  <hr>
+  <h2>Gallery</h2>
+  <p>Images you explicitly save. Survives tab clears. You can:</p>
+  <ul>
+    <li>Assign a <span class="hl">name</span> and <span class="hl">folder</span> to each image.</li>
+    <li>Filter by folder, sort by newest/oldest.</li>
+    <li>Generate variants directly from gallery images.</li>
+    <li>Download images as files.</li>
+  </ul>
+
+  <button class="modal-btn" onclick="showView('generator')" style="margin-top:16px;">← Back to Generator</button>
+    </div>
+
+    <!-- ── Changelog View ── -->
+    <div id="changelog-view">
+
+      <div class="cl-version">
+        <div class="cl-version-header">
+          <span class="cl-version-tag">v1.2.1</span>
+          <span class="cl-version-date">2026-04-01</span>
+          <span class="cl-version-label">latest</span>
+        </div>
+        <hr class="cl-hr">
+        <div class="cl-entry"><span class="tag-fix">fix</span> <span class="hl">Arrival-order grid.</span> Grid cells now fill in the order API calls complete — no gap ever stalls the remaining cells.</div>
+        <div class="cl-entry"><span class="tag-fix">fix</span> <span class="hl">Feed live-loading.</span> Feed view no longer pre-allocates N empty slots at generation start. Only arrived images occupy indexed slots; a single trailing spinner slot is shown while requests are still in-flight.</div>
+        <div class="cl-entry"><span class="tag-fix">fix</span> Feed panel and grid controls failed to render when switching between Grid and Feed modes.</div>
+      </div>
+
+      <div class="cl-version">
+        <div class="cl-version-header">
+          <span class="cl-version-tag">v1.2.0</span>
+          <span class="cl-version-date">2026-03-30</span>
+        </div>
+        <hr class="cl-hr">
+        <div class="cl-entry"><span class="tag-feat">feat</span> <span class="hl">Feed view.</span> An alternative to grid view showing one image at a time. Switch with the <code style="color:var(--yellow); font-size:11px;">&#x229E; Grid / &#x25A4; Feed</code> toggle in the generation header. Your preferred default persists across sessions.</div>
+        <div class="cl-entry"><span class="tag-feat">feat</span> Feed view action buttons: <span class="hl">Delete</span> (removes image from batch), <span class="hl">Skip</span> (advance without action), <span class="hl">Save</span> (to gallery), and <span class="hl">Generate Variant</span> — all without opening a modal.</div>
+        <div class="cl-entry"><span class="tag-feat">feat</span> Feed view <span class="hl">auto-continuation</span>: reaching the last loaded image automatically queues more generations from the same parameters. The continuation batch size is configurable per-session (default: 3).</div>
+      </div>
+
+      <div class="cl-version">
+        <div class="cl-version-header">
+          <span class="cl-version-tag">v1.1.0</span>
+          <span class="cl-version-date">2026-03-28</span>
+        </div>
+        <hr class="cl-hr">
+        <div class="cl-entry"><span class="tag-fix">fix</span> <span class="hl">Variant generation no longer clears the scratchpad or resets the style to None.</span> Style and scratchpad contents used to generate the source image are now saved with every image.</div>
+        <div class="cl-entry"><span class="tag-feat">feat</span> <span class="hl">Style reconciliation on variant.</span> When generating a variant, the source image's style preset is automatically restored. If the stored preset has different pre/post text a diff dialog lets you choose: keep stored, use the image's version, or create a new preset named "Style (2)".</div>
+        <div class="cl-entry"><span class="tag-feat">feat</span> <span class="hl">Scratchpad reconciliation on variant.</span> Missing scratchpad variables are silently re-added. Conflicting values show a per-variable dialog: keep stored, use the image's value, or add the image's value under a suffixed name (VAR_2, etc.).</div>
+        <div class="cl-entry"><span class="tag-feat">feat</span> Image <code style="color:var(--yellow); font-size:11px;">params</code> now stores <code style="color:var(--yellow); font-size:11px;">presetPre</code>, <code style="color:var(--yellow); font-size:11px;">presetPost</code>, and <code style="color:var(--yellow); font-size:11px;">scratchpadText</code> alongside every generated image for future variant accuracy.</div>
+      </div>
+
+      <div class="cl-version">
+        <div class="cl-version-header">
+          <span class="cl-version-tag">v1.0.0</span>
+          <span class="cl-version-date">2026-03-27</span>
+        </div>
+        <hr class="cl-hr">
+        <div class="cl-entry"><span class="tag-feat">feat</span> <span class="hl">Initial release.</span> Full iterative prompt-refiner workflow.</div>
+        <div class="cl-entry"><span class="tag-feat">feat</span> Input panel: prompt, scratchpad with ALL_CAPS variable injection, negative prompt, seed controls (random / fixed / ±1 / Inc per img), guidance scale, resolution toggle, style presets (add / edit / delete).</div>
+        <div class="cl-entry"><span class="tag-feat">feat</span> Parallel batch generation via <code style="color:var(--yellow); font-size:11px;">text-to-image-plugin</code>. Per-image error state with indefinite auto-retry.</div>
+        <div class="cl-entry"><span class="tag-feat">feat</span> Tab system — each generation batch gets a tab storing all parameters and images. Tabs persist across page reloads (localStorage + IndexedDB).</div>
+        <div class="cl-entry"><span class="tag-feat">feat</span> Tab dirty-detection: switching tabs with unsaved edits prompts a confirmation.</div>
+        <div class="cl-entry"><span class="tag-feat">feat</span> Grid view with adjustable column count and three cell modes (natural / square crop / square fit).</div>
+        <div class="cl-entry"><span class="tag-feat">feat</span> Image modal with prev/next navigation, Config overlay (full params), Save to Gallery, and Generate Variant.</div>
+        <div class="cl-entry"><span class="tag-feat">feat</span> Variant dialog: seed mode (same / per grid / per image), seed increment, guidance and batch size overrides. Variant tabs show the source image as the first cell.</div>
+        <div class="cl-entry"><span class="tag-feat">feat</span> Gallery: persistent image store with names, folders, sort, folder filter, download, delete, and variant generation from saved images.</div>
+        <div class="cl-entry"><span class="tag-feat">feat</span> Keep Generating button re-runs the active tab's parameters as a new batch.</div>
+        <div class="cl-entry"><span class="tag-feat">feat</span> Scroll-to-top floating button and VSCode dark theme throughout.</div>
+      </div>
+
+      <button class="modal-btn" onclick="showView('generator')" style="margin-top:8px;">← Back to Generator</button>
+    </div>
+
+  </div><!-- /main-content -->
+</div><!-- /app -->
+
+<!-- ── Scroll to top ── -->
+<button id="scroll-top-btn" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+
+<!-- ═══════════════════════════════════════════════════════════
+     IMAGE MODAL
+═══════════════════════════════════════════════════════════ -->
+<div id="img-modal" onclick="if(event.target===this)closeImgModal()">
+  <div id="img-modal-inner">
+    <button class="modal-nav-btn" onclick="imgModalNav(-1)">‹</button>
+    <div id="img-modal-center">
+      <div id="img-modal-nav-info-bar"><span id="img-modal-nav-info"></span></div>
+      <img id="img-modal-img" src="" alt="">
+      <div id="img-modal-toolbar">
+        <button class="modal-btn" onclick="openParamsOverlay('modal')">Config</button>
+        <button class="modal-btn primary" onclick="openSaveToGalleryDialog('modal')">Save to Gallery</button>
+        <button class="modal-btn" onclick="openVariantDialog('modal')">Generate Variant</button>
+        <button class="modal-btn" onclick="closeImgModal()">Close</button>
+      </div>
+    </div>
+    <button class="modal-nav-btn" onclick="imgModalNav(1)">›</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     PARAMS OVERLAY
+═══════════════════════════════════════════════════════════ -->
+<div id="params-overlay" onclick="if(event.target===this)closeParamsOverlay()">
+  <div id="params-box">
+    <h3>// Image Parameters</h3>
+    <div id="params-content"></div>
+    <button id="params-close-btn" onclick="closeParamsOverlay()">Close</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     SAVE TO GALLERY DIALOG
+═══════════════════════════════════════════════════════════ -->
+<div class="dialog-backdrop" id="save-dialog" onclick="if(event.target===this)closeSaveDialog()">
+  <div class="dialog-box">
+    <h3>// Save to Gallery</h3>
+    <label>Name (optional)</label>
+    <input type="text" id="save-name-input" placeholder="image name...">
+    <label>Folder (optional)</label>
+    <select id="save-folder-select"></select>
+    <div class="dialog-actions">
+      <button onclick="closeSaveDialog()">Cancel</button>
+      <button class="primary" onclick="confirmSaveToGallery()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     VARIANT DIALOG
+═══════════════════════════════════════════════════════════ -->
+<div class="dialog-backdrop" id="variant-dialog" onclick="if(event.target===this)closeVariantDialog()">
+  <div class="dialog-box">
+    <h3>// Generate Variant</h3>
+    <div style="margin-bottom:8px;"><img class="variant-thumb" id="variant-thumb" src="" alt="source"></div>
+    <label>Seed</label>
+    <input type="number" id="variant-seed" step="1">
+    <label>Seed Mode</label>
+    <select id="variant-seed-mode" onchange="onVariantSeedModeChange()">
+      <option value="same">Same seed (all images use this seed)</option>
+      <option value="grid">Per grid (whole batch uses seed + increment)</option>
+      <option value="image">Per image (image i uses seed + i × increment)</option>
+    </select>
+    <div id="variant-seed-inc-row">
+      <label>Seed Increment</label>
+      <input type="number" id="variant-seed-inc" class="num-input-small" step="1" value="1">
+    </div>
+    <label>Guidance Scale</label>
+    <input type="number" id="variant-guidance" min="1" max="30" step="0.5">
+    <label># Images</label>
+    <input type="number" id="variant-num" min="1" max="32" step="1" class="num-input-small">
+    <div class="dialog-actions">
+      <button onclick="closeVariantDialog()">Cancel</button>
+      <button class="primary" onclick="confirmVariant()">Generate</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     STYLE PRESET DIALOG
+═══════════════════════════════════════════════════════════ -->
+<div class="dialog-backdrop" id="preset-dialog" onclick="if(event.target===this)closePresetDialog()">
+  <div class="dialog-box">
+    <h3 id="preset-dialog-title">// Add Style Preset</h3>
+    <input type="hidden" id="preset-edit-id">
+    <label>Name</label>
+    <input type="text" id="preset-name-input" placeholder="My Style">
+    <label>Pre-text (prepended to prompt)</label>
+    <textarea id="preset-pre-input" placeholder="cinematic photo,"></textarea>
+    <label>Post-text (appended to prompt)</label>
+    <textarea id="preset-post-input" placeholder=", sharp focus, award winning"></textarea>
+    <div class="dialog-actions">
+      <button onclick="closePresetDialog()">Cancel</button>
+      <button class="primary" onclick="confirmPresetDialog()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     STYLE CONFLICT DIALOG
+═══════════════════════════════════════════════════════════ -->
+<div class="dialog-backdrop" id="sty-conflict-dlg" onclick="if(event.target===this)document.getElementById('scd-cancel').click()">
+  <div class="dialog-box" style="max-width:520px;">
+    <h3>// Style Conflict: <span id="scd-style-name"></span></h3>
+    <p style="font-size:11px; color:var(--fg-dim); margin-bottom:8px;">Your stored preset has different values than what was used to generate this image.</p>
+    <div id="scd-diff"></div>
+    <div class="dialog-actions" style="flex-wrap:wrap; gap:4px; margin-top:12px;">
+      <button id="scd-cancel">Cancel variant</button>
+      <button id="scd-keep">Keep stored</button>
+      <button id="scd-useimg">Use image's</button>
+      <button id="scd-new">Create <span id="scd-new-name"></span></button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     SCRATCHPAD CONFLICT DIALOG
+═══════════════════════════════════════════════════════════ -->
+<div class="dialog-backdrop" id="scratch-conflict-dlg" onclick="if(event.target===this)document.getElementById('scd-s-cancel').click()">
+  <div class="dialog-box" style="max-width:540px; max-height:80vh; display:flex; flex-direction:column;">
+    <h3>// Scratchpad Conflicts</h3>
+    <p style="font-size:11px; color:var(--fg-dim); margin:6px 0 10px;">Some variables from the source image's scratchpad conflict with your current scratchpad. Choose how to resolve each one.</p>
+    <div id="scd-conflicts-list" style="overflow-y:auto; flex:1; padding-right:4px;"></div>
+    <div class="dialog-actions" style="margin-top:10px; flex-shrink:0;">
+      <button id="scd-s-cancel">Cancel variant</button>
+      <button id="scd-s-apply" class="primary">Apply</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     TAB DELETE CONFIRM
+═══════════════════════════════════════════════════════════ -->
+<div class="dialog-backdrop" id="tab-del-dialog" onclick="if(event.target===this)closeTabDelDialog()">
+  <div class="dialog-box">
+    <h3>// Delete Tab</h3>
+    <p style="margin-top:6px; font-size:12px; color:var(--fg-dim);">Delete this tab and all its generated images?</p>
+    <div class="dialog-actions">
+      <button onclick="closeTabDelDialog()">Cancel</button>
+      <button class="danger" onclick="confirmTabDelete()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     GALLERY DETAIL MODAL
+═══════════════════════════════════════════════════════════ -->
+<div id="gallery-detail" onclick="if(event.target===this)closeGalleryDetail()">
+  <div id="gallery-detail-inner" style="position:relative;">
+    <button id="gallery-detail-close" onclick="closeGalleryDetail()">×</button>
+    <img id="gallery-detail-img" src="" alt="">
+    <div id="gallery-detail-toolbar">
+      <div class="gallery-detail-field">
+        <label>Name:</label>
+        <input type="text" id="gd-name" style="width:140px;" placeholder="(unnamed)">
+        <button class="save-btn" onclick="saveGalleryDetailMeta()">✓</button>
+      </div>
+      <div class="gallery-detail-field">
+        <label>Folder:</label>
+        <select id="gd-folder" onchange="saveGalleryDetailMeta()"></select>
+      </div>
+      <button class="detail-action-btn" onclick="openParamsOverlay('gallery')">Params</button>
+      <button class="detail-action-btn" onclick="openVariantDialog('gallery')">Variant</button>
+      <button class="detail-action-btn" onclick="downloadGalleryImage()">Download</button>
+      <button class="detail-action-btn danger" onclick="deleteGalleryImage()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════════════════════════════════════
+var tabs = [];          // [{id, name, isVariant, sourceImageId, params, imageIds, createdAt}]
+var images = {};        // imageId → {id, tabId, index, actualSeed, blob, params}
+var galleryImages = {}; // id → {id, name, folder, params, savedAt, sourceImageId, blob}
+
+var activeTabId = null;
+var currentView = 'generator'; // 'generator' | 'gallery'
+var gridCols = 4;
+var gridCellMode = 'natural'; // 'natural' | 'square-crop' | 'square-fit'
+
+// Feed view state
+var viewMode = 'grid';           // 'grid' | 'feed'
+var feedIndex = 0;               // current position in feed
+var continuationCount = 3;       // how many images to auto-generate when feed reaches end
+var _feedContinuationPending = false; // true while auto-continuation batch is running
+
+// Scratchpad variables (live-parsed)
+var scratchVars = {};
+
+// UI state
+var modalImageId = null;   // currently open image in modal
+var modalTabId   = null;
+var galDetailId  = null;   // currently open gallery image
+var pendingTabDelete = null;
+var variantSource = null;  // {imageId, fromGallery}
+var variantSeedMode = 'same'; // 'same' | 'grid' | 'image'
+
+// ── IDB helpers ──────────────────────────────────────────────────────────────
+var _db;
+async function getDB() {
+  if (_db) return _db;
+  return new Promise((res, rej) => {
+    let req = indexedDB.open('promptRefinerDB', 2);
+    req.onupgradeneeded = e => {
+      let db = e.target.result;
+      if (!db.objectStoreNames.contains('generatedImages')) db.createObjectStore('generatedImages', {keyPath:'id'});
+      if (!db.objectStoreNames.contains('galleryImages'))   db.createObjectStore('galleryImages',   {keyPath:'id'});
+    };
+    req.onsuccess = e => { _db = e.target.result; res(_db); };
+    req.onerror   = e => rej(e.target.error);
+  });
+}
+async function idbPut(storeName, obj) {
+  let db = await getDB();
+  return new Promise((res, rej) => {
+    let tx = db.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).put(obj).onsuccess = e => res(e.target.result);
+    tx.onerror = e => rej(e.target.error);
+  });
+}
+async function idbGet(storeName, key) {
+  let db = await getDB();
+  return new Promise((res, rej) => {
+    let tx = db.transaction(storeName, 'readonly');
+    tx.objectStore(storeName).get(key).onsuccess = e => res(e.target.result);
+    tx.onerror = e => rej(e.target.error);
+  });
+}
+async function idbDelete(storeName, key) {
+  let db = await getDB();
+  return new Promise((res, rej) => {
+    let tx = db.transaction(storeName, 'readwrite');
+    tx.objectStore(storeName).delete(key).onsuccess = () => res();
+    tx.onerror = e => rej(e.target.error);
+  });
+}
+async function idbGetAll(storeName) {
+  let db = await getDB();
+  return new Promise((res, rej) => {
+    let tx = db.transaction(storeName, 'readonly');
+    tx.objectStore(storeName).getAll().onsuccess = e => res(e.target.result);
+    tx.onerror = e => rej(e.target.error);
+  });
+}
+
+// ── uid ──────────────────────────────────────────────────────────────────────
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  PERSISTENCE — localStorage keys
+// ══════════════════════════════════════════════════════════════════════════════
+var LS = {
+  tabs:              'pr_tabs_v1',
+  lastInputs:        'pr_lastInputs_v1',
+  scratchpad:        'pr_scratchpad_v1',
+  presets:           'pr_presets_v1',
+  seedMode:          'pr_seedMode_v1',
+  galSort:           'pr_galSort_v1',
+  gridCols:          'pr_gridCols_v1',
+  gridCellMode:      'pr_gridCellMode_v1',
+  viewMode:          'pr_viewMode_v1',
+  continuationCount: 'pr_contCount_v1',
+};
+
+function saveTabs() {
+  // save tab index (no blobs) to localStorage; strip volatile runtime fields
+  localStorage[LS.tabs] = JSON.stringify(tabs.map(t => {
+    let { pendingCount, ...rest } = t;
+    return rest;
+  }));
+}
+function saveLastInputs() {
+  localStorage[LS.lastInputs] = JSON.stringify(getInputValues());
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  SCRATCHPAD VARIABLE PARSING
+// ══════════════════════════════════════════════════════════════════════════════
+function parseScratchVars(text) {
+  let vars = {};
+  for (let line of text.split('\n')) {
+    let m = line.match(/^([A-Z][A-Z0-9_]*)\s*=\s*(.+)$/);
+    if (m) vars[m[1]] = m[2].trimEnd();
+  }
+  // resolve references iteratively
+  let changed = true;
+  let iters = 0;
+  while (changed && iters < 20) {
+    changed = false; iters++;
+    for (let k in vars) {
+      let resolved = vars[k].replace(/\[([A-Z][A-Z0-9_]*)\]/g, (_, n) => vars[n] !== undefined ? vars[n] : `[${n}]`);
+      if (resolved !== vars[k]) { vars[k] = resolved; changed = true; }
+    }
+  }
+  return vars;
+}
+function injectVars(text, vars) {
+  return text.replace(/\[([A-Z][A-Z0-9_]*)\]/g, (_, n) => vars[n] !== undefined ? vars[n] : `[${n}]`);
+}
+
+var _scratchDebounce;
+function onScratchInput() {
+  clearTimeout(_scratchDebounce);
+  _scratchDebounce = setTimeout(() => {
+    scratchVars = parseScratchVars(document.getElementById('scratch-ta').value);
+    localStorage[LS.scratchpad] = document.getElementById('scratch-ta').value;
+  }, 200);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  INPUT HELPERS
+// ══════════════════════════════════════════════════════════════════════════════
+function getInputValues() {
+  return {
+    prompt:       document.getElementById('prompt-ta').value,
+    negative:     document.getElementById('neg-ta').value,
+    seed:         parseInt(document.getElementById('seed-input').value),
+    seedInc:      parseInt(document.getElementById('seed-inc-input').value) || 0,
+    guidance:     parseFloat(document.getElementById('guidance-input').value),
+    numImages:    parseInt(document.getElementById('num-images-input').value),
+    resolution:   document.querySelector('.res-btn.active')?.dataset.res || '512x512',
+    presetId:     document.getElementById('preset-select').value,
+    scratchpad:   document.getElementById('scratch-ta').value,
+  };
+}
+function setInputValues(v) {
+  document.getElementById('prompt-ta').value      = v.prompt    || '';
+  document.getElementById('neg-ta').value         = v.negative  || '';
+  document.getElementById('seed-input').value     = v.seed      ?? -1;
+  document.getElementById('seed-inc-input').value = v.seedInc   ?? 0;
+  document.getElementById('guidance-input').value = v.guidance  ?? 30;
+  document.getElementById('num-images-input').value = v.numImages ?? 4;
+  document.querySelectorAll('.res-btn').forEach(b => b.classList.toggle('active', b.dataset.res === (v.resolution || '512x512')));
+  document.getElementById('preset-select').value = v.presetId || '';
+  onPresetChange();
+  if (v.scratchpad !== undefined) {
+    document.getElementById('scratch-ta').value = v.scratchpad;
+    scratchVars = parseScratchVars(v.scratchpad);
+  }
+}
+
+// track last-loaded state for dirty detection
+var _lastLoadedInputs = null;
+function snapshotInputs() { _lastLoadedInputs = JSON.stringify(getInputValues()); }
+function inputsAreDirty() {
+  if (!_lastLoadedInputs) return false;
+  return JSON.stringify(getInputValues()) !== _lastLoadedInputs;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  SEED CONTROLS
+// ══════════════════════════════════════════════════════════════════════════════
+function setSeed(v) { document.getElementById('seed-input').value = v; }
+function randomSeed() { setSeed(Math.floor(Math.random() * 2147483647)); }
+function stepSeed(d) {
+  let v = parseInt(document.getElementById('seed-input').value) || 0;
+  setSeed(v + d);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  RESOLUTION
+// ══════════════════════════════════════════════════════════════════════════════
+function selectRes(btn) {
+  document.querySelectorAll('.res-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  STYLE PRESETS
+// ══════════════════════════════════════════════════════════════════════════════
+function loadPresets() {
+  try { return JSON.parse(localStorage[LS.presets] || '[]'); } catch { return []; }
+}
+function savePresets(arr) { localStorage[LS.presets] = JSON.stringify(arr); }
+
+function renderPresetSelect() {
+  let sel = document.getElementById('preset-select');
+  let cur = sel.value;
+  sel.innerHTML = '<option value="">None</option>';
+  for (let p of loadPresets()) {
+    let o = document.createElement('option');
+    o.value = p.id; o.textContent = p.name;
+    sel.appendChild(o);
+  }
+  sel.value = cur;
+  onPresetChange();
+}
+function onPresetChange() {
+  let v = document.getElementById('preset-select').value;
+  document.getElementById('preset-edit-btn').disabled = !v;
+  document.getElementById('preset-del-btn').disabled  = !v;
+}
+
+function openPresetDialog(mode) {
+  document.getElementById('preset-edit-id').value = '';
+  document.getElementById('preset-name-input').value = '';
+  document.getElementById('preset-pre-input').value  = '';
+  document.getElementById('preset-post-input').value = '';
+  document.getElementById('preset-dialog-title').textContent = mode === 'edit' ? '// Edit Style Preset' : '// Add Style Preset';
+  if (mode === 'edit') {
+    let id = document.getElementById('preset-select').value;
+    let p = loadPresets().find(x => x.id === id);
+    if (p) {
+      document.getElementById('preset-edit-id').value    = p.id;
+      document.getElementById('preset-name-input').value = p.name;
+      document.getElementById('preset-pre-input').value  = p.pre;
+      document.getElementById('preset-post-input').value = p.post;
+    }
+  }
+  document.getElementById('preset-dialog').classList.add('open');
+}
+function closePresetDialog() { document.getElementById('preset-dialog').classList.remove('open'); }
+function confirmPresetDialog() {
+  let name = document.getElementById('preset-name-input').value.trim();
+  if (!name) return;
+  let pre  = document.getElementById('preset-pre-input').value;
+  let post = document.getElementById('preset-post-input').value;
+  let editId = document.getElementById('preset-edit-id').value;
+  let arr = loadPresets();
+  if (editId) {
+    let idx = arr.findIndex(x => x.id === editId);
+    if (idx !== -1) arr[idx] = {id: editId, name, pre, post};
+  } else {
+    let id = uid();
+    arr.push({id, name, pre, post});
+    editId = id;
+  }
+  savePresets(arr);
+  renderPresetSelect();
+  document.getElementById('preset-select').value = editId;
+  onPresetChange();
+  closePresetDialog();
+}
+function deletePreset() {
+  let id = document.getElementById('preset-select').value;
+  if (!id) return;
+  if (!confirm('Delete this style preset?')) return;
+  let arr = loadPresets().filter(x => x.id !== id);
+  savePresets(arr);
+  renderPresetSelect();
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  TABS
+// ══════════════════════════════════════════════════════════════════════════════
+function renderTabs() {
+  let bar = document.getElementById('tabs-bar');
+  // remove existing tab elements (keep the clear button)
+  bar.querySelectorAll('.tab').forEach(el => el.remove());
+  let clearBtn = document.getElementById('tabs-clear-btn');
+  for (let tab of tabs) {
+    let el = document.createElement('div');
+    el.className = 'tab' + (tab.id === activeTabId ? ' active' : '');
+    el.dataset.id = tab.id;
+    let done    = (tab.imageIds || []).length;
+    let pending = tab.pendingCount || 0;
+    let total   = done + pending;
+    let progressStr = pending > 0 ? ` ${done}/${total}` : '';
+    el.innerHTML = `
+      <span class="tab-label" ondblclick="startRenameTab('${tab.id}')" title="${escHtml(tab.name || '')}">
+        ${tab.isVariant ? '<span class="tab-variant-badge">↳ </span>' : ''}${escHtml(tabDisplayName(tab))}
+        ${progressStr ? `<span class="tab-progress">${progressStr}</span>` : ''}
+      </span>
+      <button class="tab-close" onclick="event.stopPropagation(); promptTabDelete('${tab.id}')">×</button>`;
+    el.addEventListener('click', () => activateTab(tab.id));
+    bar.insertBefore(el, clearBtn);
+  }
+}
+function tabDisplayName(tab) {
+  if (tab.name) return tab.name;
+  let s = tab.params?.seed;
+  return s === -1 || s === undefined ? 'random' : String(s);
+}
+function startRenameTab(tabId) {
+  let tab = tabs.find(t => t.id === tabId);
+  if (!tab) return;
+  let newName = prompt('Rename tab:', tab.name || tabDisplayName(tab));
+  if (newName === null) return;
+  tab.name = newName.trim();
+  saveTabs(); renderTabs();
+}
+function activateTab(tabId, force) {
+  if (tabId === activeTabId && !force) return;
+  if (!force && inputsAreDirty()) {
+    if (!confirm('You have unsaved edits that will be lost. Load this tab\'s parameters anyway?')) return;
+  }
+  activeTabId = tabId;
+  feedIndex = 0;
+  _feedContinuationPending = false;
+  let tab = tabs.find(t => t.id === tabId);
+  if (tab) {
+    setInputValues(tab.params);
+    snapshotInputs();
+  }
+  renderTabs();
+  renderGrid();
+}
+function promptTabDelete(tabId) {
+  pendingTabDelete = tabId;
+  document.getElementById('tab-del-dialog').classList.add('open');
+}
+function closeTabDelDialog() {
+  pendingTabDelete = null;
+  document.getElementById('tab-del-dialog').classList.remove('open');
+}
+async function confirmTabDelete() {
+  let tabId = pendingTabDelete;
+  closeTabDelDialog();
+  if (!tabId) return;
+  let tab = tabs.find(t => t.id === tabId);
+  if (tab) {
+    for (let imgId of (tab.imageIds || [])) {
+      delete images[imgId];
+      await idbDelete('generatedImages', imgId);
+    }
+  }
+  tabs = tabs.filter(t => t.id !== tabId);
+  if (activeTabId === tabId) {
+    activeTabId = tabs.length ? tabs[tabs.length - 1].id : null;
+  }
+  saveTabs();
+  renderTabs();
+  renderGrid();
+}
+async function clearAllTabs() {
+  if (!confirm('Clear all tabs and generated images? Gallery images are kept.')) return;
+  for (let tab of tabs) {
+    for (let imgId of (tab.imageIds || [])) {
+      await idbDelete('generatedImages', imgId);
+    }
+  }
+  tabs = []; images = {}; activeTabId = null;
+  saveTabs(); renderTabs(); renderGrid();
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  GENERATION
+// ══════════════════════════════════════════════════════════════════════════════
+async function generate() {
+  let inputs = getInputValues();
+  // scratchpad vars
+  let resolvedPrompt = injectVars(inputs.prompt, scratchVars).trim();
+  if (!resolvedPrompt) { alert('Prompt cannot be empty.'); return; }
+
+  // style preset
+  let presets = loadPresets();
+  let preset = presets.find(p => p.id === inputs.presetId) || null;
+  let finalPrompt = preset
+    ? [preset.pre, resolvedPrompt, preset.post].filter(Boolean).join(' ')
+    : resolvedPrompt;
+
+  let tabParams = {
+    ...inputs,
+    resolvedPrompt: finalPrompt,
+    presetName: preset?.name || '',
+    presetPre: preset?.pre || '',
+    presetPost: preset?.post || '',
+    scratchpadText: inputs.scratchpad,
+  };
+
+  let tabId = uid();
+  let tab = {
+    id: tabId,
+    name: '',
+    isVariant: false,
+    sourceImageId: null,
+    params: tabParams,
+    imageIds: [],
+    pendingCount: 0,
+    createdAt: Date.now(),
+  };
+  tab.pendingCount = inputs.numImages;
+  tabs.push(tab);
+  saveTabs();
+  activeTabId = tabId;
+  feedIndex = 0;
+  _feedContinuationPending = false;
+  snapshotInputs();
+  saveLastInputs();
+  renderTabs();
+  renderGrid();
+  document.getElementById('grid-view').classList.add('visible');
+  showView('generator');
+
+  // fire all N requests in parallel
+  // if seed is fixed and increment is set, offset each image's seed
+  let promises = [];
+  for (let i = 0; i < inputs.numImages; i++) {
+    if (inputs.seed !== -1 && inputs.seedInc !== 0) {
+      let imgSeed = inputs.seed + i * inputs.seedInc;
+      promises.push(generateSingleImageWithSeed(tabId, i, finalPrompt, inputs, imgSeed));
+    } else {
+      promises.push(generateSingleImage(tabId, i, finalPrompt, inputs));
+    }
+  }
+  await Promise.allSettled(promises);
+}
+
+async function generateSingleImage(tabId, index, finalPrompt, inputs) {
+  let imgId = uid();
+
+  // Resolve seed up-front so retries use the same seed
+  let chosenSeed = inputs.seed === -1
+    ? Math.floor(Math.random() * 2147483647)
+    : inputs.seed;
+
+  // call plugin (retry loop)
+  while (true) {
+    try {
+      let resultUrl = await window.___pr_callT2I({
+        prompt: finalPrompt,
+        negativePrompt: inputs.negative || '',
+        seed: chosenSeed,
+        guidanceScale: inputs.guidance ?? 30,
+        resolution: inputs.resolution || '512x512',
+      });
+      let resp = await fetch(resultUrl);
+      if (!resp.ok) throw new Error('fetch failed: ' + resp.status);
+      let blob = await resp.blob();
+      let params = {
+        resolvedPrompt: finalPrompt,
+        rawPrompt: inputs.prompt,
+        negativePrompt: inputs.negative || '',
+        actualSeed: chosenSeed,
+        guidanceScale: inputs.guidance,
+        resolution: inputs.resolution,
+        presetName: inputs.presetName || '',
+        presetPre: inputs.presetPre || '',
+        presetPost: inputs.presetPost || '',
+        scratchpadText: inputs.scratchpad || inputs.scratchpadText || '',
+        tabId,
+      };
+      images[imgId] = {id: imgId, tabId, index, actualSeed: chosenSeed, blob, params};
+      await idbPut('generatedImages', {id: imgId, tabId, index, actualSeed: chosenSeed, blobData: await blobToBase64(blob), params});
+      // Push to tab on arrival — re-fetch tab in case it was modified while we awaited
+      let tab = tabs.find(t => t.id === tabId);
+      if (!tab) return; // tab was deleted while generating
+      tab.imageIds.push(imgId);
+      tab.pendingCount--;
+      saveTabs();
+      if (activeTabId === tabId) renderGrid();
+      return imgId;
+    } catch(err) {
+      if (!tabs.find(t => t.id === tabId)) return; // tab was deleted — stop retrying
+      await new Promise(r => setTimeout(r, 3000));
+    }
+  }
+}
+
+async function keepGenerating() {
+  let tab = tabs.find(t => t.id === activeTabId);
+  if (!tab) return;
+  let p = tab.params;
+  setInputValues(p);
+  await generate();
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  VIEW MODE (Grid / Feed)
+// ══════════════════════════════════════════════════════════════════════════════
+function switchViewMode(mode) {
+  viewMode = mode;
+  localStorage[LS.viewMode] = mode;
+  let isGrid = mode === 'grid';
+  document.getElementById('image-grid').style.display    = isGrid ? '' : 'none';
+  document.getElementById('feed-panel').style.display    = isGrid ? 'none' : 'block';
+  document.getElementById('grid-controls').style.display = isGrid ? 'flex' : 'none';
+  document.getElementById('view-grid-btn').classList.toggle('active', isGrid);
+  document.getElementById('view-feed-btn').classList.toggle('active', !isGrid);
+  if (!isGrid) {
+    feedIndex = 0;
+    _feedContinuationPending = false;
+    renderFeedView();
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  FEED VIEW
+// ══════════════════════════════════════════════════════════════════════════════
+function renderFeedView() {
+  let tab = tabs.find(t => t.id === activeTabId);
+  let loadedIds   = tab ? tab.imageIds : [];
+  let pending     = tab ? (tab.pendingCount || 0) : 0;
+  let totalSlots  = loadedIds.length + (pending > 0 ? 1 : 0); // spinner slot appended when pending
+
+  // Clamp feedIndex
+  // Valid range: 0 … loadedIds.length - 1 (real images) + optional spinner slot at loadedIds.length
+  let maxIdx = totalSlots > 0 ? totalSlots - 1 : 0;
+  feedIndex = Math.max(0, Math.min(maxIdx, feedIndex));
+
+  // Counter: "2 / 5+" while pending, "5 / 5" when complete
+  let counterEl = document.getElementById('feed-counter-row');
+  if (totalSlots === 0) {
+    counterEl.textContent = '';
+  } else {
+    let total = loadedIds.length + pending;
+    counterEl.textContent = `${feedIndex + 1} / ${total}${pending > 0 ? '+' : ''}`;
+  }
+
+  // Nav button states
+  document.getElementById('feed-prev-btn').disabled = feedIndex <= 0;
+  document.getElementById('feed-next-btn').disabled = feedIndex >= maxIdx || totalSlots === 0;
+
+  // Image area
+  let imgArea = document.getElementById('feed-image-area');
+  imgArea.innerHTML = '';
+
+  if (totalSlots === 0) {
+    // Nothing started yet — show spinner
+    let sp = document.createElement('div'); sp.className = 'spinner';
+    imgArea.appendChild(sp);
+  } else if (feedIndex < loadedIds.length) {
+    // Real image slot
+    let img = images[loadedIds[feedIndex]];
+    if (img && img.blob) {
+      let el = document.createElement('img');
+      el.id = 'feed-img'; el.alt = '';
+      el.src = URL.createObjectURL(img.blob);
+      el.onload = () => URL.revokeObjectURL(el.src);
+      imgArea.appendChild(el);
+    } else {
+      // Shouldn't happen (imageIds only contains arrived images), but be safe
+      let sp = document.createElement('div'); sp.className = 'spinner';
+      imgArea.appendChild(sp);
+    }
+  } else {
+    // Spinner slot (feedIndex === loadedIds.length, pending > 0)
+    let sp = document.createElement('div'); sp.className = 'spinner';
+    imgArea.appendChild(sp);
+  }
+
+  checkFeedContinuation();
+}
+
+function feedNav(dir) {
+  let tab = tabs.find(t => t.id === activeTabId);
+  if (!tab) return;
+  let pending    = tab.pendingCount || 0;
+  let totalSlots = tab.imageIds.length + (pending > 0 ? 1 : 0);
+  if (totalSlots === 0) return;
+  let maxIdx = totalSlots - 1;
+  feedIndex = Math.max(0, Math.min(maxIdx, feedIndex + dir));
+  renderFeedView();
+}
+
+function feedSkip() { feedNav(1); }
+
+async function feedDelete() {
+  let tab = tabs.find(t => t.id === activeTabId);
+  if (!tab) return;
+  let imgId = tab.imageIds[feedIndex];
+  if (!imgId) return;
+  tab.imageIds.splice(feedIndex, 1);
+  delete images[imgId];
+  await idbDelete('generatedImages', imgId);
+  saveTabs();
+  // Re-clamp: after splice, valid real-image range is 0 … imageIds.length - 1;
+  // spinner slot may still exist if pendingCount > 0
+  let pending = tab.pendingCount || 0;
+  let maxIdx  = tab.imageIds.length - 1 + (pending > 0 ? 1 : 0);
+  if (tab.imageIds.length === 0 && pending === 0) feedIndex = 0;
+  else feedIndex = Math.max(0, Math.min(maxIdx, feedIndex));
+  renderFeedView();
+}
+
+function feedSave() {
+  let tab = tabs.find(t => t.id === activeTabId);
+  if (!tab) return;
+  let imgId = tab.imageIds[feedIndex];
+  if (!imgId || !images[imgId]?.blob) return;
+  _pendingSaveImgId = imgId;
+  _pendingSaveFromGallery = false;
+  populateFolderSelect('save-folder-select');
+  document.getElementById('save-name-input').value = '';
+  document.getElementById('save-dialog').classList.add('open');
+}
+
+function feedVariant() {
+  let tab = tabs.find(t => t.id === activeTabId);
+  if (!tab) return;
+  let imgId = tab.imageIds[feedIndex];
+  if (!imgId || !images[imgId]?.blob) return;
+  modalImageId = imgId;
+  modalTabId   = activeTabId;
+  openVariantDialog('modal');
+}
+
+function checkFeedContinuation() {
+  let tab = tabs.find(t => t.id === activeTabId);
+  if (!tab || viewMode !== 'feed' || _feedContinuationPending) return;
+
+  let loaded  = tab.imageIds.length;
+  let pending = tab.pendingCount || 0;
+
+  // Only trigger when: there are loaded images, nothing is in-flight,
+  // and the user is at (or past) the last real image slot.
+  if (loaded === 0 || pending > 0) return;
+  if (feedIndex >= loaded - 1) {
+    _feedContinuationPending = true;
+    generateMoreForTab(activeTabId, continuationCount).then(() => {
+      _feedContinuationPending = false;
+      // Re-check in case the user is still at the end after this batch completes
+      if (viewMode === 'feed') checkFeedContinuation();
+    });
+  }
+}
+
+// Append more images to an existing tab (used by feed auto-continuation)
+async function generateMoreForTab(tabId, count) {
+  let tab = tabs.find(t => t.id === tabId);
+  if (!tab) return;
+  let p = tab.params;
+  // Read startIndex now — pendingCount is 0 at this point, so imageIds.length is the
+  // true total of arrived images and is the correct seed-arithmetic base.
+  let startIndex = tab.imageIds.length;
+  tab.pendingCount += count;
+  let promises = [];
+  for (let i = 0; i < count; i++) {
+    let idx = startIndex + i;
+    if (p.seed !== -1 && p.seedInc !== 0) {
+      let imgSeed = p.seed + idx * p.seedInc;
+      promises.push(generateSingleImageWithSeed(tabId, idx, p.resolvedPrompt, p, imgSeed));
+    } else {
+      promises.push(generateSingleImage(tabId, idx, p.resolvedPrompt, p));
+    }
+  }
+  await Promise.allSettled(promises);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  GRID COLUMNS
+// ══════════════════════════════════════════════════════════════════════════════
+function changeGridCols(delta) {
+  gridCols = Math.max(1, Math.min(10, gridCols + delta));
+  localStorage[LS.gridCols] = gridCols;
+  let grid = document.getElementById('image-grid');
+  if (grid) grid.style.gridTemplateColumns = `repeat(${gridCols}, 1fr)`;
+  let display = document.getElementById('grid-cols-display');
+  if (display) display.textContent = gridCols;
+}
+
+var _CELL_MODE_LABELS = { 'natural': 'natural', 'square-crop': '\u25a1 crop', 'square-fit': '\u25a1 fit' };
+var _CELL_MODE_ORDER  = ['natural', 'square-crop', 'square-fit'];
+function cycleGridCellMode() {
+  let idx = _CELL_MODE_ORDER.indexOf(gridCellMode);
+  gridCellMode = _CELL_MODE_ORDER[(idx + 1) % _CELL_MODE_ORDER.length];
+  localStorage[LS.gridCellMode] = gridCellMode;
+  let btn = document.getElementById('grid-cell-mode-btn');
+  if (btn) btn.textContent = _CELL_MODE_LABELS[gridCellMode];
+  renderGrid();
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  GRID RENDER
+// ══════════════════════════════════════════════════════════════════════════════
+function renderGrid() {
+  let grid = document.getElementById('image-grid');
+  let progress = document.getElementById('grid-progress');
+  grid.innerHTML = '';
+  grid.style.gridTemplateColumns = `repeat(${gridCols}, 1fr)`;
+  let colsDisplay = document.getElementById('grid-cols-display');
+  if (colsDisplay) colsDisplay.textContent = gridCols;
+
+  let tab = tabs.find(t => t.id === activeTabId);
+  if (!tab) {
+    document.getElementById('grid-view').classList.remove('visible');
+    return;
+  }
+  document.getElementById('grid-view').classList.add('visible');
+
+  let done  = tab.imageIds.length;
+  let total = done + (tab.pendingCount || 0);
+
+  // source image cell (for variant tabs)
+  if (tab.isVariant && tab.sourceImageId) {
+    let srcImg = images[tab.sourceImageId] || null;
+    if (srcImg && srcImg.blob) grid.appendChild(makeImgCell(srcImg, true));
+  }
+
+  // Loaded cells — in arrival order (imageIds is append-only, push on arrival)
+  for (let imgId of tab.imageIds) {
+    let img = images[imgId];
+    if (img && img.blob) {
+      grid.appendChild(makeImgCell(img, false));
+    } else {
+      // Shouldn't happen (imageIds only contains arrived images), but be safe
+      grid.appendChild(makeSpinnerCell());
+    }
+  }
+
+  // Pending spinner cells
+  for (let i = 0; i < (tab.pendingCount || 0); i++) {
+    grid.appendChild(makeSpinnerCell());
+  }
+
+  progress.textContent = total > 0 ? `${done} / ${total} done` : '';
+
+  // Keep feed view in sync whenever images update
+  if (viewMode === 'feed') renderFeedView();
+}
+
+function makeImgCell(img, isSource) {
+  let cell = document.createElement('div');
+  cell.className = 'img-cell' + (gridCellMode !== 'natural' ? ' ' + gridCellMode : '');
+  let el = document.createElement('img');
+  el.src = URL.createObjectURL(img.blob);
+  el.onload = () => URL.revokeObjectURL(el.src);
+  el.alt = '';
+  if (isSource) {
+    let badge = document.createElement('div');
+    badge.className = 'source-badge';
+    badge.textContent = 'source';
+    cell.appendChild(badge);
+  }
+  cell.appendChild(el);
+  cell.addEventListener('click', () => openImgModal(img.id, img.tabId));
+  return cell;
+}
+function makeSpinnerCell() {
+  let cell = document.createElement('div'); cell.className = 'img-cell';
+  let sp = document.createElement('div');   sp.className = 'spinner';
+  cell.appendChild(sp); return cell;
+}
+function makeErrorCell() {} // removed — errors are internal to the generation retry loop
+function retryImage()    {} // removed — retry is automatic; no manual retry needed
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  IMAGE MODAL
+// ══════════════════════════════════════════════════════════════════════════════
+function openImgModal(imgId, tabId) {
+  modalImageId = imgId; modalTabId = tabId;
+  let img = images[imgId];
+  if (!img || !img.blob) return;
+  let el = document.getElementById('img-modal-img');
+  el.src = URL.createObjectURL(img.blob);
+  el.onload = () => URL.revokeObjectURL(el.src);
+  updateModalNav();
+  document.getElementById('img-modal').classList.add('open');
+}
+function updateModalNav() {
+  let tab = tabs.find(t => t.id === modalTabId);
+  if (!tab) return;
+  let ids = tab.imageIds;
+  let idx = ids.indexOf(modalImageId);
+  document.getElementById('img-modal-nav-info').textContent = `${idx + 1} / ${ids.length}`;
+}
+function imgModalNav(dir) {
+  let tab = tabs.find(t => t.id === modalTabId);
+  if (!tab) return;
+  let ids = tab.imageIds.filter(id => images[id]?.blob);
+  let idx = ids.indexOf(modalImageId);
+  idx = (idx + dir + ids.length) % ids.length;
+  modalImageId = ids[idx];
+  let img = images[modalImageId];
+  if (!img) return;
+  let el = document.getElementById('img-modal-img');
+  el.src = URL.createObjectURL(img.blob);
+  el.onload = () => URL.revokeObjectURL(el.src);
+  updateModalNav();
+}
+function closeImgModal() {
+  document.getElementById('img-modal').classList.remove('open');
+  document.getElementById('img-modal-img').src = '';
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  PARAMS OVERLAY
+// ══════════════════════════════════════════════════════════════════════════════
+function openParamsOverlay(source) {
+  let params;
+  if (source === 'modal') params = images[modalImageId]?.params;
+  else if (source === 'gallery') params = galleryImages[galDetailId]?.params;
+  if (!params) return;
+  let html = `
+    <div class="param-row"><span class="param-key">Prompt</span><span class="param-val">${escHtml(params.resolvedPrompt || '')}</span></div>
+    <div class="param-row"><span class="param-key">Seed</span><span class="param-val">${params.actualSeed ?? ''}</span></div>
+    <div class="param-row"><span class="param-key">Guidance</span><span class="param-val">${params.guidanceScale ?? ''}</span></div>
+    <div class="param-row"><span class="param-key">Negative</span><span class="param-val">${escHtml(params.negativePrompt || '')}</span></div>
+    <div class="param-row"><span class="param-key">Resolution</span><span class="param-val">${params.resolution || ''}</span></div>
+    <div class="param-row"><span class="param-key">Style Preset</span><span class="param-val">${escHtml(params.presetName || 'None')}</span></div>
+  `;
+  document.getElementById('params-content').innerHTML = html;
+  document.getElementById('params-overlay').classList.add('open');
+}
+function closeParamsOverlay() { document.getElementById('params-overlay').classList.remove('open'); }
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  SAVE TO GALLERY
+// ══════════════════════════════════════════════════════════════════════════════
+var _pendingSaveImgId = null;
+var _pendingSaveFromGallery = false;
+function openSaveToGalleryDialog(source) {
+  if (source === 'modal') { _pendingSaveImgId = modalImageId; _pendingSaveFromGallery = false; }
+  populateFolderSelect('save-folder-select');
+  document.getElementById('save-name-input').value = '';
+  document.getElementById('save-dialog').classList.add('open');
+}
+function closeSaveDialog() { document.getElementById('save-dialog').classList.remove('open'); }
+async function confirmSaveToGallery() {
+  let name   = document.getElementById('save-name-input').value.trim();
+  let folder = document.getElementById('save-folder-select').value.trim();
+  let img = images[_pendingSaveImgId];
+  if (!img || !img.blob) { closeSaveDialog(); return; }
+  let id = uid();
+  let rec = {
+    id, name, folder, savedAt: Date.now(),
+    sourceImageId: _pendingSaveImgId,
+    params: img.params,
+  };
+  galleryImages[id] = {...rec, blob: img.blob};
+  await idbPut('galleryImages', {...rec, blobData: await blobToBase64(img.blob)});
+  closeSaveDialog();
+  if (currentView === 'gallery') renderGallery();
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  VARIANT DIALOG
+// ══════════════════════════════════════════════════════════════════════════════
+function openVariantDialog(source) {
+  let img, tab;
+  if (source === 'modal') {
+    img = images[modalImageId];
+    tab = tabs.find(t => t.id === (img?.tabId || modalTabId));
+    variantSource = {imageId: modalImageId, fromGallery: false};
+  } else if (source === 'gallery') {
+    let gimg = galleryImages[galDetailId];
+    img = {params: gimg?.params, blob: gimg?.blob};
+    variantSource = {imageId: galDetailId, fromGallery: true};
+    tab = null;
+  }
+  if (!img) return;
+  let thumb = document.getElementById('variant-thumb');
+  if (img.blob) { thumb.src = URL.createObjectURL(img.blob); thumb.onload = () => URL.revokeObjectURL(thumb.src); }
+  document.getElementById('variant-seed').value     = img.params?.actualSeed ?? -1;
+  document.getElementById('variant-guidance').value = img.params?.guidanceScale ?? 30;
+  document.getElementById('variant-num').value      = tab?.params?.numImages ?? 4;
+  document.getElementById('variant-seed-inc').value = parseInt(document.getElementById('seed-inc-input').value) || 0;
+  document.getElementById('variant-seed-mode').value = variantSeedMode;
+  onVariantSeedModeChange();
+  document.getElementById('variant-dialog').classList.add('open');
+}
+function closeVariantDialog() { document.getElementById('variant-dialog').classList.remove('open'); }
+function onVariantSeedModeChange() {
+  let mode = document.getElementById('variant-seed-mode').value;
+  document.getElementById('variant-seed-inc-row').style.display = mode === 'same' ? 'none' : '';
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  VARIANT RECONCILIATION
+// ══════════════════════════════════════════════════════════════════════════════
+function generateNewPresetName(baseName) {
+  let names = new Set(loadPresets().map(p => p.name));
+  let n = 2;
+  while (names.has(`${baseName} (${n})`)) n++;
+  return `${baseName} (${n})`;
+}
+
+function generateNewVarName(baseName) {
+  let currentVars = parseScratchVars(document.getElementById('scratch-ta').value);
+  let n = 2;
+  while ((`${baseName}_${n}`) in currentVars) n++;
+  return `${baseName}_${n}`;
+}
+
+// Returns {presetId, presetName, presetPre, presetPost}, or null if user cancelled.
+async function reconcileStyle(srcParams) {
+  let name    = srcParams.presetName || '';
+  let srcPre  = srcParams.presetPre  || '';
+  let srcPost = srcParams.presetPost || '';
+
+  if (!name) return {presetId: '', presetName: '', presetPre: '', presetPost: ''};
+
+  // Old images (before this feature) have no pre/post saved — best-effort lookup by name.
+  if (!srcPre && !srcPost) {
+    let existing = loadPresets().find(p => p.name === name);
+    if (existing) return {presetId: existing.id, presetName: existing.name, presetPre: existing.pre, presetPost: existing.post};
+    return {presetId: '', presetName: name, presetPre: '', presetPost: ''};
+  }
+
+  let presets  = loadPresets();
+  let existing = presets.find(p => p.name === name);
+
+  if (!existing) {
+    // Auto-create
+    let id = uid();
+    presets.push({id, name, pre: srcPre, post: srcPost});
+    savePresets(presets);
+    renderPresetSelect();
+    return {presetId: id, presetName: name, presetPre: srcPre, presetPost: srcPost};
+  }
+
+  if (existing.pre === srcPre && existing.post === srcPost) {
+    return {presetId: existing.id, presetName: existing.name, presetPre: existing.pre, presetPost: existing.post};
+  }
+
+  // Conflict — show dialog and await user choice.
+  return new Promise(resolve => {
+    document.getElementById('scd-style-name').textContent = name;
+
+    let diffHtml = `<table class="conflict-diff-table">
+      <tr><td>Stored pre:</td><td>${escHtml(existing.pre || '(empty)')}</td></tr>
+      <tr class="img-row"><td>Image pre:</td><td>${escHtml(srcPre || '(empty)')}</td></tr>
+      <tr><td style="padding-top:5px;">Stored post:</td><td style="padding-top:5px;">${escHtml(existing.post || '(empty)')}</td></tr>
+      <tr class="img-row"><td>Image post:</td><td>${escHtml(srcPost || '(empty)')}</td></tr>
+    </table>`;
+    document.getElementById('scd-diff').innerHTML = diffHtml;
+
+    let newName = generateNewPresetName(name);
+    document.getElementById('scd-new-name').textContent = `"${newName}"`;
+
+    function finish(result) {
+      document.getElementById('sty-conflict-dlg').classList.remove('open');
+      ['scd-cancel', 'scd-keep', 'scd-useimg', 'scd-new'].forEach(id => { document.getElementById(id).onclick = null; });
+      resolve(result);
+    }
+
+    document.getElementById('scd-cancel').onclick = () => finish(null);
+
+    document.getElementById('scd-keep').onclick = () =>
+      finish({presetId: existing.id, presetName: existing.name, presetPre: existing.pre, presetPost: existing.post});
+
+    document.getElementById('scd-useimg').onclick = () => {
+      let updated = {...existing, pre: srcPre, post: srcPost};
+      savePresets(loadPresets().map(p => p.id === existing.id ? updated : p));
+      renderPresetSelect();
+      finish({presetId: existing.id, presetName: existing.name, presetPre: srcPre, presetPost: srcPost});
+    };
+
+    document.getElementById('scd-new').onclick = () => {
+      let id  = uid();
+      let arr = loadPresets();
+      arr.push({id, name: newName, pre: srcPre, post: srcPost});
+      savePresets(arr);
+      renderPresetSelect();
+      finish({presetId: id, presetName: newName, presetPre: srcPre, presetPost: srcPost});
+    };
+
+    document.getElementById('sty-conflict-dlg').classList.add('open');
+  });
+}
+
+// Returns the final scratchpad text string, or null if user cancelled.
+async function reconcileScratchpad(srcParams) {
+  let srcText = (srcParams.scratchpadText || srcParams.scratchpad || '').trim();
+  let currentText = document.getElementById('scratch-ta').value;
+
+  if (!srcText) return currentText;
+
+  let srcVars     = parseScratchVars(srcText);
+  let currentVars = parseScratchVars(currentText);
+
+  if (Object.keys(srcVars).length === 0) return currentText;
+
+  let missing   = [];
+  let conflicts = [];
+  for (let [k, v] of Object.entries(srcVars)) {
+    if (!(k in currentVars))       missing.push({key: k, srcVal: v});
+    else if (currentVars[k] !== v) conflicts.push({key: k, currentVal: currentVars[k], srcVal: v});
+  }
+
+  if (missing.length === 0 && conflicts.length === 0) return currentText;
+
+  // Auto-add missing variables
+  let newText = currentText;
+  for (let {key, srcVal} of missing) {
+    let sep = (newText && !newText.endsWith('\n')) ? '\n' : '';
+    newText = newText + sep + `${key} = ${srcVal}`;
+  }
+
+  if (conflicts.length === 0) return newText;
+
+  // Conflict dialog
+  return new Promise(resolve => {
+    let listEl = document.getElementById('scd-conflicts-list');
+    listEl.innerHTML = '';
+
+    for (let {key, currentVal, srcVal} of conflicts) {
+      let newKey = generateNewVarName(key);
+      let div    = document.createElement('div');
+      div.className = 'conflict-item';
+      div.innerHTML = `
+        <div style="color:var(--accent-text); font-size:11px; margin-bottom:6px; font-weight:bold;">${escHtml(key)}</div>
+        <label style="display:flex; gap:6px; align-items:flex-start; margin-bottom:4px; cursor:pointer; font-size:12px;">
+          <input type="radio" name="conf_${escHtml(key)}" value="current" checked style="margin-top:2px; flex-shrink:0;">
+          <span><span style="color:var(--fg-dim);">Keep stored:</span> <span style="color:var(--fg);">${escHtml(currentVal)}</span></span>
+        </label>
+        <label style="display:flex; gap:6px; align-items:flex-start; margin-bottom:4px; cursor:pointer; font-size:12px;">
+          <input type="radio" name="conf_${escHtml(key)}" value="image" style="margin-top:2px; flex-shrink:0;">
+          <span><span style="color:var(--fg-dim);">Use image's:</span> <span style="color:var(--fg);">${escHtml(srcVal)}</span></span>
+        </label>
+        <label style="display:flex; gap:6px; align-items:flex-start; margin-bottom:0; cursor:pointer; font-size:12px;">
+          <input type="radio" name="conf_${escHtml(key)}" value="new" style="margin-top:2px; flex-shrink:0;">
+          <span><span style="color:var(--fg-dim);">Add as <code style="color:var(--yellow);">${escHtml(newKey)}</code>:</span> <span style="color:var(--fg);">${escHtml(srcVal)}</span></span>
+        </label>`;
+      listEl.appendChild(div);
+    }
+
+    function finish(result) {
+      document.getElementById('scratch-conflict-dlg').classList.remove('open');
+      document.getElementById('scd-s-cancel').onclick = null;
+      document.getElementById('scd-s-apply').onclick  = null;
+      resolve(result);
+    }
+
+    document.getElementById('scd-s-cancel').onclick = () => finish(null);
+
+    document.getElementById('scd-s-apply').onclick = () => {
+      let finalText = newText;
+      for (let {key, srcVal} of conflicts) {
+        let chosen = document.querySelector(`input[name="conf_${key}"]:checked`)?.value || 'current';
+        if (chosen === 'image') {
+          finalText = finalText.replace(
+            new RegExp(`^${key}\\s*=\\s*.*$`, 'm'),
+            () => `${key} = ${srcVal}`
+          );
+        } else if (chosen === 'new') {
+          let newKey = generateNewVarName(key);
+          let sep    = (finalText && !finalText.endsWith('\n')) ? '\n' : '';
+          finalText  = finalText + sep + `${newKey} = ${srcVal}`;
+        }
+        // 'current' → no change
+      }
+      finish(finalText);
+    };
+
+    document.getElementById('scratch-conflict-dlg').classList.add('open');
+  });
+}
+
+async function confirmVariant() {
+  let baseSeed  = parseInt(document.getElementById('variant-seed').value) || -1;
+  let seedInc   = parseInt(document.getElementById('variant-seed-inc').value) || 0;
+  let seedMode  = document.getElementById('variant-seed-mode').value;
+  let guidance  = parseFloat(document.getElementById('variant-guidance').value) ?? 30;
+  let numImages = parseInt(document.getElementById('variant-num').value) || 4;
+  variantSeedMode = seedMode;
+  localStorage[LS.seedMode] = seedMode;
+
+  let srcImg = variantSource.fromGallery
+    ? galleryImages[variantSource.imageId]
+    : images[variantSource.imageId];
+  if (!srcImg) { closeVariantDialog(); return; }
+
+  let p = srcImg.params;
+  closeVariantDialog();
+
+  // ── Reconcile style ──────────────────────────────────────
+  let styleResult = await reconcileStyle(p);
+  if (styleResult === null) return; // user cancelled
+
+  // ── Reconcile scratchpad ─────────────────────────────────
+  let finalScratchpad = await reconcileScratchpad(p);
+  if (finalScratchpad === null) return; // user cancelled
+
+  // ── Apply reconciled values to the input panel ───────────
+  document.getElementById('preset-select').value = styleResult.presetId;
+  onPresetChange();
+  document.getElementById('scratch-ta').value = finalScratchpad;
+  scratchVars = parseScratchVars(finalScratchpad);
+  localStorage[LS.scratchpad] = finalScratchpad;
+
+  let tabParams = {
+    prompt: p.rawPrompt || p.resolvedPrompt || '',
+    resolvedPrompt: p.resolvedPrompt || '',
+    negative: p.negativePrompt || '',
+    seed: baseSeed,
+    guidance, numImages, resolution: p.resolution,
+    presetName: styleResult.presetName,
+    presetPre:  styleResult.presetPre,
+    presetPost: styleResult.presetPost,
+    presetId:   styleResult.presetId,
+    scratchpad: finalScratchpad,
+    scratchpadText: finalScratchpad,
+  };
+
+  let tabId = uid();
+  let tab = {
+    id: tabId, name: '', isVariant: true,
+    sourceImageId: variantSource.imageId,
+    params: tabParams, imageIds: [], pendingCount: 0, createdAt: Date.now(),
+  };
+  tabs.push(tab); activeTabId = tabId;
+  tab.pendingCount = numImages;
+  saveTabs(); snapshotInputs();
+  renderTabs(); renderGrid();
+  document.getElementById('grid-view').classList.add('visible');
+  showView('generator');
+
+  function seedForImage(i) {
+    if (baseSeed === -1) return -1;
+    if (seedMode === 'same')  return baseSeed;
+    if (seedMode === 'grid')  return baseSeed + seedInc;
+    /* 'image' */             return baseSeed + i * seedInc;
+  }
+
+  let promises = [];
+  for (let i = 0; i < numImages; i++) {
+    let seed   = seedForImage(i);
+    let inputs = {...tabParams, seed, numImages};
+    promises.push(generateSingleImageWithSeed(tabId, i, p.resolvedPrompt, inputs, seed));
+  }
+  await Promise.allSettled(promises);
+}
+
+async function generateSingleImageWithSeed(tabId, index, finalPrompt, inputs, forceSeed) {
+  let imgId = uid();
+  let chosenSeed = forceSeed === -1 ? Math.floor(Math.random() * 2147483647) : forceSeed;
+
+  while (true) {
+    try {
+      let resultUrl = await window.___pr_callT2I({
+        prompt: finalPrompt,
+        negativePrompt: inputs.negative || '',
+        seed: chosenSeed,
+        guidanceScale: inputs.guidance ?? 30,
+        resolution: inputs.resolution || '512x512',
+      });
+      let resp = await fetch(resultUrl);
+      if (!resp.ok) throw new Error('fetch ' + resp.status);
+      let blob = await resp.blob();
+      let params = {
+        resolvedPrompt: finalPrompt, rawPrompt: inputs.prompt,
+        negativePrompt: inputs.negative || '', actualSeed: chosenSeed,
+        guidanceScale: inputs.guidance, resolution: inputs.resolution,
+        presetName: inputs.presetName || '',
+        presetPre: inputs.presetPre || '',
+        presetPost: inputs.presetPost || '',
+        scratchpadText: inputs.scratchpad || inputs.scratchpadText || '',
+        tabId,
+      };
+      images[imgId] = {id: imgId, tabId, index, actualSeed: chosenSeed, blob, params};
+      await idbPut('generatedImages', {id: imgId, tabId, index, actualSeed: chosenSeed, blobData: await blobToBase64(blob), params});
+      // Push to tab on arrival — re-fetch tab in case it was modified while we awaited
+      let tab = tabs.find(t => t.id === tabId);
+      if (!tab) return; // tab was deleted while generating
+      tab.imageIds.push(imgId);
+      tab.pendingCount--;
+      saveTabs();
+      if (activeTabId === tabId) renderGrid();
+      return imgId;
+    } catch(err) {
+      if (!tabs.find(t => t.id === tabId)) return; // tab was deleted — stop retrying
+      await new Promise(r => setTimeout(r, 3000));
+    }
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  GALLERY
+// ══════════════════════════════════════════════════════════════════════════════
+var gallerySort = 'newest';
+function toggleGallerySort() {
+  gallerySort = gallerySort === 'newest' ? 'oldest' : 'newest';
+  localStorage[LS.galSort] = gallerySort;
+  document.getElementById('gallery-sort-btn').textContent = gallerySort === 'newest' ? 'Newest first' : 'Oldest first';
+  renderGallery();
+}
+function getGalleryFolders() {
+  let folders = new Set();
+  for (let g of Object.values(galleryImages)) if (g.folder) folders.add(g.folder);
+  return [...folders].sort();
+}
+function populateFolderSelect(selId) {
+  let sel = document.getElementById(selId);
+  let cur = sel.value;
+  let folders = getGalleryFolders();
+  sel.innerHTML = '<option value="">Unfiled</option>';
+  for (let f of folders) {
+    let o = document.createElement('option'); o.value = o.textContent = f;
+    sel.appendChild(o);
+  }
+  let newOpt = document.createElement('option'); newOpt.value='__new__'; newOpt.textContent='+ New folder...';
+  sel.appendChild(newOpt);
+  sel.value = cur || '';
+  sel.onchange = function() {
+    if (this.value === '__new__') {
+      let name = prompt('New folder name:');
+      if (name) { this.innerHTML += `<option value="${escHtml(name)}">${escHtml(name)}</option>`; this.value = name; }
+      else this.value = cur || '';
+    }
+  };
+}
+function populateGalleryFolderFilter() {
+  let sel = document.getElementById('gallery-folder-filter');
+  let cur = sel.value;
+  sel.innerHTML = '<option value="__all__">All</option><option value="__unfiled__">Unfiled</option>';
+  for (let f of getGalleryFolders()) {
+    let o = document.createElement('option'); o.value = o.textContent = f; sel.appendChild(o);
+  }
+  sel.value = cur || '__all__';
+}
+function renderGallery() {
+  populateGalleryFolderFilter();
+  let filter = document.getElementById('gallery-folder-filter').value;
+  let items  = Object.values(galleryImages).filter(g => {
+    if (filter === '__all__') return true;
+    if (filter === '__unfiled__') return !g.folder;
+    return g.folder === filter;
+  });
+  items.sort((a, b) => gallerySort === 'newest' ? b.savedAt - a.savedAt : a.savedAt - b.savedAt);
+  let grid = document.getElementById('gallery-grid');
+  grid.innerHTML = '';
+  document.getElementById('gallery-count').textContent = `${items.length} image${items.length !== 1 ? 's' : ''}`;
+  for (let g of items) {
+    let cell = document.createElement('div'); cell.className = 'gallery-cell';
+    let img  = document.createElement('img'); img.alt = '';
+    if (g.blob) { img.src = URL.createObjectURL(g.blob); img.onload = () => URL.revokeObjectURL(img.src); }
+    let cap = document.createElement('div'); cap.className = 'gallery-caption';
+    cap.textContent = g.name || '(unnamed)';
+    cell.appendChild(img); cell.appendChild(cap);
+    cell.addEventListener('click', () => openGalleryDetail(g.id));
+    grid.appendChild(cell);
+  }
+}
+function openGalleryDetail(gid) {
+  galDetailId = gid;
+  let g = galleryImages[gid]; if (!g) return;
+  let img = document.getElementById('gallery-detail-img');
+  if (g.blob) { img.src = URL.createObjectURL(g.blob); img.onload = () => URL.revokeObjectURL(img.src); }
+  document.getElementById('gd-name').value = g.name || '';
+  populateFolderSelect('gd-folder');
+  document.getElementById('gd-folder').value = g.folder || '';
+  document.getElementById('gallery-detail').classList.add('open');
+}
+function closeGalleryDetail() { document.getElementById('gallery-detail').classList.remove('open'); document.getElementById('gallery-detail-img').src = ''; }
+async function saveGalleryDetailMeta() {
+  let g = galleryImages[galDetailId]; if (!g) return;
+  let folder = document.getElementById('gd-folder').value;
+  if (folder === '__new__') return; // handled by select onchange
+  g.name   = document.getElementById('gd-name').value.trim();
+  g.folder = folder === 'Unfiled' || folder === '' ? '' : folder;
+  let rec  = {...g, blobData: await blobToBase64(g.blob)}; delete rec.blob;
+  await idbPut('galleryImages', rec);
+  renderGallery();
+}
+function downloadGalleryImage() {
+  let g = galleryImages[galDetailId]; if (!g || !g.blob) return;
+  let a = document.createElement('a');
+  a.href = URL.createObjectURL(g.blob);
+  a.download = (g.name || 'image') + '.png';
+  a.click(); URL.revokeObjectURL(a.href);
+}
+async function deleteGalleryImage() {
+  if (!confirm('Delete this image from the gallery?')) return;
+  let id = galDetailId;
+  closeGalleryDetail();
+  delete galleryImages[id];
+  await idbDelete('galleryImages', id);
+  renderGallery();
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  VIEW SWITCHING
+// ══════════════════════════════════════════════════════════════════════════════
+function showView(view) {
+  currentView = view;
+  document.getElementById('generator-view').style.display = view === 'generator' ? '' : 'none';
+  document.getElementById('gallery-view').classList.toggle('visible', view === 'gallery');
+  document.getElementById('help-view').classList.toggle('visible', view === 'help');
+  document.getElementById('changelog-view').classList.toggle('visible', view === 'changelog');
+  document.getElementById('input-panel').style.display = view === 'generator' ? '' : 'none';
+  document.getElementById('nav-gen').classList.toggle('active', view === 'generator');
+  document.getElementById('nav-gal').classList.toggle('active', view === 'gallery');
+  document.getElementById('nav-help').classList.toggle('active', view === 'help');
+  document.getElementById('nav-cl').classList.toggle('active', view === 'changelog');
+  if (view === 'gallery') renderGallery();
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  SCROLL-TO-TOP
+// ══════════════════════════════════════════════════════════════════════════════
+window.addEventListener('scroll', () => {
+  document.getElementById('scroll-top-btn').classList.toggle('show', window.scrollY > 400);
+}, {passive: true});
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  UTILS
+// ══════════════════════════════════════════════════════════════════════════════
+function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function blobToBase64(blob) {
+  return new Promise((res, rej) => {
+    let r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(blob);
+  });
+}
+function base64ToBlob(dataUrl) {
+  if (!dataUrl) return null;
+  let [header, data] = dataUrl.split(',');
+  let mime = header.match(/:(.*?);/)[1];
+  let bytes = atob(data);
+  let arr = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i);
+  return new Blob([arr], {type: mime});
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  TEXT-TO-IMAGE BRIDGE
+//  Calls the Perchance text-to-image-plugin via the imported 'textToImagePlugin'
+// ══════════════════════════════════════════════════════════════════════════════
+window.___pr_callT2I = async function(opts) {
+  // textToImagePlugin is brought in by the lists.txt import.
+  // In Perchance, after evaluation, it's available as a function that takes
+  // a prompt or an object of options and returns a result with .dataUrl / .canvas.
+  // We normalise to a dataUrl string.
+  let result = await textToImagePlugin({
+    prompt:        opts.prompt,
+    negativePrompt: opts.negativePrompt || '',
+    seed:          opts.seed,
+    guidanceScale: opts.guidanceScale,
+    resolution:    opts.resolution,
+    hideGalleryButtons: true,
+  });
+  // result may be a String with .dataUrl, or an object
+  if (typeof result === 'string') return result;
+  if (result && result.dataUrl) return result.dataUrl;
+  if (result && result.canvas) return result.canvas.toDataURL('image/png');
+  throw new Error('Unexpected result from text-to-image-plugin');
+};
+
+// ══════════════════════════════════════════════════════════════════════════════
+//  INIT — restore from storage
+// ══════════════════════════════════════════════════════════════════════════════
+async function init() {
+  // restore scratchpad
+  let scratch = localStorage[LS.scratchpad] || '';
+  document.getElementById('scratch-ta').value = scratch;
+  scratchVars = parseScratchVars(scratch);
+
+  // restore last inputs
+  try {
+    let li = JSON.parse(localStorage[LS.lastInputs] || 'null');
+    if (li) setInputValues(li);
+  } catch {}
+  snapshotInputs();
+
+  // restore presets
+  renderPresetSelect();
+
+  // restore persisted seed increment
+  variantSeedMode   = localStorage[LS.seedMode] || 'same';
+
+  // restore grid columns
+  gridCols = parseInt(localStorage[LS.gridCols] || '4') || 4;
+  gridCellMode = localStorage[LS.gridCellMode] || 'natural';
+  let cellModeBtn = document.getElementById('grid-cell-mode-btn');
+  if (cellModeBtn) cellModeBtn.textContent = _CELL_MODE_LABELS[gridCellMode] || 'natural';
+
+  // restore feed view preferences
+  viewMode          = localStorage[LS.viewMode] || 'grid';
+  continuationCount = parseInt(localStorage[LS.continuationCount] || '3') || 3;
+  let contInput = document.getElementById('feed-cont-count');
+  if (contInput) {
+    contInput.value = continuationCount;
+    contInput.addEventListener('change', () => {
+      continuationCount = Math.max(1, parseInt(contInput.value) || 3);
+      contInput.value = continuationCount;
+      localStorage[LS.continuationCount] = continuationCount;
+    });
+  }
+
+  // restore gallery sort
+  gallerySort = localStorage[LS.galSort] || 'newest';
+  document.getElementById('gallery-sort-btn').textContent = gallerySort === 'newest' ? 'Newest first' : 'Oldest first';
+
+  // restore gallery images from IDB
+  let galRecs = await idbGetAll('galleryImages');
+  for (let rec of galRecs) {
+    let blob = base64ToBlob(rec.blobData);
+    galleryImages[rec.id] = {...rec, blob};
+  }
+
+  // restore tabs from localStorage index
+  try { tabs = JSON.parse(localStorage[LS.tabs] || '[]'); } catch { tabs = []; }
+  // pendingCount is volatile — always zero on restore (in-flight requests don't survive reload)
+  for (let t of tabs) t.pendingCount = 0;
+
+  // restore generated images from IDB
+  let imgRecs = await idbGetAll('generatedImages');
+  for (let rec of imgRecs) {
+    let blob = base64ToBlob(rec.blobData);
+    images[rec.id] = {...rec, blob};
+  }
+
+  // activate last tab
+  if (tabs.length) {
+    activeTabId = tabs[tabs.length - 1].id;
+  }
+
+  renderTabs();
+  renderGrid();
+  if (tabs.length) document.getElementById('grid-view').classList.add('visible');
+
+  // Apply stored view mode (grid vs feed)
+  switchViewMode(viewMode);
+
+  // input listeners for dirty detection
+  ['prompt-ta','neg-ta','scratch-ta','seed-input','guidance-input','num-images-input'].forEach(id => {
+    let el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', () => {
+      if (id === 'scratch-ta') onScratchInput();
+    });
+  });
+  document.getElementById('preset-select').addEventListener('change', onPresetChange);
+}
+
+if (!window.___prInited_8f3k29) {
+  window.___prInited_8f3k29 = true;
+  init();
+}
+</script>
+</body>
+</html>

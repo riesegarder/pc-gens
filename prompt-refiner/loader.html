@@ -1,0 +1,62 @@
+<div id="ldr" style="font:12px Consolas,'Courier New',monospace;color:#858585;background:#1e1e1e;padding:10px;min-height:100vh;">loading…</div>
+<script>
+(async () => {
+  const OWNER = 'riesegarder', REPO = 'pc-gens', BRANCH = 'main', GEN = 'prompt-refiner';
+  const ldr = document.getElementById('ldr');
+  const badge = (text, color, sticky) => {
+    const b = document.createElement('div');
+    b.textContent = text;
+    b.style.cssText = 'position:fixed;right:6px;bottom:6px;z-index:99999;font:11px Consolas,monospace;padding:3px 6px;border-radius:3px;background:#252526;border:1px solid #3c3c3c;color:' + color + ';max-width:90vw;white-space:pre-wrap;';
+    b.onclick = () => b.remove();
+    document.body.appendChild(b);
+    if (!sticky) setTimeout(() => b.remove(), 4000);
+  };
+  window.addEventListener('error', e => badge('error: ' + e.message + ' (line ' + e.lineno + ')', '#f48771', true));
+  window.addEventListener('unhandledrejection', e => badge('error: ' + (e.reason && e.reason.message || e.reason), '#f48771', true));
+
+  // 1. Latest commit id on the branch (fresh within seconds of a push).
+  let ref = BRANCH, stale = false;
+  try {
+    const r = await fetch('https://api.github.com/repos/' + OWNER + '/' + REPO + '/git/ref/heads/' + BRANCH, { cache: 'no-store' });
+    if (!r.ok) throw new Error('GitHub API ' + r.status);
+    ref = (await r.json()).object.sha;
+  } catch (e) {
+    stale = true;
+  }
+
+  // 2. Fetch the app at that exact commit (never stale); fall back to the branch (up to ~5 min old).
+  let html;
+  try {
+    const r = await fetch('https://raw.githubusercontent.com/' + OWNER + '/' + REPO + '/' + ref + '/' + GEN + '/app.html', { cache: stale ? 'no-store' : 'default' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    html = await r.text();
+  } catch (e) {
+    ldr.style.color = '#f48771';
+    ldr.textContent = 'could not load ' + GEN + ' from GitHub: ' + e.message;
+    return;
+  }
+
+  // 3. Inject head (styles, icon), body markup, then run scripts in order.
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  if (doc.title) document.title = doc.title;
+  for (const n of [...doc.head.children]) {
+    if (n.tagName !== 'SCRIPT' && n.tagName !== 'TITLE') document.head.appendChild(document.importNode(n, true));
+  }
+  for (const a of [...doc.body.attributes]) document.body.setAttribute(a.name, a.value);
+  const scripts = [...doc.body.querySelectorAll('script')];
+  scripts.forEach(s => s.remove());
+  ldr.remove();
+  for (const n of [...doc.body.childNodes]) document.body.appendChild(document.importNode(n, true));
+  for (const old of scripts) {
+    const s = document.createElement('script');
+    for (const a of [...old.attributes]) s.setAttribute(a.name, a.value);
+    if (old.src) {
+      await new Promise(res => { s.onload = res; s.onerror = res; document.body.appendChild(s); });
+    } else {
+      s.textContent = old.textContent;
+      document.body.appendChild(s);
+    }
+  }
+  badge(stale ? GEN + ' @' + BRANCH + ' (may be up to 5 min old)' : GEN + ' @' + ref.slice(0, 7), stale ? '#dcdcaa' : '#858585', stale);
+})();
+</script>
