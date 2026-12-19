@@ -224,7 +224,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.6.2';
+const APP_VERSION = '0.6.3';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1393,7 +1393,7 @@ const PromptKit = {
     for (const n of Bible.entries(projectId)) { if (n.type === 'variable') continue; if (hay.includes(' ' + normKey(n.name) + ' ') || String(text).includes('[' + n.name + ']')) found.set(n.id, n); }
     return [...found.values()];
   },
-  async compose(idea, { style, characters, extra, projectId, looks } = {}) {
+  async compose(idea, { style, characters, extra, projectId, looks, onRetry } = {}) {
     const ex = Bible.expand(idea, projectId);
     const lk = new Set((looks || []).map(l => normKey(l.name)));
     const refs = this.bibleFor(idea, [...(characters || []), ...(style ? [style] : [])], projectId).filter(n => !lk.has(normKey(n.name)));
@@ -1402,7 +1402,7 @@ const PromptKit = {
     const styleNode = style ? Bible.find(style, projectId) : null;
     const styleLine = style ? `\nStyle: ${styleNode ? Bible.text(styleNode) : style}\n` : '';
     const instruction = `${CHROMA_GUIDE}\n\nWrite ONE image prompt for this idea:\n"${ex.text}"\n${styleLine}${refText}${extra ? '\nAlso: ' + extra + '\n' : ''}\nOutput only the prompt itself: no title, no quotes, no explanation, no negative prompt.`;
-    const r = await LLM.run({ instruction });
+    const r = await LLM.run({ instruction, onRetry });
     let prompt = cleanPromptOutput(r.text);
     if (!prompt) throw new Error('The AI returned an empty prompt. Try again.');
     for (const l of looks || []) if (!lookCovered(prompt, l.look)) prompt += ` ${l.name}: ${l.look}`;
@@ -2149,14 +2149,14 @@ const Comics = {
     });
     return lines.join('\n');
   },
-  async promptFor(n, pn, { force } = {}) {
+  async promptFor(n, pn, { force, onRetry } = {}) {
     const looks = this.looksFor(n, pn); const key = this.lookKey(looks);
     if (pn.prompt && !force && pn.promptScene === pn.scene && (pn.promptCast || '') === key) return pn.prompt;
     if (!pn.scene.trim()) throw new Error('This panel has no scene description yet.');
     const proj = FS.projectOf(n.id);
     const style = (n.data.style || '').trim();
     const who = looks.map(l => l.name);
-    const prompt = await PromptKit.compose(pn.scene + (who.length ? ` (in this panel: ${who.join(', ')})` : ''), { style: style || DEFAULT_COMIC_STYLE, looks, extra: PANEL_EXTRA, projectId: proj?.id });
+    const prompt = await PromptKit.compose(pn.scene + (who.length ? ` (in this panel: ${who.join(', ')})` : ''), { style: style || DEFAULT_COMIC_STYLE, looks, extra: PANEL_EXTRA, projectId: proj?.id, onRetry });
     pn.prompt = prompt; pn.promptScene = pn.scene; pn.promptCast = key; return prompt;
   },
   cast(n) { return (n.data.cast || []).filter(c => c && c.name); },
@@ -2189,9 +2189,9 @@ const Comics = {
     return `Write the cast sheet for a comic, so an illustrator draws every character the same way in every panel.\n\n${story ? 'Story:\n' + trunc(story, 2500) + '\n\n' : ''}Panels:\n${trunc(scenes.join('\n'), 4000)}\n\n${known.length ? 'Already decided (keep these, do not repeat them):\n' + known.join('\n') + '\n\n' : ''}Describe: ${names.length ? names.join(', ') : 'every character who appears in more than one panel'}. Also add any creature, weapon, vehicle or object that appears in several panels and must look the same (for example a special sword). Use as "name" the word the panels use for it.\n\nFor each, "look" is 1 to 3 sentences of fixed visual facts an illustrator needs: for people their apparent age (say "adult" or the age in years), build, skin tone, face, hair colour, length and style, eye colour, and one specific outfit with colours and materials, plus any signature accessory. For creatures and objects: size, shape, materials, colours, distinctive marks. Pick details that fit the story and the panels. No actions, poses, emotions or story events: only what stays the same in every panel.\n\nOutput ONLY JSON like:\n{"cast": [{"name": "...", "look": "..."}]}`;
   },
   castStart: '{"cast": [',
-  async writeCast(n, { story, names } = {}) {
+  async writeCast(n, { story, names, onRetry } = {}) {
     const fresh = FS.get(n.id); names = names || this.missingLooks(fresh);
-    const r = await LLM.run({ instruction: this.castInstruction(fresh, story ?? fresh.data.story ?? '', names), startWith: this.castStart });
+    const r = await LLM.run({ instruction: this.castInstruction(fresh, story ?? fresh.data.story ?? '', names), startWith: this.castStart, onRetry });
     if (r.stopReason === 'error' || r.stopReason === 'interrupted') throw new Error('The AI text plugin returned an error.');
     const raw = this.castStart + r.text;
     const data = lenientJSON(raw.slice(0, raw.lastIndexOf('}') + 1)) || lenientJSON(raw) || lenientJSON(raw.slice(0, raw.lastIndexOf('}') + 1) + ']}');
@@ -2338,7 +2338,7 @@ JOB_KINDS.comic_draw = async (job, ctx) => {
     const n0 = FS.get(a.comicId);
     if (n0 && Comics.missingLooks(n0).length) {
       await ctx.progress(0, total, 'writing the cast sheet…');
-      try { await ctx.race(Comics.writeCast(n0)); } catch (e) { if (!ctx.cancelled()) st.errors.push('cast sheet: ' + e.message); }
+      try { await ctx.race(Comics.writeCast(n0, { onRetry: k => ctx.progress(0, total, `cast sheet: Perchance dropped the request; retrying (${k})…`) })); } catch (e) { if (!ctx.cancelled()) st.errors.push('cast sheet: ' + e.message); }
     }
     if (!ctx.cancelled()) { st.castChecked = true; await ctx.save(); }
   }
@@ -2350,7 +2350,7 @@ JOB_KINDS.comic_draw = async (job, ctx) => {
     const tag = `${loc.page}.${loc.panel}`;
     await ctx.progress(st.items.length, total, `panel ${tag}: writing the prompt…`);
     let prompt;
-    try { prompt = await ctx.race(Comics.promptFor(n, loc.pn, { force: a.recompose })); await Comics.save(n); }
+    try { prompt = await ctx.race(Comics.promptFor(n, loc.pn, { force: a.recompose, onRetry: k => ctx.progress(st.items.length, total, `panel ${tag}: Perchance dropped the request; retrying (${k})…`) })); await Comics.save(n); }
     catch (e) { if (ctx.cancelled()) break; st.errors.push(`${tag}: ${e.message}`); st.done.push(t.panelId); await ctx.save(); continue; }
     const res = Comics.resFor(loc.pg.layout, loc.panel - 1);
     const batch = await newBatchFolder(FS.projectOf(n.id).id, `${shortName(n.name)} p${tag}`, { prompt, template: prompt, negative: '', guidance: SETTINGS.imgGuidance || 7, resolution: res, seed: null, count: a.count, styles: [] });
