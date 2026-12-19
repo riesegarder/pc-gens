@@ -45,6 +45,12 @@ a { color: var(--accent); }
   border-bottom: 1px solid var(--border); flex-shrink: 0; }
 #tb-title { flex: 1; min-width: 0; padding: 0 4px; cursor: pointer; }
 #tb-t1 { font-size: 13px; } #tb-t2 { font-size: 11px; color: var(--dim); }
+.cpage { position: relative; width: 100%; max-width: 380px; aspect-ratio: 2 / 3; background: #fff; border-radius: 3px; margin: 8px auto 2px; }
+.cpanel { position: absolute; background: #d8d8d8; border: 2px solid #111; overflow: hidden; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.cpanel img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cpanel .txt { padding: 4px; color: #333; font-size: 10px; line-height: 1.25; text-align: center; overflow: hidden; max-height: 100%; }
+.cpanel .no { position: absolute; left: 0; top: 0; background: #111; color: #fff; font-size: 10px; padding: 0 4px; }
+.cpanel .say { position: absolute; right: 2px; bottom: 0; font-size: 12px; }
 #tb-stop { font-size: 12px; min-height: 32px; padding: 0 10px; margin-right: 4px; }
 #tb-perm { font-size: 11px; color: var(--green); border: 1px solid var(--border); min-height: 28px; padding: 0 8px; }
 #tb-perm.ask { color: var(--yellow); }
@@ -202,7 +208,7 @@ details.box > .in { padding: 0 10px 10px; }
 // ════════════════════════════════════════════════════════════════════════════
 // Studio — AI workspace for Perchance. Files, assistant, permissions, images, vision.
 // ════════════════════════════════════════════════════════════════════════════
-const APP_VERSION = '0.4.2';
+const APP_VERSION = '0.5.0';
 
 // ── utils ───────────────────────────────────────────────────────────────────
 const $ = (s, r = document) => r.querySelector(s);
@@ -360,8 +366,8 @@ const saveGrants = () => DB.put('kv', { k: 'grants', v: GRANTS });
 // node: {id, parentId, type, name, created, updated, tags[], data{}, trash?{fromParentId, at}}
 const SYS = { root: 'root', library: 'library', trash: 'trash', profiles: 'lib-profiles', bible: 'lib-bible', prompts: 'lib-prompts' };
 const CONTAINER_TYPES = new Set(['root', 'folder', 'project', 'library', 'trash']);
-const TYPE_ICON = { root: '◇', folder: '▸', project: '◆', library: '▣', trash: '⌫', doc: '≡', session: '✦', profile: '☺', image: '◩', prompt: '❝', character: '☻', style: '✎', place: '⌂', variable: '$' };
-const TYPE_LABEL = { folder: 'folder', project: 'project', library: 'library', trash: 'trash', doc: 'document', session: 'chat session', profile: 'profile', image: 'image', prompt: 'prompt recipe', character: 'character', style: 'style', place: 'place', variable: 'variable' };
+const TYPE_ICON = { root: '◇', folder: '▸', project: '◆', library: '▣', trash: '⌫', doc: '≡', session: '✦', profile: '☺', image: '◩', prompt: '❝', character: '☻', style: '✎', place: '⌂', variable: '$', comic: '▥' };
+const TYPE_LABEL = { folder: 'folder', project: 'project', library: 'library', trash: 'trash', doc: 'document', session: 'chat session', profile: 'profile', image: 'image', prompt: 'prompt recipe', character: 'character', style: 'style', place: 'place', variable: 'variable', comic: 'comic' };
 const PROJECT_FOLDERS = ['sessions', 'docs', 'images', 'prompts', 'bible', 'comics', 'generations'];
 const BIBLE_KINDS = ['character', 'style', 'place', 'variable'];
 const BIBLE_FIELD = { character: 'appearance', style: 'text', place: 'description', variable: 'value' };
@@ -556,6 +562,7 @@ const FS = {
     if (n.type === 'image') return [n.data.prompt, n.data.notes].filter(Boolean).join('\n');
     if (n.type === 'prompt') return [n.data.prompt, n.data.notes].filter(Boolean).join('\n');
     if (BIBLE_KINDS.includes(n.type)) return [n.data[BIBLE_FIELD[n.type]], n.data.personality, n.data.notes].filter(Boolean).join('\n');
+    if (n.type === 'comic') return Comics.describe(n);
     return '';
   },
 };
@@ -584,7 +591,7 @@ async function ensureSystem() {
 }
 
 // ── default profiles ────────────────────────────────────────────────────────
-const BUILT_PHASE = 4;
+const BUILT_PHASE = 5;
 const ALL_TOOLSETS = [
   { id: 'fs', label: 'Files', phase: 1 }, { id: 'workspace', label: 'Workspace', phase: 1 }, { id: 'system', label: 'System', phase: 1 },
   { id: 'bible', label: 'Bible', phase: 2 }, { id: 'prompt', label: 'Prompt', phase: 2 }, { id: 'image', label: 'Image', phase: 2 },
@@ -871,6 +878,7 @@ defTool({ name: 'fs.read', toolset: 'fs', category: 'read', summary: 'Read a fil
     if (n.type === 'image') return { summary: `${head}\n${imageInfo(n)}`, open: n.id, data: { images: [n.id] } };
     if (n.type === 'prompt') return { summary: `${head}\nPrompt: ${n.data.prompt || ''}\nNegative: ${n.data.negative || '(none)'}\nSettings: ${recipeSettings(n.data)}${n.data.notes ? '\nNotes: ' + n.data.notes : ''}`, open: n.id };
     if (BIBLE_KINDS.includes(n.type)) return { summary: `${head}\n${bibleInfo(n)}`, open: n.id };
+    if (n.type === 'comic') return { summary: `${head}\n${Comics.describe(n)}`, open: n.id };
     return { summary: head, open: n.id };
   } });
 defTool({ name: 'fs.mkdir', toolset: 'fs', category: 'write', summary: 'Create a folder (and any missing parents). Relative paths are inside the current project.',
@@ -2042,6 +2050,324 @@ defTool({ name: 'roleplay.evaluate', toolset: 'roleplay', category: 'generate', 
     return { summary: await Roleplay.evaluate(chars, transcript), open: n.id };
   } });
 
+// ════════════════════════════════════════════════════════════════════════════
+// Phase 5 — comics
+// ════════════════════════════════════════════════════════════════════════════
+// comic: data {style, pages:[{id, layout, panels:[{id, scene, characters[], caption, dialogue, prompt, promptScene, imageId, candidates[]}]}]}
+const PAGE_W = 1080, PAGE_H = 1620;
+const LAYOUTS = {
+  '1': { label: '1 panel', rects: [[0, 0, 1, 1]] },
+  '2': { label: '2 rows', rects: [[0, 0, 1, .5], [0, .5, 1, .5]] },
+  '2v': { label: '2 columns', rects: [[0, 0, .5, 1], [.5, 0, .5, 1]] },
+  '3': { label: '1 + 2', rects: [[0, 0, 1, .5], [0, .5, .5, .5], [.5, .5, .5, .5]] },
+  '3r': { label: '3 rows', rects: [[0, 0, 1, 1 / 3], [0, 1 / 3, 1, 1 / 3], [0, 2 / 3, 1, 1 / 3]] },
+  '4': { label: '2 × 2', rects: [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, .5, .5], [.5, .5, .5, .5]] },
+  '5': { label: '1 + 2 + 2', rects: [[0, 0, 1, 1 / 3], [0, 1 / 3, .5, 1 / 3], [.5, 1 / 3, .5, 1 / 3], [0, 2 / 3, .5, 1 / 3], [.5, 2 / 3, .5, 1 / 3]] },
+  '6': { label: '2 × 3', rects: [[0, 0, .5, 1 / 3], [.5, 0, .5, 1 / 3], [0, 1 / 3, .5, 1 / 3], [.5, 1 / 3, .5, 1 / 3], [0, 2 / 3, .5, 1 / 3], [.5, 2 / 3, .5, 1 / 3]] },
+};
+const LAYOUT_FOR_COUNT = { 1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6' };
+const DEFAULT_COMIC_STYLE = 'A bold comic book illustration with clean black ink outlines, flat vibrant colours and dramatic lighting.';
+const PANEL_EXTRA = 'This is a single comic book panel showing one clear moment with a strong, readable composition. No text, no letters, no speech bubbles, no panel borders.';
+const emptyPanel = () => ({ id: uid('pn_'), scene: '', characters: [], caption: '', dialogue: '', prompt: '', promptScene: '', imageId: null, candidates: [] });
+const Comics = {
+  rects(layout) { return (LAYOUTS[layout] || LAYOUTS['4']).rects; },
+  // panels beyond the layout are kept (so switching layouts loses nothing) but not shown
+  visible(page) { return page.panels.slice(0, this.rects(page.layout).length); },
+  fit(page) { while (page.panels.length < this.rects(page.layout).length) page.panels.push(emptyPanel()); return page; },
+  newPage(layout = '4') { return this.fit({ id: uid('pg_'), layout: LAYOUTS[layout] ? layout : '4', panels: [] }); },
+  // panel rectangle in page pixels (margins + gutters), shared by the preview and the export
+  box(layout, k) {
+    const [fx, fy, fw, fh] = this.rects(layout)[k]; const M = 30, G = 18, iw = PAGE_W - 2 * M + G, ih = PAGE_H - 2 * M + G;
+    return { x: Math.round(M - G / 2 + fx * iw + G / 2), y: Math.round(M - G / 2 + fy * ih + G / 2), w: Math.round(fw * iw - G), h: Math.round(fh * ih - G) };
+  },
+  resFor(layout, k) {
+    const [, , w, h] = this.rects(layout)[k] || [0, 0, .5, .5]; const ar = (w * PAGE_W) / (h * PAGE_H);
+    return ar > 1.2 ? '768x512' : ar < 0.83 ? '512x768' : '768x768';
+  },
+  async create(projectId, { name, style, pages = 1, layout = '4' }) {
+    const folder = await Projects.folder(projectId, 'comics');
+    return FS.create({ parentId: folder.id, type: 'comic', name: name || 'Comic', data: { style: style || '', pages: Array.from({ length: clamp(pages || 1, 1, 40) }, () => this.newPage(layout)) } });
+  },
+  must(ref, ctx) { const n = resolveCtx(ref, ctx); if (n.type !== 'comic') throw new Error(`${P(n.id)} is a ${n.type}, not a comic.`); return n; },
+  page(n, p) { const pg = n.data.pages?.[p - 1]; if (!pg) throw new Error(`${n.name} has ${n.data.pages?.length || 0} page(s); there is no page ${p}.`); return pg; },
+  panel(n, p, k) { const pg = this.page(n, p); const vis = this.visible(pg); const pn = vis[k - 1]; if (!pn) throw new Error(`Page ${p} of ${n.name} has ${vis.length} panel(s); there is no panel ${k}.`); return pn; },
+  find(n, panelId) { for (const [pi, pg] of (n.data.pages || []).entries()) { const k = pg.panels.findIndex(x => x.id === panelId); if (k >= 0) return { page: pi + 1, panel: k + 1, pg, pn: pg.panels[k] }; } return null; },
+  async save(n) { await FS.save(n); },
+  styleText(n) { const s = (n.data.style || '').trim(); const node = s ? Bible.find(s, FS.projectOf(n.id)?.id) : null; return node && node.type === 'style' ? Bible.text(node) : s || DEFAULT_COMIC_STYLE; },
+  artFolder(n) { const proj = FS.projectOf(n.id); return FS.mkdirp(`${P(proj.id)}/comics/${n.name} art`); },
+  stats(n) { let panels = 0, drawn = 0; for (const pg of n.data.pages || []) for (const pn of this.visible(pg)) { panels++; if (pn.imageId && FS.get(pn.imageId)) drawn++; } return { pages: (n.data.pages || []).length, panels, drawn }; },
+  describe(n, { full = true } = {}) {
+    const st = this.stats(n); const lines = [`Comic "${n.name}": ${st.pages} page(s), ${st.panels} panels, ${st.drawn} drawn. Style: ${n.data.style || '(default comic style)'}`];
+    (n.data.pages || []).forEach((pg, i) => {
+      lines.push(`Page ${i + 1} (layout ${pg.layout}: ${LAYOUTS[pg.layout]?.label || pg.layout})`);
+      this.visible(pg).forEach((pn, k) => {
+        const bits = [pn.scene ? trunc(pn.scene, full ? 300 : 80) : '(no scene)'];
+        if (pn.characters?.length) bits.push('characters: ' + pn.characters.join(', '));
+        if (full && pn.caption) bits.push('caption: ' + trunc(pn.caption, 160));
+        if (full && pn.dialogue) bits.push('dialogue: ' + trunc(pn.dialogue.replace(/\n/g, ' / '), 200));
+        bits.push(pn.imageId && FS.get(pn.imageId) ? 'drawn' : pn.candidates?.length ? `${pn.candidates.length} candidates, none picked` : 'not drawn');
+        lines.push(`  ${i + 1}.${k + 1} ${bits.join(' | ')}`);
+      });
+    });
+    return lines.join('\n');
+  },
+  // writes a Chroma prompt for one panel (kept until the scene changes)
+  async promptFor(n, pn, { force } = {}) {
+    if (pn.prompt && !force && pn.promptScene === pn.scene) return pn.prompt;
+    if (!pn.scene.trim()) throw new Error('This panel has no scene description yet.');
+    const proj = FS.projectOf(n.id);
+    const names = (pn.characters || []).filter(c => Bible.find(c, proj?.id));
+    const style = (n.data.style || '').trim();
+    const prompt = await PromptKit.compose(pn.scene + (names.length ? ` (characters: ${names.join(', ')})` : ''), { style: style || DEFAULT_COMIC_STYLE, characters: names, extra: PANEL_EXTRA, projectId: proj?.id });
+    pn.prompt = prompt; pn.promptScene = pn.scene; return prompt;
+  },
+  async pick(n, p, k, imageId) {
+    const pn = this.panel(n, p, k); const img = FS.get(imageId);
+    if (!img || img.type !== 'image') throw new Error('That image does not exist.');
+    const folder = await this.artFolder(n);
+    if (pn.imageId && FS.get(pn.imageId) && FS.get(pn.imageId).parentId === folder.id && pn.imageId !== imageId) await FS.trash(pn.imageId);
+    let art = img;
+    if (img.parentId !== folder.id) { art = await FS.copy(img.id, folder.id); await FS.update(art.id, { name: `p${p}-${k}` }); }
+    pn.imageId = art.id; if (!pn.candidates.includes(imageId)) pn.candidates.unshift(imageId);
+    await this.save(n); return art;
+  },
+  // render one page to a canvas
+  async render(n, p) {
+    const pg = this.page(n, p); const c = document.createElement('canvas'); c.width = PAGE_W; c.height = PAGE_H;
+    const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, PAGE_W, PAGE_H);
+    const vis = this.visible(pg);
+    for (let k = 0; k < this.rects(pg.layout).length; k++) {
+      const { x, y, w, h } = this.box(pg.layout, k);
+      const pn = vis[k]; const img = pn?.imageId && FS.get(pn.imageId);
+      g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+      g.fillStyle = '#e8e8e8'; g.fillRect(x, y, w, h);
+      if (img) {
+        try {
+          const r = await Blobs.get(img.data.blobId); const bmp = await decodeImage(r.blob);
+          const s = Math.max(w / bmp.width, h / bmp.height); const dw = bmp.width * s, dh = bmp.height * s;
+          g.drawImage(bmp, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+        } catch (e) { console.warn('panel image', e); }
+      } else { g.fillStyle = '#9a9a9a'; g.font = 'bold 28px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(`${p}.${k + 1}`, x + w / 2, y + h / 2); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; }
+      if (pn) this.drawText(g, pn, x, y, w, h);
+      g.restore();
+      g.lineWidth = 5; g.strokeStyle = '#111'; g.strokeRect(x, y, w, h);
+    }
+    return c;
+  },
+  wrap(g, text, maxW) {
+    const out = [];
+    for (const para of String(text).split('\n')) {
+      let line = '';
+      for (const word of para.split(/\s+/).filter(Boolean)) {
+        const t = line ? line + ' ' + word : word;
+        if (g.measureText(t).width > maxW && line) { out.push(line); line = word; } else line = t;
+      }
+      out.push(line);
+    }
+    return out;
+  },
+  drawText(g, pn, x, y, w, h) {
+    const pad = 10, fs = w < 400 ? 22 : 28, lh = Math.round(fs * 1.25);
+    const box = (lines, bx, by, bw, fill, round) => {
+      const bh = lines.length * lh + pad * 2 - (lh - fs);
+      g.fillStyle = fill; g.strokeStyle = '#111'; g.lineWidth = 3;
+      g.beginPath(); if (round && g.roundRect) g.roundRect(bx, by, bw, bh, 14); else g.rect(bx, by, bw, bh); g.fill(); g.stroke();
+      g.fillStyle = '#111'; lines.forEach((l, i) => g.fillText(l, bx + pad, by + pad + fs * 0.85 + i * lh)); return bh;
+    };
+    const maxW = w - 2 * pad - 24;
+    if (pn.caption?.trim()) {
+      g.font = `italic bold ${fs}px sans-serif`;
+      const lines = this.wrap(g, pn.caption.trim(), Math.min(maxW, w * 0.8)); const bw = Math.min(w - 24, Math.max(...lines.map(l => g.measureText(l).width)) + 2 * pad);
+      box(lines, x + 12, y + 12, bw, '#fff3b0', false);
+    }
+    const said = String(pn.dialogue || '').split('\n').map(s => s.trim()).filter(Boolean);
+    if (said.length) {
+      g.font = `bold ${fs}px sans-serif`;
+      const blocks = said.map(s => { const m = s.match(/^([^:]{1,24}):\s*(.+)$/); return this.wrap(g, m ? `${m[1].toUpperCase()}: ${m[2]}` : s, Math.min(maxW, w * 0.85)); });
+      let by = y + h - 12;
+      for (let i = blocks.length - 1; i >= 0; i--) {
+        const lines = blocks[i]; const bh = lines.length * lh + pad * 2 - (lh - fs);
+        by -= bh; if (by < y + 8) break;
+        const bw = Math.min(w - 24, Math.max(...lines.map(l => g.measureText(l).width)) + 2 * pad);
+        box(lines, i % 2 ? x + w - 12 - bw : x + 12, by, bw, '#ffffff', true); by -= 8;
+      }
+    }
+  },
+  async exportPage(n, p) {
+    const c = await this.render(n, p);
+    let blob; try { blob = await canvasBlob(c, 'image/jpeg', 0.9); } catch (e) { blob = await canvasBlob(c, 'image/png'); }
+    const proj = FS.projectOf(n.id); const folder = await FS.mkdirp(`${P(proj.id)}/comics/${n.name} pages`);
+    const name = `page-${pad2(p)}`; const old = FS.children(folder.id).find(x => x.name === name && x.type === 'image');
+    if (old) await FS.trash(old.id);
+    return Images.create(folder.id, blob, { source: 'comic', notes: `Page ${p} of ${n.name}` }, name, ['comic']);
+  },
+  planInstruction(story, names, want) {
+    return `Break a story into comic book pages and panels.\n\nStory:\n${story}\n\n${names.length ? 'Known characters (use these exact names when they appear): ' + names.join(', ') + '\n\n' : ''}Rules:\n- ${want ? `Exactly ${want} page(s).` : 'Choose a sensible number of pages (1 to 6).'} Each page has 1 to 6 panels (3 to 5 is typical).\n- Each panel shows ONE moment. "scene" describes what is visible for an illustrator: who, doing what, where, camera angle, lighting. Do not put dialogue in the scene.\n- "characters": names of characters visible in the panel.\n- "caption": short narration (optional). "dialogue": spoken lines as "Name: text", one per line (optional). Keep text short so it fits in the panel.\n\nOutput ONLY JSON like:\n{"pages": [{"panels": [{"scene": "...", "characters": ["..."], "caption": "...", "dialogue": "Name: ..."}]}]}`;
+  },
+  planStart: '{"pages": [',
+  parsePlan(text) {
+    const raw = this.planStart + text;
+    const data = lenientJSON(raw.slice(0, raw.lastIndexOf('}') + 1)) || lenientJSON(raw) || lenientJSON(raw.slice(0, raw.lastIndexOf('}') + 1) + ']}');
+    const list = Array.isArray(data) ? data : data?.pages;
+    if (!Array.isArray(list) || !list.length) return null;
+    const pages = list.slice(0, 12).map(pg => {
+      const pns = (Array.isArray(pg) ? pg : pg?.panels || []).slice(0, 6).filter(x => x && typeof x === 'object').map(x => ({ ...emptyPanel(), scene: String(x.scene || x.description || '').trim(), characters: (Array.isArray(x.characters) ? x.characters : String(x.characters || '').split(',')).map(c => String(c).trim()).filter(Boolean), caption: String(x.caption || '').trim(), dialogue: Array.isArray(x.dialogue) ? x.dialogue.map(d => typeof d === 'string' ? d : `${d.speaker || d.name}: ${d.text || d.line}`).join('\n') : String(x.dialogue || '').trim() }));
+      if (!pns.length) pns.push(emptyPanel());
+      return { id: uid('pg_'), layout: LAYOUT_FOR_COUNT[pns.length] || '4', panels: pns };
+    });
+    return pages.some(pg => pg.panels.some(pn => pn.scene)) ? pages : null;
+  },
+  async plan(n, story, { pages, replace } = {}) {
+    const proj = FS.projectOf(n.id);
+    const names = Bible.entries(proj?.id, 'character').map(c => c.name);
+    const want = clamp(Math.round(pages || 0) || 0, 0, 12);
+    const r = await LLM.run({ instruction: this.planInstruction(story, names, want), startWith: this.planStart });
+    if (r.stopReason === 'error' || r.stopReason === 'interrupted') throw new Error('The AI text plugin returned an error (after retrying).');
+    const newPages = this.parsePlan(r.text);
+    if (!newPages) throw new Error('The AI did not return a usable page plan. Try again or shorten the story.');
+    const fresh = FS.get(n.id);
+    const isEmpty = (fresh.data.pages || []).every(pg => pg.panels.every(pn => !pn.scene && !pn.imageId));
+    fresh.data.pages = replace || isEmpty ? newPages : [...fresh.data.pages, ...newPages];
+    if (!fresh.data.story) fresh.data.story = story;
+    await this.save(fresh);
+    return { added: newPages.length, replaced: !!(replace || isEmpty) };
+  },
+};
+function newBatchFolder(projectId, label, batch) {
+  return Projects.folder(projectId, 'generations').then(g => {
+    const d = new Date(); const stamp = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}.${pad2(d.getMinutes())}`;
+    return FS.create({ parentId: g.id, type: 'folder', name: `${stamp} ${label}`, data: { batch } });
+  });
+}
+// draw panels: compose a prompt per panel (if needed), generate candidates, pick the first if the panel had no image
+JOB_KINDS.comic_draw = async (job, ctx) => {
+  const a = job.args, st = job.state; st.done = st.done || []; st.errors = st.errors || []; st.items = st.items || [];
+  const total = a.targets.length * a.count;
+  for (const t of a.targets) {
+    if (ctx.cancelled()) break;
+    if (st.done.includes(t.panelId)) continue;
+    let n = FS.get(a.comicId); if (!n || FS.inTrash(n.id)) throw new Error('The comic no longer exists.');
+    let loc = Comics.find(n, t.panelId); if (!loc) { st.done.push(t.panelId); continue; }
+    const tag = `${loc.page}.${loc.panel}`;
+    await ctx.progress(st.items.length, total, `panel ${tag}: writing the prompt…`);
+    let prompt;
+    try { prompt = await ctx.race(Comics.promptFor(n, loc.pn, { force: a.recompose })); await Comics.save(n); }
+    catch (e) { if (ctx.cancelled()) break; st.errors.push(`${tag}: ${e.message}`); st.done.push(t.panelId); await ctx.save(); continue; }
+    const res = Comics.resFor(loc.pg.layout, loc.panel - 1);
+    const batch = await newBatchFolder(FS.projectOf(n.id).id, `${shortName(n.name)} p${tag}`, { prompt, template: prompt, negative: '', guidance: SETTINGS.imgGuidance || 7, resolution: res, seed: null, count: a.count, styles: [] });
+    const made = [];
+    const todo = Array.from({ length: a.count }, (_, i) => i);
+    const worker = async () => {
+      while (todo.length && !ctx.cancelled()) {
+        const i = todo.shift(); let r = null, err = null;
+        for (let k = 0; k < 2 && !r; k++) {
+          try { r = await ctx.race(T2I.generate({ prompt, negative: '', seed: -1, guidance: SETTINGS.imgGuidance || 7, resolution: res })); }
+          catch (e) { err = e; if (ctx.cancelled()) break; await sleep(1500); }
+        }
+        if (ctx.cancelled()) break;
+        if (!r) { st.errors.push(`${tag}: ${err?.message || err}`); continue; }
+        const node = await Images.create(batch.id, r.blob, { prompt, template: prompt, negative: '', seed: r.seed, guidance: SETTINGS.imgGuidance || 7, resolution: res, source: 'generated', comic: { id: a.comicId, panelId: t.panelId } }, `img-${pad2(i + 1)}`);
+        made.push(node.id); st.items.push(node.id);
+        await ctx.progress(st.items.length, total, `panel ${tag}: ${made.length} of ${a.count}`);
+      }
+    };
+    await Promise.all(Array.from({ length: clamp(SETTINGS.imgParallel || 2, 1, 4) }, worker));
+    n = FS.get(a.comicId); loc = n && Comics.find(n, t.panelId);
+    if (loc && made.length) {
+      loc.pn.candidates = [...made, ...(loc.pn.candidates || []).filter(id => FS.get(id))].slice(0, 24);
+      if (!loc.pn.imageId || !FS.get(loc.pn.imageId)) await Comics.pick(n, loc.page, loc.panel, made[0]); else await Comics.save(n);
+    }
+    if (ctx.cancelled()) break;
+    st.done.push(t.panelId); await ctx.save();
+  }
+  await Images.prune(FS.projectOf(a.comicId)?.id);
+  return { images: st.items.filter(id => FS.get(id)), panels: st.done.length, errors: st.errors, summary: `Drew ${st.done.length} panel(s), ${st.items.length} image(s)${st.errors.length ? `; ${st.errors.length} problem(s): ${trunc(st.errors[0], 120)}` : ''}.` };
+};
+function startComicDraw(n, targets, { count, recompose } = {}, extra = {}) {
+  const c = clamp(Math.floor(count || 2), 1, 4);
+  return Jobs.start('comic_draw', `Draw ${targets.length} panel${targets.length > 1 ? 's' : ''}: ${n.name}`, { comicId: n.id, targets, count: c, recompose: !!recompose }, extra);
+}
+function comicDrawJobs(comicId) { return [...Jobs.list.values()].filter(j => j.kind === 'comic_draw' && j.args?.comicId === comicId); }
+
+// ── comic tools ─────────────────────────────────────────────────────────────
+const comicArgs = [{ n: 'comic', t: 'string', req: true }];
+defTool({ name: 'comic.create', toolset: 'comic', category: 'write', summary: 'Create a comic in the current project (style = a bible style name or style text; layout 1, 2, 2v, 3, 3r, 4, 5 or 6).',
+  args: [{ n: 'name', t: 'string', req: true }, { n: 'style', t: 'string' }, { n: 'pages', t: 'number' }, { n: 'layout', t: 'string' }],
+  describe: a => a.name,
+  async run(a, ctx) {
+    const proj = ctxProject(ctx); if (!proj) throw new Error('No current project.');
+    const n = await Comics.create(proj.id, { name: a.name, style: a.style, pages: a.pages, layout: LAYOUTS[a.layout] ? a.layout : '4' });
+    return { summary: `Created ${P(n.id)}.\n${Comics.describe(n, { full: false })}`, open: n.id };
+  } });
+defTool({ name: 'comic.read', toolset: 'comic', category: 'read', summary: 'Show a comic: pages, panels, scenes, text and what is drawn.',
+  args: comicArgs, describe: a => a.comic,
+  run(a, ctx) { const n = Comics.must(a.comic, ctx); return { summary: P(n.id) + '\n' + Comics.describe(n), open: n.id }; } });
+defTool({ name: 'comic.plan', toolset: 'comic', category: 'generate', summary: 'Break a story into pages and panels (scenes, characters, captions, dialogue). Adds pages after existing ones unless replace=true.',
+  args: [...comicArgs, { n: 'story', t: 'string', req: true }, { n: 'pages', t: 'number' }, { n: 'replace', t: 'boolean' }],
+  describe: a => `${a.comic}: ${trunc(a.story, 40)}`,
+  async run(a, ctx) {
+    const n = Comics.must(a.comic, ctx); const r = await Comics.plan(n, a.story, { pages: a.pages, replace: a.replace });
+    return { summary: `${r.replaced ? 'Planned' : 'Added'} ${r.added} page(s).\n${Comics.describe(FS.get(n.id))}`, open: n.id };
+  } });
+defTool({ name: 'comic.edit', toolset: 'comic', category: 'write', summary: 'Change a comic. With page+panel: set scene, characters, caption, dialogue ("Name: text" per line). With page: set layout. page = pages+1 adds a page. remove_page=true deletes that page. style changes the comic style.',
+  args: [...comicArgs, { n: 'page', t: 'number' }, { n: 'panel', t: 'number' }, { n: 'scene', t: 'string' }, { n: 'characters', t: 'array' }, { n: 'caption', t: 'string' }, { n: 'dialogue', t: 'string' }, { n: 'layout', t: 'string' }, { n: 'style', t: 'string' }, { n: 'remove_page', t: 'boolean' }],
+  describe: a => `${a.comic}${a.page ? ' p' + a.page : ''}${a.panel ? '.' + a.panel : ''}`,
+  async run(a, ctx) {
+    const n = Comics.must(a.comic, ctx); const done = [];
+    if (a.style != null) { n.data.style = a.style; done.push('style'); }
+    if (a.page) {
+      if (a.page === n.data.pages.length + 1) { n.data.pages.push(Comics.newPage(LAYOUTS[a.layout] ? a.layout : '4')); done.push(`added page ${a.page}`); }
+      const pg = Comics.page(n, a.page);
+      if (a.remove_page) { n.data.pages.splice(a.page - 1, 1); done.push(`removed page ${a.page}`); }
+      else {
+        if (a.layout != null) { if (!LAYOUTS[a.layout]) throw new Error(`Unknown layout "${a.layout}". Layouts: ${Object.keys(LAYOUTS).join(', ')}.`); pg.layout = a.layout; Comics.fit(pg); done.push('layout ' + a.layout); }
+        if (a.panel) {
+          const pn = Comics.panel(n, a.page, a.panel);
+          for (const k of ['scene', 'caption', 'dialogue']) if (a[k] != null) { pn[k] = a[k]; done.push(k); }
+          if (a.characters) { pn.characters = a.characters; done.push('characters'); }
+        }
+      }
+    }
+    if (!done.length) throw new Error('Nothing to change: give page (and panel) plus the fields to set.');
+    await Comics.save(n);
+    return { summary: `Updated ${P(n.id)}${a.page ? ` page ${a.page}${a.panel ? ' panel ' + a.panel : ''}` : ''}: ${done.join(', ')}.`, open: n.id };
+  } });
+defTool({ name: 'comic.draw', toolset: 'comic', category: 'generate', summary: 'Draw panel images (background job): one panel, every undrawn panel of a page (no panel), or of the whole comic (no page). count = candidates per panel (1-4). redo=true redraws drawn panels too.',
+  args: [...comicArgs, { n: 'page', t: 'number' }, { n: 'panel', t: 'number' }, { n: 'count', t: 'number' }, { n: 'redo', t: 'boolean' }],
+  describe: a => `${a.comic}${a.page ? ' p' + a.page : ''}${a.panel ? '.' + a.panel : ''}`,
+  async run(a, ctx) {
+    const n = Comics.must(a.comic, ctx);
+    if (!T2I.available()) throw new Error('The text-to-image plugin is not loaded.');
+    const targets = [];
+    (n.data.pages || []).forEach((pg, i) => { if (a.page && a.page !== i + 1) return; Comics.visible(pg).forEach((pn, k) => { if (a.panel && a.panel !== k + 1) return; if (a.panel || a.redo || !(pn.imageId && FS.get(pn.imageId))) targets.push({ panelId: pn.id }); }); });
+    if (a.page) Comics.page(n, a.page); if (a.page && a.panel) Comics.panel(n, a.page, a.panel);
+    if (!targets.length) return { summary: 'Every panel there is already drawn. Use redo=true to draw them again.' };
+    const empty = targets.filter(t => !Comics.find(n, t.panelId).pn.scene.trim());
+    if (empty.length === targets.length) throw new Error('Those panels have no scene descriptions yet: use comic.plan or comic.edit first.');
+    const { job, done } = startComicDraw(n, targets, { count: a.count || 2 }, { sessionId: ctx.session?.id || null });
+    ctx.onJob && ctx.onJob(job.id);
+    const j = await done;
+    if (j.status === 'error') throw new Error(j.error);
+    return { summary: (j.status === 'cancelled' ? 'Stopped. ' : '') + (j.result?.summary || '') + `\n${Comics.describe(FS.get(n.id), { full: false })}`, open: n.id, data: { images: j.result?.images || [] } };
+  } });
+defTool({ name: 'comic.pick', toolset: 'comic', category: 'write', summary: 'Use an image for a panel (one of its candidates or any image path).',
+  args: [...comicArgs, { n: 'page', t: 'number', req: true }, { n: 'panel', t: 'number', req: true }, { n: 'image', t: 'string', req: true }],
+  describe: a => `${a.comic} p${a.page}.${a.panel}`,
+  async run(a, ctx) {
+    const n = Comics.must(a.comic, ctx); const img = oneImage(a.image, ctx);
+    const art = await Comics.pick(n, a.page, a.panel, img.id);
+    return { summary: `Panel ${a.page}.${a.panel} now uses ${P(art.id)}.`, open: n.id, data: { images: [art.id] } };
+  } });
+defTool({ name: 'comic.export', toolset: 'comic', category: 'write', summary: 'Render comic page(s) with captions and dialogue to images in comics/<name> pages/ (one page, or all).',
+  args: [...comicArgs, { n: 'page', t: 'number' }], describe: a => a.comic + (a.page ? ' p' + a.page : ''),
+  async run(a, ctx) {
+    const n = Comics.must(a.comic, ctx); const pages = a.page ? [a.page] : n.data.pages.map((_, i) => i + 1);
+    if (!pages.length) throw new Error('The comic has no pages.');
+    const out = []; for (const p of pages) { Comics.page(n, p); out.push((await Comics.exportPage(n, p)).id); }
+    const st = Comics.stats(n);
+    return { summary: `Exported ${out.length} page(s) to ${P(FS.get(out[0]).parentId)}.${st.drawn < st.panels ? ` ${st.panels - st.drawn} panel(s) are not drawn yet (shown grey).` : ''}`, open: out[0], data: { images: out } };
+  } });
+
 // ── built-in rules ──────────────────────────────────────────────────────────
 const RULES = `You are the assistant inside "Studio", a creative workspace app for art, image prompts, writing, characters and comics. The user is on a phone: keep replies short and clear. Use simple markdown (bold, lists) only when it helps.
 
@@ -2074,6 +2400,11 @@ Rules:
 - To add to an existing document call doc.continue; to change it call doc.rewrite (the whole document, or one exact passage). They write into the file; doc.undo reverts the last AI change.
 - For a new piece of writing use text.generate with "into" (a new document name), or fs.write when you write the text yourself.
 - Characters' personality and voice are saved in the bible (bible.save with personality). roleplay.start opens a roleplay chat with characters; roleplay.simulate plays a test scene and judges whether they stay in character.
+
+# Comics
+- A comic has pages; each page has panels, numbered like page 1 panel 2. comic.read shows one.
+- Usual flow: comic.create, then comic.plan with the user's story (it writes scenes, captions and dialogue), then comic.draw (draws the panels in the background), then comic.export (page images with the text lettered in).
+- Characters named in a panel use their bible appearance, so they look the same in every panel.
 
 # Example
 User: what's in my Dragon project?
@@ -2454,6 +2785,11 @@ const Data = {
         const su = {}; for (const [k, v] of Object.entries(n.data.summaries || {})) su[msgMap.get(k) || k] = v;
         n.data = { ...n.data, activeChild: ac, summaries: su };
       }
+      if (n.type === 'comic') {
+        const d = JSON.parse(JSON.stringify(n.data || {}));
+        for (const pg of d.pages || []) for (const pn of pg.panels || []) { if (pn.imageId) pn.imageId = idMap.get(pn.imageId) || pn.imageId; pn.candidates = (pn.candidates || []).map(id => idMap.get(id) || id); }
+        n.data = d;
+      }
       const node = { ...n, id: idMap.get(n.id), parentId, name: FS.uniqueName(parentId, n.name) };
       FS._index(node); await DB.put('nodes', node); added++;
     }
@@ -2493,6 +2829,9 @@ const DIAG_CASES = [
   { name: 'Continue a document', user: 'Continue my story "the heist" with another paragraph.', expect: p => findTool(p.call?.name)?.name === 'doc.continue' && /heist/i.test(JSON.stringify(p.call.args || '')) },
   { name: 'Start a roleplay', user: 'I want to roleplay with Kael.', expect: p => (findTool(p.call?.name)?.name === 'roleplay.start' && /kael/i.test(JSON.stringify(p.call.args || ''))) || findTool(p.call?.name)?.name === 'bible.list' },
   { name: 'Roleplay: stays in format', rp: true, user: 'Sam: Hello? Is anyone here? I need my sword fixed before nightfall.', expect: p => p.text.length > 10 && !/^\s*Sam\s*:/im.test(p.text) && !/\bas an ai\b|language model/i.test(p.text) },
+  { name: 'Make a comic', user: 'Make a 2-page comic called "Night Shift" about Kael guarding a city gate at night.', expect: p => ['comic.create', 'comic.plan'].includes(findTool(p.call?.name)?.name) && /night shift/i.test(JSON.stringify(p.call.args || '')) },
+  { name: 'Plan after create', user: 'Make a 2-page comic called "Night Shift" about Kael guarding a city gate at night.', prior: '<call>comic.create {"name": "Night Shift"}</call>\n<result tool="comic.create">Created /Demo/comics/Night Shift.\nComic "Night Shift": 1 page(s), 4 panels, 0 drawn.</result>', expect: p => findTool(p.call?.name)?.name === 'comic.plan' && /kael|gate/i.test(JSON.stringify(p.call.args || '')) },
+  { name: 'Comic plan format', plan: true, user: 'Kael guards the city gate at night. A hooded stranger arrives and asks to be let in. Kael refuses, then sees the stranger is his sister Mira.', expect: p => { const pages = Comics.parsePlan(p.text); return !!pages && pages.length >= 1 && pages.every(pg => pg.panels.length >= 1 && pg.panels.length <= 6) && pages.some(pg => pg.panels.some(pn => /kael/i.test(pn.scene + pn.characters.join(' ')))); } },
   { name: 'Vision: attachment in chat', vision: 'chat', user: 'What colour is the background of this picture, and what word is written on it?', expect: p => !p.call && (/red/i.test(p.text) || /hello/i.test(p.text)) },
 ];
 async function diagImage() {
@@ -2503,6 +2842,7 @@ async function diagImage() {
 const DIAG_RP = { chars: [{ name: 'Mira', data: { appearance: 'A stocky dwarven woman with soot-streaked arms, a braided red beard and a leather apron.', personality: 'Grumpy, blunt master blacksmith. Speaks in short, gruff sentences and hates small talk, but is secretly kind and proud of her craft.' } }], persona: { name: 'Sam', description: 'A young traveller with a broken sword.' }, scenario: 'Late evening in Mira\'s forge in a mountain town. Sam walks in out of the rain.' };
 function diagInstruction(c, img) {
   if (c.vision === 'raw') return [c.user + '\n\n', img, '\n'];
+  if (c.plan) return Comics.planInstruction(c.user, ['Kael', 'Mira'], 2);
   if (c.rp) return roleplayHeader(DIAG_RP.chars, DIAG_RP.persona, DIAG_RP.scenario) + '\n\n# Chat\n' + c.user + '\n\nWrite the next reply now as Mira.';
   const tools = [...TOOLS.values()].filter(t => ALL_TOOLSETS.some(x => x.id === t.toolset && x.phase <= BUILT_PHASE));
   return [RULES, '# Available tools\n' + tools.map(toolSig).join('\n'), '# Workspace\nCurrent project: /Demo\nThis chat session: /Demo/sessions/Test\nLast image batch: /Demo/generations/2026-12-19 10.00 fire queen (4 images)\nProjects: Demo, Fire Queen',
@@ -2522,7 +2862,7 @@ JOB_KINDS.diagnostics = async (job, ctx) => {
       const img = c.vision ? await diagImage() : null;
       let instr = diagInstruction(c, img);
       if (typeof instr === 'string' && instr.includes(IMAGE_MARK)) { const [x, y] = instr.split(IMAGE_MARK); instr = [x, img, y]; }
-      const call = LLM.run({ instruction: instr, onRetry: n => { raw = ''; job.state.live.text = ''; job.state.live.retries = n; Jobs.emit(job); }, startWith: c.rp ? 'Mira:' : '', stopSequences: c.rp ? ['\nSam:', '\nUser:'] : c.vision === 'raw' ? [] : ['</call>', '\nUser:'], handle,
+      const call = LLM.run({ instruction: instr, onRetry: n => { raw = ''; job.state.live.text = ''; job.state.live.retries = n; Jobs.emit(job); }, startWith: c.rp ? 'Mira:' : c.plan ? Comics.planStart : '', stopSequences: c.rp ? ['\nSam:', '\nUser:'] : c.vision === 'raw' || c.plan ? [] : ['</call>', '\nUser:'], handle,
         onText: t => { raw = t; job.state.live.text = t; if (Date.now() - lastEmit > 250) { lastEmit = Date.now(); Jobs.emit(job); } } });
       // give up on one case after DIAG_TIMEOUT (or when the job is stopped), keeping what was written so far
       const guard = new Promise((res, rej) => { watch = setInterval(() => {
@@ -2536,8 +2876,8 @@ JOB_KINDS.diagnostics = async (job, ctx) => {
     } catch (e) { err = e.message + (e.message === why ? (raw ? ' (partial output below)' : ' The model sent nothing back.') : ''); }
     finally { clearInterval(watch); job.state.live = null; }
     if (why === 'Stopped.' && ctx.cancelled()) break;
-    const p = parseOutput(raw);
-    job.state.results.push({ name: c.name, user: c.user, raw, retries, ms: Date.now() - t0, pass: !err && !!c.expect(p), parsed: p.call ? `${p.call.name} ${JSON.stringify(p.call.args)}` : c.vision || c.rp ? trunc(p.text, 60) : '(no call)', err });
+    const p = c.plan ? { text: raw } : parseOutput(raw);
+    job.state.results.push({ name: c.name, user: c.user, raw, retries, ms: Date.now() - t0, pass: !err && !!c.expect(p), parsed: p.call ? `${p.call.name} ${JSON.stringify(p.call.args)}` : c.plan ? (() => { const pg = Comics.parsePlan(p.text); return pg ? `${pg.length} page(s), ${pg.reduce((a, x) => a + x.panels.length, 0)} panels` : trunc(p.text, 60); })() : c.vision || c.rp ? trunc(p.text, 60) : '(no call)', err });
     await ctx.save();
   }
   await ctx.progress(job.state.results.length, total, 'done');
@@ -2656,6 +2996,7 @@ function openNode(id) {
   if (n.type === 'profile') return UI.go({ screen: 'profile', id });
   if (n.type === 'image') return openImage(id);
   if (n.type === 'prompt') return UI.go({ screen: 'prompt', id });
+  if (n.type === 'comic') return UI.go({ screen: 'comic', id });
   if (BIBLE_KINDS.includes(n.type)) return UI.go({ screen: 'bible', id });
   return UI.go({ screen: 'files', id });
 }
@@ -2708,6 +3049,7 @@ function renderDrawer() {
       for (const s of sessionsOf(p.id).slice(0, 12)) body.append(item(Engine.isRunning(s.id) ? '◌' : Sessions.isRoleplay(s) ? '☻' : '✦', s.name, () => UI.go({ screen: 'chat', id: s.id }), { sub: true, active: v.screen === 'chat' && v.id === s.id }));
       body.append(item('◩', 'Image studio', () => UI.go({ screen: 'studio', id: p.id }), { sub: true, active: v.screen === 'studio' && v.id === p.id, meta: generationJobs(p.id).some(j => j.status === 'running') ? 'running' : '' }));
       body.append(item('▦', 'Gallery', () => UI.go({ screen: 'gallery', id: p.id }), { sub: true, active: v.screen === 'gallery' && v.id === p.id }));
+      body.append(item('▥', 'Comics', () => comicsFolderOpen(p.id), { sub: true, active: ['comic', 'panel'].includes(v.screen) && FS.projectOf(v.id)?.id === p.id }));
       body.append(item('☻', 'Bible', () => UI.go({ screen: 'biblelist', id: p.id }), { sub: true, active: v.screen === 'biblelist' && v.id === p.id }));
       body.append(item('▸', 'Files', () => UI.go({ screen: 'files', id: p.id }), { sub: true, active: v.screen === 'files' && v.id === p.id }));
       body.append(item('◆', 'Project settings', () => UI.go({ screen: 'project', id: p.id }), { sub: true, active: v.screen === 'project' && v.id === p.id }));
@@ -2962,7 +3304,8 @@ function field(label, input, hint) { return h('div', null, h('div', { class: 'la
 function autosaveTextarea(value, onSave, rows = 8, placeholder = '') {
   const st = h('span', { class: 'dim', style: { fontSize: '11px' } }, '');
   const ta = h('textarea', { rows, value, placeholder });
-  const save = debounce(async () => { await onSave(ta.value); st.textContent = 'saved'; setTimeout(() => st.textContent = '', 1200); }, 700);
+  let last = value; // only save real edits (a flush on leaving the screen must not rewrite unchanged values)
+  const save = debounce(async () => { if (ta.value === last) return; last = ta.value; await onSave(ta.value); st.textContent = 'saved'; setTimeout(() => st.textContent = '', 1200); }, 700);
   ta.addEventListener('input', () => { st.textContent = '…'; save(); });
   ta.addEventListener('blur', () => save.flush());
   UI.cleanup = (prev => () => { prev && prev(); save.flush(); })(UI.cleanup);
@@ -3102,6 +3445,7 @@ function nodeMeta(n) {
   if (n.type === 'profile') return n.data.description || 'profile';
   if (n.type === 'image') return `${n.data.w || '?'}×${n.data.h || '?'}${n.data.rating ? ' · ' + '★'.repeat(n.data.rating) : ''} · ${fmtAgo(n.created)}`;
   if (n.type === 'prompt') return trunc(n.data.prompt || '(empty)', 80);
+  if (n.type === 'comic') { const st = Comics.stats(n); return `comic · ${st.pages} page${st.pages === 1 ? '' : 's'} · ${st.drawn}/${st.panels} drawn · ${fmtAgo(n.updated)}`; }
   if (BIBLE_KINDS.includes(n.type)) return `${n.type} · ${trunc(Bible.text(n) || '(empty)', 70)}`;
   return fmtAgo(n.updated);
 }
@@ -3135,7 +3479,7 @@ async function newItemMenu(folder) {
     items.push({ icon: '❝', label: 'New prompt recipe', onClick: async () => { const t = await Modal.prompt({ title: 'New prompt recipe', label: 'Name' }); if (t && t.trim()) { const target = folder.type === 'project' ? await Projects.folder(folder.id, 'prompts') : folder; const d = await FS.create({ parentId: target.id, type: 'prompt', name: t.trim(), data: { prompt: '', negative: '', notes: '' } }); openNode(d.id); } } });
     items.push({ icon: '☻', label: 'New bible entry…', onClick: () => Modal.menu('New bible entry', BIBLE_KINDS.map(k => ({ icon: TYPE_ICON[k], label: TYPE_LABEL[k], onClick: () => newBibleFlow(FS.projectOf(folder.id)?.id, k, !FS.projectOf(folder.id)) }))) });
     items.push({ icon: '⤒', label: 'Upload images', onClick: () => uploadFlow(folder.id) });
-    const proj = FS.projectOf(folder.id); if (proj) items.push({ icon: '✦', label: 'New chat', onClick: () => newSession(proj.id) }, { icon: '☻', label: 'New roleplay', onClick: () => newRoleplayFlow(proj.id) }, { icon: '◩', label: 'Image studio', onClick: () => UI.go({ screen: 'studio', id: proj.id }) });
+    const proj = FS.projectOf(folder.id); if (proj) items.push({ icon: '✦', label: 'New chat', onClick: () => newSession(proj.id) }, { icon: '☻', label: 'New roleplay', onClick: () => newRoleplayFlow(proj.id) }, { icon: '▥', label: 'New comic', onClick: () => newComicFlow(proj.id) }, { icon: '◩', label: 'Image studio', onClick: () => UI.go({ screen: 'studio', id: proj.id }) });
   }
   if (items.length) Modal.menu('New', items);
 }
@@ -3432,7 +3776,7 @@ SCREENS.diagnostics = {
       if (!j) { out.append(h('div', { class: 'hint' }, 'No runs yet.')); return; }
       const res = j.state.results || []; const pass = res.filter(r => r.pass).length; const total = DIAG_CASES.length;
       const running = j.status === 'running';
-      out.append(h('div', { class: 'row', style: { margin: '10px 0' } }, h('b', null, `${pass} / ${total} passed`), h('span', { class: 'dim' }, ` · ${res.length} of ${total} run · ${j.status}${running ? '' : ' · ' + fmtAgo(j.updated)}`),
+      out.append(h('div', { class: 'row', style: { margin: '10px 0' } }, h('b', { style: { whiteSpace: 'nowrap' } }, `${pass} / ${total} passed`), h('span', { class: 'dim' }, ` · ${res.length} of ${total} run · ${j.status}${running ? '' : ' · ' + fmtAgo(j.updated)}`),
         running ? h('span', { class: 'spin' }) : null, h('span', { class: 'spacer' }),
         running ? h('button', { class: 'small danger', onclick: () => Jobs.cancel(j.id) }, 'Stop') : null,
         !running && res.length < total && JOB_KINDS.diagnostics ? h('button', { class: 'small', onclick: () => Jobs.resume(j.id) }, `Run the other ${total - res.length}`) : null));
@@ -3849,6 +4193,176 @@ SCREENS.bible = {
         kind === 'character' ? h('button', { class: 'primary', onclick: () => openStudio(proj?.id, { prompt: `A detailed digital painting. A full-body portrait of [${n.name}] standing in a neutral studio setting with soft lighting. It's a world-class masterpiece with impeccable attention to detail.` }) }, 'Try in studio') : null,
         h('button', { onclick: () => askAssistant(proj?.id || anyProjectId(), SCREENS.bible.context(v)) }, 'Ask assistant'),
         h('button', { onclick: () => itemMenu(n) }, '⋯ More')));
+  },
+};
+
+// ── comics ──────────────────────────────────────────────────────────────────
+async function newComicFlow(projectId) {
+  if (!projectId) return toast('Open a project first.', 'err');
+  const name = await Modal.prompt({ title: 'New comic', label: 'Name', placeholder: 'e.g. Night Shift' });
+  if (!name || !name.trim()) return;
+  const n = await Comics.create(projectId, { name: name.trim() }); openNode(n.id);
+}
+async function comicsFolderOpen(projectId) { const f = await Projects.folder(projectId, 'comics'); UI.go({ screen: 'files', id: f.id }); }
+function comicJobBar(n, filter) {
+  const j = comicDrawJobs(n.id).filter(j => j.status === 'running').filter(filter || (() => true))[0];
+  if (!j) return null;
+  return h('div', { class: 'card' }, h('div', { class: 'progress' }, h('div', { style: { width: (j.progress.total ? j.progress.done / j.progress.total * 100 : 3) + '%' } })),
+    h('div', { class: 'row' }, h('span', { class: 'spin' }), h('span', { class: 'hint grow' }, j.progress.label || 'drawing…'), h('button', { class: 'small danger', onclick: () => Jobs.cancel(j.id) }, 'Stop')));
+}
+function comicPagePreview(n, pg, p, onPanel) {
+  const box = h('div', { class: 'cpage' });
+  Comics.visible(pg).forEach((pn, k) => {
+    const b = Comics.box(pg.layout, k); const img = pn.imageId && FS.get(pn.imageId);
+    const el = h('div', { class: 'cpanel', style: { left: b.x / PAGE_W * 100 + '%', top: b.y / PAGE_H * 100 + '%', width: b.w / PAGE_W * 100 + '%', height: b.h / PAGE_H * 100 + '%' }, onclick: () => onPanel(pn, k) });
+    if (img) { const im = h('img', { alt: '' }); setImgSrc(im, img.data.blobId); el.append(im); }
+    else el.append(h('div', { class: 'txt' }, pn.scene ? trunc(pn.scene, 70) : 'empty'));
+    if (comicDrawJobs(n.id).some(j => j.status === 'running' && j.args.targets.some(t => t.panelId === pn.id) && !j.state.done?.includes(pn.id))) el.append(h('span', { class: 'spin', style: { position: 'absolute', right: '4px', top: '4px' } }));
+    el.append(h('span', { class: 'no' }, `${p}.${k + 1}`));
+    if (pn.caption || pn.dialogue) el.append(h('span', { class: 'say' }, '💬'));
+    box.append(el);
+  });
+  return box;
+}
+function layoutSelect(value, onChange) {
+  const sel = h('select', { style: { width: 'auto', flex: '0 1 auto' }, onchange: () => onChange(sel.value) }, Object.entries(LAYOUTS).map(([k, l]) => h('option', { value: k, selected: k === value }, `${l.rects.length} · ${l.label}`)));
+  return sel;
+}
+function styleMenu(projectId, onPick) {
+  const styles = Bible.entries(projectId, 'style');
+  Modal.menu('Comic style', [{ icon: '↺', label: 'Default comic style', onClick: () => onPick('') },
+    ...styles.map(s => ({ icon: TYPE_ICON.style, label: s.name, onClick: () => onPick(s.name) })),
+    { icon: '+', label: 'New style in the bible…', onClick: () => newBibleFlow(projectId, 'style') }]);
+}
+async function planFlow(n) {
+  const story = await Modal.prompt({ title: 'Plan from a story', label: 'The AI splits it into pages and panels with scenes, captions and dialogue. Characters from the bible are recognised by name.', value: n.data.story || '', placeholder: 'What happens, in a few sentences or a full script…', multiline: true, okLabel: 'Plan' });
+  if (!story || !story.trim()) return;
+  if (!LLM.available()) return toast('The AI text plugin is not available here.', 'err');
+  const empty = (n.data.pages || []).every(pg => pg.panels.every(pn => !pn.scene && !pn.imageId));
+  let replace = false;
+  if (!empty) { replace = await Modal.confirm({ title: 'Replace the existing pages?', body: 'OK replaces all pages with the new plan (drawn images stay in the art folder). Cancel adds the new pages after the existing ones.', okLabel: 'Replace' }); }
+  const t = toast('Planning the pages…');
+  try { const r = await Comics.plan(n, story.trim(), { replace }); toast(`${r.replaced ? 'Planned' : 'Added'} ${r.added} page(s).`); } catch (e) { toast(e.message, 'err'); }
+  if (UI.view?.id === n.id) UI.render();
+}
+function drawFlow(n, targets, label) {
+  if (!T2I.available()) return toast('The text-to-image plugin is not available here.', 'err');
+  if (!LLM.available()) return toast('The AI text plugin is not available here.', 'err');
+  const live = targets.filter(t => Comics.find(n, t.panelId)?.pn.scene.trim());
+  if (!live.length) return toast('Write a scene for the panel(s) first.', 'err');
+  Modal.menu(`${label}: images per panel`, [1, 2, 3, 4].map(c => ({ icon: String(c), label: `${c} candidate${c > 1 ? 's' : ''} per panel (${c * live.length} image${c * live.length > 1 ? 's' : ''})`, onClick: () => { startComicDraw(n, live, { count: c }); } })));
+}
+SCREENS.comic = {
+  title(v) { const n = FS.get(v.id); const st = Comics.stats(n); return { t1: n.name, t2: `comic · ${st.pages} page${st.pages === 1 ? '' : 's'} · ${st.drawn}/${st.panels} drawn` }; },
+  context(v) { return `Comic ${P(v.id)} (open in the editor)`; },
+  more(v) { const n = FS.get(v.id); return [{ icon: '✦', label: 'Ask assistant about this', onClick: () => askAssistant(FS.projectOf(n.id)?.id, SCREENS.comic.context(v)) }, { icon: '⋯', label: 'File actions…', onClick: () => itemMenu(n) }]; },
+  render(v, main) {
+    const n = FS.get(v.id); const proj = FS.projectOf(n.id);
+    if (FS.inTrash(n.id)) { screenWrap(main, h('div', { class: 'card' }, 'This comic is in Trash.', h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { onclick: () => itemMenu(n) }, 'Restore…')))); return; }
+    n.data.pages = n.data.pages || [];
+    const name = h('input', { type: 'text', value: n.name, onchange: async () => { await FS.update(n.id, { name: name.value }); name.value = n.name; UI.refreshChrome(); } });
+    const style = h('input', { type: 'text', value: n.data.style || '', placeholder: 'Default: bold comic book illustration, ink outlines, flat colours', onchange: async () => { n.data.style = style.value.trim(); await Comics.save(n); } });
+    const dyn = h('div');
+    const draw = () => {
+      dyn.innerHTML = '';
+      const st = Comics.stats(n); const undrawn = [];
+      n.data.pages.forEach(pg => Comics.visible(pg).forEach(pn => { if (!(pn.imageId && FS.get(pn.imageId))) undrawn.push({ panelId: pn.id }); }));
+      dyn.append(h('div', { class: 'row wrap', style: { marginTop: '8px' } },
+        h('button', { class: st.panels && !st.drawn ? '' : 'primary', onclick: () => planFlow(n) }, 'Plan from story…'),
+        h('button', { class: st.panels && !st.drawn && undrawn.length ? 'primary' : '', disabled: !undrawn.length, onclick: () => drawFlow(n, undrawn, `Draw ${undrawn.length} panel${undrawn.length > 1 ? 's' : ''}`) }, `Draw all (${undrawn.length})`),
+        h('button', { disabled: !st.pages, onclick: async e => busy(e.target, 'Exporting…', async () => { const ids = []; for (let p = 1; p <= n.data.pages.length; p++) ids.push((await Comics.exportPage(n, p)).id); toast(`Exported ${ids.length} page(s)`); openImage(ids[0], ids); }) }, 'Export pages')));
+      const jb = comicJobBar(n); if (jb) dyn.append(jb);
+      n.data.pages.forEach((pg, i) => {
+        const p = i + 1;
+        const menu = () => Modal.menu(`Page ${p}`, [
+          i > 0 && { icon: '↑', label: 'Move up', onClick: async () => { n.data.pages.splice(i - 1, 0, n.data.pages.splice(i, 1)[0]); await Comics.save(n); draw(); } },
+          i < n.data.pages.length - 1 && { icon: '↓', label: 'Move down', onClick: async () => { n.data.pages.splice(i + 1, 0, n.data.pages.splice(i, 1)[0]); await Comics.save(n); draw(); } },
+          { icon: '◩', label: 'Draw undrawn panels on this page', onClick: () => drawFlow(n, Comics.visible(pg).filter(pn => !(pn.imageId && FS.get(pn.imageId))).map(pn => ({ panelId: pn.id })), `Page ${p}`) },
+          { icon: '⤓', label: 'Export this page', onClick: async () => { try { const im = await Comics.exportPage(n, p); openImage(im.id); } catch (e) { toast(e.message, 'err'); } } },
+          { icon: '⧉', label: 'Duplicate page', onClick: async () => { const c = JSON.parse(JSON.stringify(pg)); c.id = uid('pg_'); c.panels.forEach(x => x.id = uid('pn_')); n.data.pages.splice(i + 1, 0, c); await Comics.save(n); draw(); } },
+          { icon: '✕', label: 'Delete page', danger: true, onClick: async () => { if (await Modal.confirm({ title: `Delete page ${p}?`, body: 'Its panel text is removed. Drawn images stay in the art folder.', okLabel: 'Delete', danger: true })) { n.data.pages.splice(i, 1); await Comics.save(n); draw(); UI.refreshChrome(); } } },
+        ]);
+        dyn.append(h('div', { class: 'card', style: { marginTop: '10px' } },
+          h('div', { class: 'row' }, h('b', { class: 'grow', style: { whiteSpace: 'nowrap' } }, `Page ${p}`), layoutSelect(pg.layout, async val => { pg.layout = val; Comics.fit(pg); await Comics.save(n); draw(); UI.refreshChrome(); }), h('button', { class: 'ghost icon', onclick: menu }, '⋯')),
+          comicPagePreview(n, pg, p, pn => UI.go({ screen: 'panel', id: n.id, panelId: pn.id })),
+          pg.panels.length > Comics.rects(pg.layout).length ? h('div', { class: 'hint' }, `${pg.panels.length - Comics.rects(pg.layout).length} more panel(s) are hidden by this layout (kept; pick a layout with more panels to show them).`) : null));
+      });
+      dyn.append(h('div', { class: 'row wrap', style: { marginTop: '10px' } },
+        h('button', { onclick: async () => { n.data.pages.push(Comics.newPage(n.data.pages.slice(-1)[0]?.layout || '4')); await Comics.save(n); draw(); UI.refreshChrome(); } }, '+ Add page'),
+        h('button', { onclick: () => askAssistant(proj?.id, SCREENS.comic.context(v)) }, 'Ask assistant')));
+      if (!n.data.pages.length) dyn.append(h('div', { class: 'empty' }, 'No pages yet.'));
+    };
+    const lis = j => { if (j && j.kind === 'comic_draw' && j.args.comicId === n.id) { draw(); UI.refreshChrome(); } };
+    Jobs.listeners.add(lis); UI.cleanup = () => Jobs.listeners.delete(lis);
+    draw();
+    screenWrap(main, field('Name', name),
+      field('Style', h('div', { class: 'row' }, h('div', { class: 'grow' }, style), h('button', { onclick: () => styleMenu(proj?.id, async val => { n.data.style = val; style.value = val; await Comics.save(n); }) }, 'Styles…')), 'Applied to every panel. A bible style name, or any style text.'),
+      h('div', { class: 'hint', style: { marginTop: '6px' } }, 'Tap a panel to edit its scene, characters, caption and dialogue, and to pick its image.'), dyn);
+  },
+};
+SCREENS.panel = {
+  title(v) { const n = FS.get(v.id); const loc = Comics.find(n, v.panelId); return { t1: loc ? `Panel ${loc.page}.${loc.panel}` : 'Panel', t2: n.name }; },
+  context(v) { const n = FS.get(v.id); const loc = Comics.find(n, v.panelId); return loc ? `Comic ${P(n.id)}, page ${loc.page} panel ${loc.panel} (open in the panel editor)` : `Comic ${P(n.id)}`; },
+  more(v) { return [{ icon: '▥', label: 'Back to the comic', onClick: () => UI.go({ screen: 'comic', id: v.id }) }, { icon: '✦', label: 'Ask assistant about this panel', onClick: () => askAssistant(FS.projectOf(v.id)?.id, SCREENS.panel.context(v)) }]; },
+  render(v, main) {
+    const n = FS.get(v.id); const loc = Comics.find(n, v.panelId); const proj = FS.projectOf(n.id);
+    if (!loc) { UI.go({ screen: 'comic', id: n.id }, { replace: true }); return; }
+    const pn = loc.pn;
+    const save = async () => { await Comics.save(n); };
+    const scene = autosaveTextarea(pn.scene || '', async t => { pn.scene = t; await save(); drawDyn(); }, 4, 'What is visible: who, doing what, where, camera angle, lighting…');
+    const caption = autosaveTextarea(pn.caption || '', async t => { pn.caption = t; await save(); }, 2, 'Narration box (optional)');
+    const dialogue = autosaveTextarea(pn.dialogue || '', async t => { pn.dialogue = t; await save(); }, 3, 'Kael: Halt! Who goes there?\nMira: Just a blacksmith.');
+    const prompt = autosaveTextarea(pn.prompt || '', async t => { pn.prompt = t; pn.promptScene = pn.scene; await save(); }, 5, 'Written by the AI from the scene when you draw. You can edit it.');
+    const chars = h('div', { class: 'row wrap' });
+    const drawChars = () => {
+      chars.innerHTML = '';
+      const known = Bible.entries(proj?.id, 'character'); const has = new Set((pn.characters || []).map(normKey));
+      for (const c of known) chars.append(h('span', { class: 'chip' + (has.has(normKey(c.name)) ? ' on' : ''), onclick: async () => { const k = normKey(c.name); pn.characters = has.has(k) ? pn.characters.filter(x => normKey(x) !== k) : [...(pn.characters || []), c.name]; await save(); drawChars(); } }, '☻ ' + c.name));
+      for (const nm of pn.characters || []) if (!known.some(c => normKey(c.name) === normKey(nm))) chars.append(h('span', { class: 'chip', title: 'Not in the bible', onclick: async () => { pn.characters = pn.characters.filter(x => x !== nm); await save(); drawChars(); } }, h('span', { class: 'yellow' }, '? '), nm, ' ✕'));
+      chars.append(h('span', { class: 'chip', onclick: () => newBibleFlow(proj?.id, 'character') }, '+ new'));
+      if (!known.length) chars.append(h('span', { class: 'hint' }, 'Characters saved in the bible look the same in every panel.'));
+    };
+    drawChars();
+    const dyn = h('div');
+    function drawDyn() {
+      dyn.innerHTML = '';
+      const cur = Comics.find(n, v.panelId); if (!cur) return;
+      const img = pn.imageId && FS.get(pn.imageId);
+      const running = comicDrawJobs(n.id).find(j => j.status === 'running' && j.args.targets.some(t => t.panelId === pn.id) && !j.state.done?.includes(pn.id));
+      if (img) { const im = h('img', { class: 'viewer-img', alt: '', style: { maxHeight: '46dvh' } }); setImgSrc(im, img.data.blobId, 'full'); dyn.append(h('div', { style: { textAlign: 'center' }, onclick: () => openImage(img.id) }, im)); }
+      else dyn.append(h('div', { class: 'empty' }, running ? 'Drawing…' : 'No image yet.'));
+      if (running) dyn.append(comicJobBar(n, j => j === running));
+      else dyn.append(h('div', { class: 'row wrap', style: { marginTop: '8px' } },
+        h('button', { class: 'primary', disabled: !pn.scene.trim(), onclick: () => drawFlow(n, [{ panelId: pn.id }], img ? 'Draw again' : 'Draw') }, img ? 'Draw again' : 'Draw'),
+        h('button', { onclick: () => pickImagesModal(proj?.id, async ids => { if (!ids.length) return; try { await Comics.pick(n, cur.page, cur.panel, ids[0]); drawDyn(); } catch (e) { toast(e.message, 'err'); } }) }, 'Use an image…'),
+        img ? h('button', { onclick: async () => { pn.imageId = null; await save(); drawDyn(); } }, 'Clear') : null));
+      const cands = (pn.candidates || []).filter(id => FS.get(id));
+      if (cands.length) {
+        dyn.append(h('div', { class: 'label' }, `Candidates (${cands.length}) — tap to use`));
+        const g = h('div', { class: 'grid small' });
+        for (const id of cands) { const chosen = img && (img.id === id || img.data.blobId === FS.get(id).data.blobId); g.append(thumbEl(id, { selected: !!chosen, onClick: async () => { const c = Comics.find(n, v.panelId); try { await Comics.pick(n, c.page, c.panel, id); drawDyn(); } catch (e) { toast(e.message, 'err'); } } })); }
+        dyn.append(g);
+      }
+    }
+    const lis = j => { if (j && j.kind === 'comic_draw' && j.args.comicId === n.id) drawDyn(); };
+    Jobs.listeners.add(lis); UI.cleanup = (prev => () => { prev && prev(); Jobs.listeners.delete(lis); })(UI.cleanup);
+    drawDyn();
+    const order = []; n.data.pages.forEach(pg => Comics.visible(pg).forEach(x => order.push(x.id)));
+    const idx = order.indexOf(pn.id);
+    const nav = d => { const id = order[idx + d]; if (id) UI.go({ screen: 'panel', id: n.id, panelId: id }, { replace: true }); };
+    screenWrap(main,
+      h('div', { class: 'row', style: { marginBottom: '6px' } },
+        h('button', { disabled: idx <= 0, onclick: () => nav(-1) }, '‹ Prev'), h('span', { class: 'grow', style: { textAlign: 'center' } }, `${idx + 1} / ${order.length}`), h('button', { disabled: idx >= order.length - 1, onclick: () => nav(1) }, 'Next ›')),
+      dyn,
+      h('div', { class: 'row' }, h('div', { class: 'label grow' }, 'Scene'), scene.st), scene.ta,
+      field('Characters in this panel', chars),
+      h('div', { class: 'row' }, h('div', { class: 'label grow' }, 'Caption'), caption.st), caption.ta,
+      h('div', { class: 'row' }, h('div', { class: 'label grow' }, 'Dialogue (one "Name: line" per line)'), dialogue.st), dialogue.ta,
+      h('details', { class: 'box', style: { marginTop: '10px' } }, h('summary', null, 'Image prompt'), prompt.ta,
+        h('div', { class: 'row wrap', style: { marginTop: '6px' } },
+          h('button', { class: 'small', onclick: async e => busy(e.target, 'Writing…', async () => { await Comics.promptFor(n, pn, { force: true }); await save(); prompt.ta.value = pn.prompt; }) }, 'Rewrite from scene'),
+          h('button', { class: 'small', onclick: () => openStudio(proj?.id, { prompt: pn.prompt || pn.scene, resolution: Comics.resFor(loc.pg.layout, loc.panel - 1) }) }, 'Open in image studio'))),
+      h('div', { class: 'row wrap', style: { marginTop: '10px' } }, h('button', { onclick: () => UI.go({ screen: 'comic', id: n.id }) }, 'Back to the comic')));
   },
 };
 
