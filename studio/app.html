@@ -174,7 +174,7 @@ table.kv td { padding: 5px 4px; border-bottom: 1px solid var(--border); vertical
 // ════════════════════════════════════════════════════════════════════════════
 // Studio — AI workspace for Perchance. Phase 1: files, assistant, permissions.
 // ════════════════════════════════════════════════════════════════════════════
-const APP_VERSION = '0.1.0';
+const APP_VERSION = '0.1.1';
 
 // ── utils ───────────────────────────────────────────────────────────────────
 const $ = (s, r = document) => r.querySelector(s);
@@ -1013,21 +1013,29 @@ defTool({ name: 'data.export', toolset: 'system', category: 'read', summary: 'Pr
   } });
 
 // ── AI text plugin wrapper ──────────────────────────────────────────────────
+// The loader injects this script outside Perchance's with(root) wrapper, so lists-panel
+// names (ai, textToImagePlugin) are not in scope here: read them from window.root.
+function plugin(name) {
+  try { const v = window.root && window.root[name]; if (typeof v === 'function') return v; } catch (e) {}
+  try { const v = window[name]; if (typeof v === 'function') return v; } catch (e) {}
+  return null;
+}
 let TOK = { count: s => Math.ceil(String(s).length / 3.6), ideal: 6000, real: false };
 try {
-  const meta = (typeof ai === 'function') ? ai({ getMetaObject: true }) : null;
+  const ai = plugin('ai');
+  const meta = ai ? ai({ getMetaObject: true }) : null;
   if (meta && typeof meta.countTokens === 'function') TOK = { count: s => meta.countTokens(String(s)), ideal: meta.idealMaxContextTokens || 6000, real: true };
 } catch (e) { console.warn('token counter unavailable', e); }
 const tokens = s => { try { return TOK.count(s || ''); } catch (e) { return Math.ceil(String(s || '').length / 3.6); } };
 const LLM = {
-  available() { return typeof ai === 'function'; },
+  available() { return !!plugin('ai'); },
   // returns {text (generated only), stopReason}; handle.stop() aborts
   run({ instruction, startWith = '', stopSequences = [], onText, handle }) {
     if (!this.available()) return Promise.reject(new Error('The AI text plugin is not loaded (is the lists panel set up?).'));
     let streamObj;
     const instr = Array.isArray(instruction) ? instruction : () => instruction;
     try {
-      streamObj = ai({ instruction: instr, startWith: () => startWith, stopSequences, onChunk: d => {
+      streamObj = plugin('ai')({ instruction: instr, startWith: () => startWith, stopSequences, onChunk: d => {
         if (!onText) return; let t = d.fullTextSoFar || ''; if (startWith && t.startsWith(startWith)) t = t.slice(startWith.length); onText(t);
       } });
     } catch (e) { return Promise.reject(e); }
