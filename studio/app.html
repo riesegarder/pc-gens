@@ -200,7 +200,7 @@ details.box > .in { padding: 0 10px 10px; }
 // ════════════════════════════════════════════════════════════════════════════
 // Studio — AI workspace for Perchance. Files, assistant, permissions, images, vision.
 // ════════════════════════════════════════════════════════════════════════════
-const APP_VERSION = '0.3.0';
+const APP_VERSION = '0.4.0';
 
 // ── utils ───────────────────────────────────────────────────────────────────
 const $ = (s, r = document) => r.querySelector(s);
@@ -582,7 +582,7 @@ async function ensureSystem() {
 }
 
 // ── default profiles ────────────────────────────────────────────────────────
-const BUILT_PHASE = 3;
+const BUILT_PHASE = 4;
 const ALL_TOOLSETS = [
   { id: 'fs', label: 'Files', phase: 1 }, { id: 'workspace', label: 'Workspace', phase: 1 }, { id: 'system', label: 'System', phase: 1 },
   { id: 'bible', label: 'Bible', phase: 2 }, { id: 'prompt', label: 'Prompt', phase: 2 }, { id: 'image', label: 'Image', phase: 2 },
@@ -1763,6 +1763,251 @@ defTool({ name: 'gallery.rate', toolset: 'vision', category: 'write', summary: '
     return runVisionBatch('rate', ns, { projectId: ctx.projectId, intent: a.intent, where: a.images.length === 1 ? String(a.images[0]) : '' }, ctx);
   } });
 
+// ════════════════════════════════════════════════════════════════════════════
+// Phase 4 — writer + roleplay
+// ════════════════════════════════════════════════════════════════════════════
+const WRITER_RULES = 'Match the existing voice, tense, point of view and formatting. Do not add titles, notes or commentary.';
+function wordBoundaryTail(text, n) { const t = text.slice(-n); const i = t.search(/\s/); return i > 0 && i < 60 ? t.slice(i + 1) : t; }
+const Writer = {
+  reference(text, projectId) {
+    const refs = PromptKit.bibleFor(text, [], projectId).filter(n => n.type !== 'style' && n.type !== 'variable');
+    return refs.length ? 'Reference notes (keep consistent with these):\n' + refs.map(n => `- ${n.name} (${n.type}): ${[Bible.text(n), n.data.personality].filter(Boolean).map(x => trunc(x, 400)).join(' | ')}`).join('\n') + '\n\n' : '';
+  },
+  async snapshot(n) {
+    const hist = [...(n.data.history || [])].slice(-9); hist.push({ text: n.data.text || '', at: Date.now() });
+    await FS.update(n.id, { data: { history: hist } });
+  },
+  async undo(n) {
+    const hist = [...(n.data.history || [])]; const last = hist.pop(); if (!last) throw new Error('No earlier version to go back to.');
+    await FS.update(n.id, { data: { text: last.text, history: hist } }); return last;
+  },
+  async continue(n, { guidance, words = 250, onText, handle } = {}) {
+    const text = n.data.text || ''; const proj = FS.projectOf(n.id);
+    if (!text.trim() && !guidance) throw new Error('The document is empty: say what to write (guidance).');
+    const startWith = text.trim() ? wordBoundaryTail(text, 300) : '';
+    const instruction = `${this.reference(text + ' ' + (guidance || ''), proj?.id)}${text.trim() ? `Here is a piece of writing so far (document "${n.name}"):\n\n${text.slice(-12000)}\n\n---\nContinue it from exactly where it stops` : `Start a new piece of writing for the document "${n.name}"`}. Write about ${words} words.${guidance ? ' Guidance for this part: ' + guidance + '.' : ''} ${WRITER_RULES}`;
+    const r = await LLM.run({ instruction, startWith, onText, handle });
+    if (r.stopReason === 'error') throw new Error('The AI text plugin returned an error.');
+    const add = r.text.replace(/\s+$/, ''); if (!add.trim()) throw new Error('The AI returned nothing.');
+    const fresh = FS.get(n.id);
+    await this.snapshot(fresh);
+    await FS.update(n.id, { data: { text: (fresh.data.text || '') + (startWith ? add : add.replace(/^\s+/, '')) } });
+    return { added: add, stopped: r.stopReason === 'user' };
+  },
+  async rewrite(n, guidance, { passage, at, onText, handle } = {}) {
+    const text = n.data.text || ''; const proj = FS.projectOf(n.id);
+    if (passage != null && passage !== '') {
+      const i = at != null && text.slice(at, at + passage.length) === passage ? at : text.indexOf(passage); if (i < 0) throw new Error(`That passage was not found in ${P(n.id)} (it must match exactly).`);
+      const before = text.slice(Math.max(0, i - 3000), i), after = text.slice(i + passage.length, i + passage.length + 1500);
+      const instruction = `${this.reference(passage, proj?.id)}Rewrite one passage of a document. Instruction: ${guidance}\n\nText before the passage (for context, do not repeat it):\n${before || '(start of document)'}\n\nPASSAGE TO REWRITE:\n${passage}\n\nText after the passage (for context, do not repeat it):\n${after || '(end of document)'}\n\n---\nOutput only the rewritten passage. ${WRITER_RULES}`;
+      const r = await LLM.run({ instruction, onText, handle });
+      const out = r.text.trim(); if (!out) throw new Error('The AI returned nothing.');
+      if (r.stopReason === 'user') return { stopped: true, out };
+      const fresh = FS.get(n.id); const cur = fresh.data.text || ''; const j = cur.slice(i, i + passage.length) === passage ? i : cur.indexOf(passage);
+      if (j < 0) throw new Error('The document changed while rewriting; nothing was replaced.');
+      await this.snapshot(fresh); await FS.update(n.id, { data: { text: cur.slice(0, j) + out + cur.slice(j + passage.length) } });
+      return { out, before: passage };
+    }
+    if (text.length > 14000) throw new Error('The document is too long to rewrite in one go: give the exact passage to rewrite.');
+    if (!text.trim()) throw new Error('The document is empty.');
+    const instruction = `${this.reference(text, proj?.id)}Rewrite this document. Instruction: ${guidance}\n\n${text}\n\n---\nOutput only the full rewritten document. ${WRITER_RULES}`;
+    const r = await LLM.run({ instruction, onText, handle });
+    const out = r.text.trim(); if (!out) throw new Error('The AI returned nothing.');
+    if (r.stopReason === 'user') return { stopped: true, out };
+    const fresh = FS.get(n.id); await this.snapshot(fresh); await FS.update(n.id, { data: { text: out } });
+    return { out, before: text };
+  },
+  async generate(instruction, { startWith = '', projectId, onText, handle } = {}) {
+    const r = await LLM.run({ instruction: this.reference(instruction, projectId) + instruction, startWith, onText, handle });
+    if (r.stopReason === 'error') throw new Error('The AI text plugin returned an error.');
+    return { text: startWith + r.text, stopped: r.stopReason === 'user' };
+  },
+};
+function docRef(ref, ctx) { const n = resolveCtx(ref, ctx); if (n.type !== 'doc') throw new Error(`${P(n.id)} is a ${n.type}, not a document.`); return n; }
+
+// ── roleplay ────────────────────────────────────────────────────────────────
+function charSheet(n) {
+  const d = n.data || {};
+  return [`## ${n.name}`, d.appearance && 'Appearance: ' + d.appearance, d.personality && 'Personality & voice: ' + d.personality, d.notes && 'Notes: ' + d.notes].filter(Boolean).join('\n');
+}
+function roleplayHeader(chars, persona, scenario, extra = []) {
+  const names = chars.map(c => c.name);
+  return [`You are writing a roleplay chat with ${persona.name}. You play ${names.join(' and ') || 'the character'}. Stay fully in character: personality, voice, knowledge and goals. Never break character and never mention being an AI.`,
+    '# Characters\n' + chars.map(charSheet).join('\n\n'),
+    scenario ? '# Scenario\n' + scenario : '',
+    `# ${persona.name} (played by the user)\n${persona.description || 'No description.'}`,
+    `# Rules\n- Write only ${names.length > 1 ? 'the characters\'' : names[0] + '\'s'} next reply: spoken dialogue, with short actions in *asterisks*.\n- Never write ${persona.name}'s words, thoughts or actions; stop when it is ${persona.name}'s turn.\n${names.length > 1 ? `- Start each character's part on its own line with their name and a colon, e.g. "${names[0]}: ...". Not every character has to speak every time.\n` : ''}- Keep it to 1-4 short paragraphs and keep the scene moving.`,
+    ...extra].filter(Boolean).join('\n\n');
+}
+const Roleplay = {
+  chars(session) { return (session.data.rp?.characterIds || []).map(id => FS.get(id)).filter(n => n && n.type === 'character' && !FS.inTrash(n.id)); },
+  persona(session) { const p = session.data.rp?.persona || {}; return { name: String(p.name || '').trim() || 'You', description: p.description || '' }; },
+  line(m, session) {
+    if (m.role === 'user') return `${this.persona(session).name}: ${m.text}`;
+    const t = assistantText(m); const chars = this.chars(session);
+    return chars.length === 1 && !t.startsWith(chars[0].name + ':') ? `${chars[0].name}: ${t}` : t;
+  },
+  transcript(session, path) { return (path || Chat.activePath(session)).map(m => this.line(m, session)).filter(Boolean).join('\n\n'); },
+  resolveChars(names, ctx) {
+    const out = [];
+    for (const nm of names) {
+      const n = Bible.find(nm, ctx.projectId) || (() => { const r = FS.resolve(nm, { projectId: ctx.projectId, type: 'character' }); return r.node; })();
+      if (!n || n.type !== 'character') { const have = Bible.entries(ctx.projectId, 'character').map(c => c.name); throw new Error(`No character called "${nm}". ${have.length ? 'Characters: ' + have.join(', ') : 'Create one with bible.save (kind "character", with appearance text and personality).'}`); }
+      out.push(n);
+    }
+    if (!out.length) throw new Error('Give at least one character.');
+    return [...new Map(out.map(n => [n.id, n])).values()];
+  },
+  async create(projectId, { characters, scenario, persona, title }) {
+    const names = characters.map(c => c.name).join(' & ');
+    const s = await Sessions.create(projectId, { title: title || `Roleplay: ${names}`, kind: 'roleplay' });
+    await FS.update(s.id, { data: { rp: { characterIds: characters.map(c => c.id), scenario: scenario || '', persona: { name: persona?.name || 'You', description: persona?.description || '' } } } });
+    return s;
+  },
+  async buildContext(session, amsg) {
+    const chars = this.chars(session); if (!chars.length) throw new Error('This roleplay has no characters any more. Add one in the session settings.');
+    const per = this.persona(session); const rp = session.data.rp || {}; const proj = FS.projectOf(session.id);
+    const header = roleplayHeader(chars, per, rp.scenario, [session.data.instructions && '# Extra instructions\n' + session.data.instructions]);
+    const path = Chat.activePath(session); const idx = path.findIndex(m => m.id === amsg.id);
+    const history = idx >= 0 ? path.slice(0, idx) : path;
+    const budget = Math.max(1500, SETTINGS.budget || 6000);
+    const tk = new Map(history.map(m => [m.id, tokens(this.line(m, session))]));
+    let sum = latestSummary(session, history);
+    const fit = () => {
+      const start = sum ? sum.index + 1 : 0; const avail = budget - tokens(header) - (sum ? tokens(sum.text) : 0) - 250;
+      let used = 0, from = history.length;
+      for (let i = history.length - 1; i >= start; i--) { const t = tk.get(history[i].id); if (used + t > avail) break; used += t; from = i; }
+      return { start, from, avail };
+    };
+    let f = fit();
+    if (f.from > f.start) {
+      // fold older lines into the story summary so the recent part uses at most ~60% of the room
+      let keep = history.length, used = 0;
+      for (let i = history.length - 1; i >= f.start; i--) { const t = tk.get(history[i].id); if (used + t > f.avail * 0.6 && keep < history.length) break; used += t; keep = i; }
+      keep = Math.max(keep, f.start + 1);
+      const toFold = history.slice(f.start, keep);
+      amsg.activity = 'Summarising the story so far…'; Engine.emit(session.id, amsg);
+      const text = await this.summarise(session, sum?.text, toFold);
+      session.data.summaries = { ...(session.data.summaries || {}), [toFold[toFold.length - 1].id]: { text, at: Date.now(), count: (sum?.count || 0) + toFold.length } };
+      await FS.save(session); amsg.activity = ''; sum = latestSummary(session, history); f = fit();
+    }
+    const lines = history.slice(f.from).map(m => this.line(m, session));
+    const startWith = chars.length === 1 ? `${chars[0].name}:` : '';
+    const instruction = [header, sum ? `# Story so far (summary)\n${sum.text}` : '', '# Chat\n' + (lines.join('\n\n') || `(The chat begins. ${chars.map(c => c.name).join(' and ')} speak${chars.length > 1 ? '' : 's'} first.)`),
+      `Write the next reply now${chars.length === 1 ? ` as ${chars[0].name}` : ''}.`].filter(Boolean).join('\n\n');
+    UI.ctxStats.set(session.id, { total: tokens(instruction), budget, rules: tokens(header), history: lines.reduce((a, l) => a + tokens(l), 0), summary: sum ? tokens(sum.text) : 0 });
+    return { instruction, startWith, stop: [`\n${per.name}:`, '\nUser:'] };
+  },
+  async summarise(session, prev, msgs) {
+    const lines = msgs.map(m => this.line(m, session)).join('\n\n');
+    const instruction = `Summarise a roleplay story so far. This summary replaces the original lines, so keep what is needed to continue: what happened, where the characters are, how they feel about each other, promises, secrets, names and important objects. Write in past tense, at most about 200 words, no commentary.\n\n${prev ? `Summary so far:\n${prev}\n\n` : ''}New lines to add:\n${lines}\n\nUpdated summary:`;
+    try { const r = await LLM.run({ instruction }); const t = (r.text || '').trim(); if (t) return t; } catch (e) { console.warn(e); }
+    return (prev ? prev + '\n' : '') + msgs.map(m => trunc(this.line(m, session), 160)).join('\n');
+  },
+  cleanReply(t, session) {
+    let s = String(t || '').replace(/^\s*:?\s*/, '');
+    const per = this.persona(session);
+    s = s.split(new RegExp(`\\n\\s*(${per.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|User)\\s*:`, 'i'))[0];
+    const chars = this.chars(session);
+    if (chars.length === 1 && s.toLowerCase().startsWith(chars[0].name.toLowerCase() + ':')) s = s.slice(chars[0].name.length + 1);
+    return s.trim();
+  },
+  async evaluate(characters, transcript) {
+    const instruction = `Here are character sheets:\n\n${characters.map(charSheet).join('\n\n')}\n\nAnd a roleplay transcript:\n\n${transcript.slice(-14000)}\n\n---\nEvaluate how well each character stayed in character (personality, voice, knowledge, consistency). For each character write:\n### Name — score n/5\n- What fits (quote short lines)\n- What breaks character (quote the exact lines)\n- One concrete suggestion for the character sheet or the writing\nThen one line: overall verdict.`;
+    const r = await LLM.run({ instruction });
+    const out = r.text.trim(); if (!out) throw new Error('The AI returned no evaluation.'); return out;
+  },
+};
+JOB_KINDS.rp_simulate = async (job, ctx) => {
+  const a = job.args, st = job.state; st.lines = st.lines || [];
+  const chars = a.characterIds.map(id => FS.get(id)).filter(Boolean);
+  if (!chars.length) throw new Error('The characters no longer exist.');
+  const partner = { name: a.partner || 'Stranger', description: a.partnerDescription || 'Someone the characters meet. Plays along naturally and reacts to them.' };
+  const speakers = chars.length > 1 ? chars.map(c => c.name) : [chars[0].name, partner.name];
+  const sheets = chars.length > 1 ? chars : [...chars, { name: partner.name, data: { personality: partner.description } }];
+  while (st.lines.length < a.turns && !ctx.cancelled()) {
+    const who = speakers[st.lines.length % speakers.length];
+    await ctx.progress(st.lines.length, a.turns, `${who} is speaking…`);
+    const others = speakers.filter(x => x !== who);
+    const instruction = `You are writing a roleplay scene between ${speakers.join(' and ')}. Keep every character fully in character.\n\n# Characters\n${sheets.map(charSheet).join('\n\n')}\n\n# Scenario\n${a.scenario || 'They meet and talk.'}\n\n# Scene so far\n${st.lines.map(l => `${l.name}: ${l.text}`).join('\n\n').slice(-12000) || '(The scene begins.)'}\n\nWrite ONLY ${who}'s next turn: dialogue with short *actions*, 1-3 short paragraphs.`;
+    let r = null;
+    for (let t = 0; t < 2 && !r; t++) { try { r = await LLM.run({ instruction, startWith: `${who}:`, stopSequences: others.map(o => `\n${o}:`).concat(['\nUser:']) }); } catch (e) { if (t) throw e; await sleep(1000); } }
+    const text = r.text.replace(/^\s*:?\s*/, '').split(new RegExp(`\\n\\s*(${others.map(o => o.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\s*:`))[0].trim();
+    st.lines.push({ name: who, text: text || '…' }); await ctx.save();
+  }
+  if (ctx.cancelled()) return null;
+  await ctx.progress(st.lines.length, a.turns, 'evaluating…');
+  const transcript = st.lines.map(l => `${l.name}: ${l.text}`).join('\n\n');
+  const evaluation = await Roleplay.evaluate(chars, transcript);
+  const folder = await FS.mkdirp(P(a.projectId) + '/docs/roleplay');
+  const doc = await FS.create({ parentId: folder.id, type: 'doc', name: `Simulation — ${chars.map(c => c.name).join(' & ')}`, data: { text: `Scenario: ${a.scenario || '-'}\n\n${transcript}\n\n---\n# Evaluation\n\n${evaluation}` }, tags: ['roleplay', 'simulation'] });
+  return { docId: doc.id, evaluation, turns: st.lines.length, summary: `${st.lines.length} turns saved to ${P(doc.id)}.\n\n${trunc(evaluation, 500)}` };
+};
+
+// ── writer tools ────────────────────────────────────────────────────────────
+defTool({ name: 'text.generate', toolset: 'writer', category: 'generate', summary: 'Generate free text from an instruction (optional start_with). With "into", the text is added to that document (created if missing).',
+  args: [{ n: 'instruction', t: 'string', req: true }, { n: 'start_with', t: 'string' }, { n: 'into', t: 'string' }],
+  describe: a => trunc(a.instruction, 50) + (a.into ? ' → ' + a.into : ''),
+  async run(a, ctx) {
+    const r = await Writer.generate(a.instruction, { startWith: a.start_with || '', projectId: ctx.projectId });
+    if (!a.into) return { summary: trunc(r.text, 2500) };
+    const res = FS.resolve(a.into, { projectId: ctx.projectId, type: 'doc' });
+    if (res.node) { const n = res.node; await Writer.snapshot(n); const b = n.data.text || ''; await FS.update(n.id, { data: { text: b + (b && !b.endsWith('\n') ? '\n\n' : '') + r.text.trim() } }); return { summary: `Added ${r.text.length} chars to ${P(n.id)}:\n${trunc(r.text, 600)}`, open: n.id }; }
+    const { parent, name } = await newFilePath(a.into, ctx, 'docs');
+    const n = await FS.create({ parentId: parent.id, type: 'doc', name, data: { text: r.text.trim() } });
+    return { summary: `Created ${P(n.id)} (${r.text.length} chars):\n${trunc(r.text, 600)}`, open: n.id };
+  } });
+defTool({ name: 'doc.continue', toolset: 'writer', category: 'write', summary: 'Continue writing a document from where it ends (optional guidance, words ~250).',
+  args: [{ n: 'doc', t: 'string', req: true }, { n: 'guidance', t: 'string' }, { n: 'words', t: 'number' }],
+  describe: a => a.doc + (a.guidance ? ': ' + trunc(a.guidance, 40) : ''),
+  async run(a, ctx) { const n = docRef(a.doc, ctx); const r = await Writer.continue(n, { guidance: a.guidance, words: clamp(a.words || 250, 30, 1200) }); return { summary: `Added ${r.added.length} chars to ${P(n.id)}:\n${trunc(r.added, 800)}\n(The user can undo with doc.undo.)`, open: n.id }; } });
+defTool({ name: 'doc.rewrite', toolset: 'writer', category: 'write', summary: 'Rewrite a whole document, or one exact passage of it, following guidance.',
+  args: [{ n: 'doc', t: 'string', req: true }, { n: 'guidance', t: 'string', req: true }, { n: 'passage', t: 'string' }],
+  describe: a => a.doc + ': ' + trunc(a.guidance, 40),
+  async run(a, ctx) { const n = docRef(a.doc, ctx); const r = await Writer.rewrite(n, a.guidance, { passage: a.passage }); return { summary: `Rewrote ${a.passage ? 'a passage of ' : ''}${P(n.id)}. New text:\n${trunc(r.out, 1200)}\n(The user can undo with doc.undo.)`, open: n.id }; } });
+defTool({ name: 'doc.undo', toolset: 'writer', category: 'write', summary: 'Restore a document to its version before the last AI change.',
+  args: [{ n: 'doc', t: 'string', req: true }], describe: a => a.doc,
+  async run(a, ctx) { const n = docRef(a.doc, ctx); const v = await Writer.undo(n); return { summary: `Restored ${P(n.id)} to the version from ${new Date(v.at).toLocaleString()} (${v.text.length} chars).`, open: n.id }; } });
+
+// ── roleplay tools ──────────────────────────────────────────────────────────
+defTool({ name: 'roleplay.start', toolset: 'roleplay', category: 'write', summary: 'Create a roleplay chat with bible characters (the user chats with them). persona = who the user plays.',
+  args: [{ n: 'characters', t: 'array', req: true }, { n: 'scenario', t: 'string' }, { n: 'persona', t: 'string' }, { n: 'title', t: 'string' }],
+  describe: a => a.characters.join(', '),
+  async run(a, ctx) {
+    const proj = ctxProject(ctx); if (!proj) throw new Error('No current project.');
+    const chars = Roleplay.resolveChars(a.characters, ctx);
+    const pm = String(a.persona || '').trim().match(/^([^:,(–—]+?)(?:\s*[:,(]\s*|\s+[–—-]\s+)(.*)$/s);
+    const persona = pm ? { name: trunc(pm[1].trim(), 30), description: pm[2].replace(/\)\s*$/, '').trim() } : { name: a.persona ? trunc(String(a.persona).trim(), 30) : (SETTINGS.rpPersona?.name || 'You'), description: a.persona ? '' : (SETTINGS.rpPersona?.description || '') };
+    const s = await Roleplay.create(proj.id, { characters: chars, scenario: a.scenario, persona, title: a.title });
+    return { summary: `Created roleplay ${P(s.id)} with ${chars.map(c => c.name).join(', ')}. The user can open it from the card.`, open: s.id };
+  } });
+defTool({ name: 'roleplay.simulate', toolset: 'roleplay', category: 'generate', summary: 'Let the AI play a scene with bible characters for some turns (job), save the transcript, and evaluate how well each stayed in character.',
+  args: [{ n: 'characters', t: 'array', req: true }, { n: 'scenario', t: 'string' }, { n: 'turns', t: 'number' }, { n: 'partner', t: 'string' }],
+  describe: a => `${a.characters.join(', ')} × ${a.turns || 8}`,
+  async run(a, ctx) {
+    const proj = ctxProject(ctx); if (!proj) throw new Error('No current project.');
+    const chars = Roleplay.resolveChars(a.characters, ctx);
+    const { job, done } = Jobs.start('rp_simulate', `Simulate: ${chars.map(c => c.name).join(' & ')}`, { projectId: proj.id, characterIds: chars.map(c => c.id), scenario: a.scenario || '', turns: clamp(a.turns || 8, 2, 30), partner: a.partner || '' }, { sessionId: ctx.session?.id || null });
+    ctx.onJob && ctx.onJob(job.id);
+    const j = await done;
+    if (j.status === 'error') throw new Error(j.error);
+    if (!j.result) return { summary: `Stopped after ${j.state.lines?.length || 0} turns; nothing was saved.` };
+    return { summary: `Simulated ${j.result.turns} turns; transcript saved to ${P(j.result.docId)}.\n\n${trunc(j.result.evaluation, 1800)}`, open: j.result.docId };
+  } });
+defTool({ name: 'roleplay.evaluate', toolset: 'roleplay', category: 'generate', summary: 'Read a roleplay chat (or a transcript document) and judge whether each character stays in character.',
+  args: [{ n: 'session', t: 'string', req: true }, { n: 'characters', t: 'array' }],
+  describe: a => a.session,
+  async run(a, ctx) {
+    const n = resolveCtx(a.session, ctx);
+    let chars, transcript;
+    if (n.type === 'session') { await Chat.load(n.id); chars = a.characters ? Roleplay.resolveChars(a.characters, ctx) : Roleplay.chars(n); transcript = Roleplay.transcript(n); }
+    else if (n.type === 'doc') { if (!a.characters) throw new Error('For a document, say which characters to judge.'); chars = Roleplay.resolveChars(a.characters, ctx); transcript = n.data.text || ''; }
+    else throw new Error(`${P(n.id)} is not a chat or a document.`);
+    if (!chars.length) throw new Error('No characters to judge.');
+    if (!transcript.trim()) throw new Error('The transcript is empty.');
+    return { summary: await Roleplay.evaluate(chars, transcript), open: n.id };
+  } });
+
 // ── built-in rules ──────────────────────────────────────────────────────────
 const RULES = `You are the assistant inside "Studio", a creative workspace app for art, image prompts, writing, characters and comics. The user is on a phone: keep replies short and clear. Use simple markdown (bold, lists) only when it helps.
 
@@ -1791,6 +2036,11 @@ Rules:
 - To look at any other image, call vision.describe, vision.critique or vision.to_prompt (one image per call).
 - For many images use gallery.auto_tag or gallery.rate: they look at every image in a background job.
 
+# Writing
+- To add to an existing document call doc.continue; to change it call doc.rewrite (the whole document, or one exact passage). They write into the file; doc.undo reverts the last AI change.
+- For a new piece of writing use text.generate with "into" (a new document name), or fs.write when you write the text yourself.
+- Characters' personality and voice are saved in the bible (bible.save with personality). roleplay.start opens a roleplay chat with characters; roleplay.simulate plays a test scene and judges whether they stay in character.
+
 # Example
 User: what's in my Dragon project?
 Assistant: <call>fs.list {"path": "Dragon"}</call>
@@ -1801,12 +2051,13 @@ Assistant: Your Dragon project has a docs folder with 3 documents and one chat s
 
 // ── sessions ────────────────────────────────────────────────────────────────
 const Sessions = {
-  async create(projectId, { title, profileId } = {}) {
+  async create(projectId, { title, profileId, kind } = {}) {
     const proj = FS.get(projectId); if (!proj || proj.type !== 'project') throw new Error('Sessions belong to a project.');
     const folder = await Projects.folder(projectId, 'sessions');
     const name = title || 'Chat ' + new Date().toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    return FS.create({ parentId: folder.id, type: 'session', name, data: { profileId: profileId || proj.data.defaultProfileId || 'profile-studio', instructions: '', perm: { mode: SETTINGS.defaultPermMode, custom: { ...AUTO_POLICY } }, activeChild: {}, summaries: {}, autoTitle: !title } });
+    return FS.create({ parentId: folder.id, type: 'session', name, data: { profileId: profileId || proj.data.defaultProfileId || 'profile-studio', instructions: '', perm: { mode: SETTINGS.defaultPermMode, custom: { ...AUTO_POLICY } }, activeChild: {}, summaries: {}, autoTitle: !title, ...(kind ? { kind } : {}) } });
   },
+  isRoleplay(s) { return s?.data?.kind === 'roleplay'; },
 };
 function assistantText(m) { return (m.steps || []).filter(s => s.type === 'text').map(s => s.text).join('\n').trim(); }
 function latestSummary(session, path) {
@@ -1935,18 +2186,19 @@ const Engine = {
     return this.startAssistant(session, u);
   },
   async startAssistant(session, userMsg) {
-    const a = { id: uid('m_'), sessionId: session.id, parentId: userMsg.id, role: 'assistant', created: Date.now(), steps: [], status: 'running' };
+    const a = { id: uid('m_'), sessionId: session.id, parentId: userMsg ? userMsg.id : null, role: 'assistant', created: Date.now(), steps: [], status: 'running' };
     await Chat.put(a); await Chat.setActive(session, a);
     this.emit(session.id, null);
     return this.run(session, a);
   },
-  async regenerate(session, amsg) { const u = Chat.msgs(session.id).get(amsg.parentId); if (!u) return; return this.startAssistant(session, u); },
+  async regenerate(session, amsg) { if (!amsg.parentId) return this.startAssistant(session, null); const u = Chat.msgs(session.id).get(amsg.parentId); if (!u) return; return this.startAssistant(session, u); },
   async editUser(session, umsg, text) {
     const u = { id: uid('m_'), sessionId: session.id, parentId: umsg.parentId || null, role: 'user', created: Date.now(), text, context: umsg.context, images: umsg.images };
     await Chat.put(u); await Chat.setActive(session, u);
     return this.startAssistant(session, u);
   },
   async run(session, amsg) {
+    if (Sessions.isRoleplay(session)) return this.runRoleplay(session, amsg);
     if (RUNS.has(session.id)) { toast('The assistant is already working in this session.', 'err'); return; }
     const run = { stopped: false, handle: {}, waiting: null }; RUNS.set(session.id, run);
     const save = async () => { await Chat.put(amsg); this.emit(session.id, amsg); };
@@ -1998,6 +2250,40 @@ const Engine = {
       amsg.activity = ''; RUNS.delete(session.id); await save();
       session.data.lastActive = Date.now(); await FS.save(session);
       if (session.data.autoTitle && amsg.status === 'done') this.autoTitle(session).catch(e => console.warn(e));
+    }
+  },
+  // roleplay chats: the characters reply in plain text, no tools
+  async runRoleplay(session, amsg) {
+    if (RUNS.has(session.id)) { toast('A reply is already being written in this chat.', 'err'); return; }
+    const run = { stopped: false, handle: {}, waiting: null }; RUNS.set(session.id, run);
+    const save = async () => { await Chat.put(amsg); this.emit(session.id, amsg); };
+    amsg.steps = (amsg.steps || []).filter(s => s.type === 'text' && !s.live);
+    const prev = assistantText(amsg);
+    amsg.status = 'running'; amsg.error = null; amsg.pause = null; await save();
+    let tries = 0;
+    try {
+      while (true) {
+        if (run.stopped) { amsg.status = 'stopped'; break; }
+        const ctxb = await Roleplay.buildContext(session, amsg);
+        if (run.stopped) { amsg.status = 'stopped'; break; }
+        const startWith = prev ? (ctxb.startWith ? ctxb.startWith + ' ' : '') + prev : ctxb.startWith;
+        const live = { type: 'text', text: prev, live: true }; amsg.steps = [live]; amsg.activity = ''; this.emit(session.id, amsg);
+        let out;
+        try { out = await LLM.run({ instruction: ctxb.instruction, startWith, stopSequences: ctxb.stop, handle: run.handle, onText: t => { live.text = Roleplay.cleanReply(prev ? prev + t : t, session); this.emit(session.id, amsg); } }); }
+        finally { amsg.steps = []; }
+        const text = Roleplay.cleanReply(prev ? prev + (out?.text || '') : (out?.text || live.text), session);
+        if (run.stopped) { if (text) amsg.steps.push({ type: 'text', text }); amsg.status = 'stopped'; break; }
+        if (out.stopReason === 'error' || out.stopReason === 'interrupted' || !text) {
+          if (prev) amsg.steps.push({ type: 'text', text: prev });
+          if (tries++ < 2) { amsg.activity = 'Retrying…'; this.emit(session.id, amsg); amsg.steps = []; await sleep(1500); continue; }
+          throw new Error(text ? 'The AI text plugin returned an error. Tap Continue to try again.' : 'The AI returned an empty reply. Tap Continue to try again.');
+        }
+        amsg.steps.push({ type: 'text', text }); amsg.status = 'done'; break;
+      }
+    } catch (e) { console.warn(e); amsg.status = 'error'; amsg.error = e.message || String(e); if (!amsg.steps.length && prev) amsg.steps.push({ type: 'text', text: prev }); }
+    finally {
+      amsg.activity = ''; RUNS.delete(session.id); await save();
+      session.data.lastActive = Date.now(); await FS.save(session);
     }
   },
   async execCall(session, amsg, step, run, save) {
@@ -2159,6 +2445,9 @@ const DIAG_CASES = [
   { name: 'Tag the last batch', user: 'Rate the last batch 4 stars.', expect: p => findTool(p.call?.name)?.name === 'image.update' && /last/i.test(JSON.stringify(p.call.args || '')) },
   { name: 'Tag a folder', user: 'Can you tag the images in the throne room folder?', expect: p => ['gallery.auto_tag', 'vision.tag'].includes(findTool(p.call?.name)?.name) && /throne/i.test(JSON.stringify(p.call.args || '')) },
   { name: 'Vision: read an image', vision: 'raw', user: 'Describe this test image in one sentence. Mention its main colour and any text in it.', expect: p => /red/i.test(p.text) || /hello/i.test(p.text) },
+  { name: 'Continue a document', user: 'Continue my story "the heist" with another paragraph.', expect: p => findTool(p.call?.name)?.name === 'doc.continue' && /heist/i.test(JSON.stringify(p.call.args || '')) },
+  { name: 'Start a roleplay', user: 'I want to roleplay with Kael.', expect: p => findTool(p.call?.name)?.name === 'roleplay.start' && /kael/i.test(JSON.stringify(p.call.args || '')) },
+  { name: 'Roleplay: stays in format', rp: true, user: 'Sam: Hello? Is anyone here? I need my sword fixed before nightfall.', expect: p => p.text.length > 10 && !/^\s*Sam\s*:/im.test(p.text) && !/\bas an ai\b|language model/i.test(p.text) },
   { name: 'Vision: attachment in chat', vision: 'chat', user: 'What colour is the background of this picture, and what word is written on it?', expect: p => !p.call && (/red/i.test(p.text) || /hello/i.test(p.text)) },
 ];
 async function diagImage() {
@@ -2166,8 +2455,10 @@ async function diagImage() {
   g.fillStyle = '#d01818'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#ffffff'; g.font = 'bold 72px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('HELLO', c.width / 2, c.height / 2);
   return canvasBlob(c, 'image/png');
 }
+const DIAG_RP = { chars: [{ name: 'Mira', data: { appearance: 'A stocky dwarven woman with soot-streaked arms, a braided red beard and a leather apron.', personality: 'Grumpy, blunt master blacksmith. Speaks in short, gruff sentences and hates small talk, but is secretly kind and proud of her craft.' } }], persona: { name: 'Sam', description: 'A young traveller with a broken sword.' }, scenario: 'Late evening in Mira\'s forge in a mountain town. Sam walks in out of the rain.' };
 function diagInstruction(c, img) {
   if (c.vision === 'raw') return [c.user + '\n\n', img, '\n'];
+  if (c.rp) return roleplayHeader(DIAG_RP.chars, DIAG_RP.persona, DIAG_RP.scenario) + '\n\n# Chat\n' + c.user + '\n\nWrite the next reply now as Mira.';
   const tools = [...TOOLS.values()].filter(t => ALL_TOOLSETS.some(x => x.id === t.toolset && x.phase <= BUILT_PHASE));
   return [RULES, '# Available tools\n' + tools.map(toolSig).join('\n'), '# Workspace\nCurrent project: /Demo\nThis chat session: /Demo/sessions/Test\nLast image batch: /Demo/generations/2026-12-19 10.00 fire queen (4 images)\nProjects: Demo, Fire Queen',
     '# Current turn\nUser: ' + c.user + (c.vision === 'chat' ? '\n[Attached image: /Demo/uploads/test]\n(The attached image /Demo/uploads/test is shown here:)\n' + IMAGE_MARK : '') + '\nAssistant: ' + (c.prior || ''), 'Continue the assistant\'s turn now: either write ONE <call>…</call>, or write the final reply to the user.'].join('\n\n');
@@ -2183,10 +2474,10 @@ JOB_KINDS.diagnostics = async (job, ctx) => {
       const img = c.vision ? await diagImage() : null;
       let instr = diagInstruction(c, img);
       if (typeof instr === 'string' && instr.includes(IMAGE_MARK)) { const [x, y] = instr.split(IMAGE_MARK); instr = [x, img, y]; }
-      raw = (await LLM.run({ instruction: instr, stopSequences: c.vision === 'raw' ? [] : ['</call>', '\nUser:'] })).text;
+      raw = (await LLM.run({ instruction: instr, startWith: c.rp ? 'Mira:' : '', stopSequences: c.rp ? ['\nSam:', '\nUser:'] : c.vision === 'raw' ? [] : ['</call>', '\nUser:'] })).text;
     } catch (e) { err = e.message; }
     const p = parseOutput(raw);
-    job.state.results.push({ name: c.name, user: c.user, raw, ms: Date.now() - t0, pass: !err && !!c.expect(p), parsed: p.call ? `${p.call.name} ${JSON.stringify(p.call.args)}` : c.vision ? trunc(p.text, 60) : '(no call)', err });
+    job.state.results.push({ name: c.name, user: c.user, raw, ms: Date.now() - t0, pass: !err && !!c.expect(p), parsed: p.call ? `${p.call.name} ${JSON.stringify(p.call.args)}` : c.vision || c.rp ? trunc(p.text, 60) : '(no call)', err });
     await ctx.save();
   }
   await ctx.progress(job.state.results.length, total, 'done');
@@ -2280,7 +2571,7 @@ const UI = {
     const t = scr.title ? scr.title(v) : { t1: 'Studio', t2: '' };
     $('#tb-t1').textContent = t.t1 || 'Studio'; $('#tb-t2').textContent = t.t2 || '';
     const perm = $('#tb-perm');
-    if (v.screen === 'chat' && FS.get(v.id)) { const mode = Perm.mode(FS.get(v.id)); perm.style.display = ''; perm.textContent = mode === 'auto' ? 'Auto' : mode === 'ask' ? 'Ask' : 'Custom'; perm.className = 'ghost' + (mode === 'auto' ? '' : ' ask'); }
+    if (v.screen === 'chat' && FS.get(v.id) && !Sessions.isRoleplay(FS.get(v.id))) { const mode = Perm.mode(FS.get(v.id)); perm.style.display = ''; perm.textContent = mode === 'auto' ? 'Auto' : mode === 'ask' ? 'Ask' : 'Custom'; perm.className = 'ghost' + (mode === 'auto' ? '' : ' ask'); }
     else perm.style.display = 'none';
     renderDrawer();
   },
@@ -2325,11 +2616,12 @@ async function newProjectFlow() {
 function sessionsOf(projectId) {
   return FS.descendants(projectId).filter(n => n.type === 'session').sort((a, b) => (b.data.lastActive || b.updated) - (a.data.lastActive || a.updated));
 }
+function assistantSessions(projectId) { return sessionsOf(projectId).filter(s => !Sessions.isRoleplay(s)); }
 async function askAssistant(projectId, context, images) {
   const proj = projectId ? FS.get(projectId) : null;
   let s = null;
-  if (proj) { const cur = UI.stack.slice().reverse().find(v => v.screen === 'chat' && FS.projectOf(v.id)?.id === proj.id); s = cur ? FS.get(cur.id) : sessionsOf(proj.id)[0]; if (!s) s = await Sessions.create(proj.id); }
-  else { const last = FS.get(SETTINGS.lastSessionId); s = last && !FS.inTrash(last.id) ? last : null; if (!s) { const p = FS.projects()[0] || await Projects.create('Sandbox'); s = sessionsOf(p.id)[0] || await Sessions.create(p.id); } }
+  if (proj) { const cur = UI.stack.slice().reverse().find(v => v.screen === 'chat' && FS.projectOf(v.id)?.id === proj.id && !Sessions.isRoleplay(FS.get(v.id))); s = cur ? FS.get(cur.id) : assistantSessions(proj.id)[0]; if (!s) s = await Sessions.create(proj.id); }
+  else { const last = FS.get(SETTINGS.lastSessionId); s = last && !FS.inTrash(last.id) && !Sessions.isRoleplay(last) ? last : null; if (!s) { const p = FS.projects()[0] || await Projects.create('Sandbox'); s = assistantSessions(p.id)[0] || await Sessions.create(p.id); } }
   UI.pendingContext = context || null;
   if (images?.length) { UI.pendingImages = UI.pendingImages || new Map(); UI.pendingImages.set(s.id, images.slice(0, 4)); }
   UI.go({ screen: 'chat', id: s.id });
@@ -2350,7 +2642,8 @@ function renderDrawer() {
     body.append(item(open ? '▾' : '▸', p.name, () => { if (UI.expanded.has(p.id)) UI.expanded.delete(p.id); else UI.expanded.add(p.id); renderDrawer(); }, { meta: sessionsOf(p.id).length ? String(sessionsOf(p.id).length) : '' }));
     if (open) {
       body.append(item('+', 'New chat', () => newSession(p.id), { sub: true }));
-      for (const s of sessionsOf(p.id).slice(0, 12)) body.append(item(Engine.isRunning(s.id) ? '◌' : '✦', s.name, () => UI.go({ screen: 'chat', id: s.id }), { sub: true, active: v.screen === 'chat' && v.id === s.id }));
+      body.append(item('☻', 'New roleplay', () => { closeDrawer(); newRoleplayFlow(p.id); }, { sub: true }));
+      for (const s of sessionsOf(p.id).slice(0, 12)) body.append(item(Engine.isRunning(s.id) ? '◌' : Sessions.isRoleplay(s) ? '☻' : '✦', s.name, () => UI.go({ screen: 'chat', id: s.id }), { sub: true, active: v.screen === 'chat' && v.id === s.id }));
       body.append(item('◩', 'Image studio', () => UI.go({ screen: 'studio', id: p.id }), { sub: true, active: v.screen === 'studio' && v.id === p.id, meta: generationJobs(p.id).some(j => j.status === 'running') ? 'running' : '' }));
       body.append(item('▦', 'Gallery', () => UI.go({ screen: 'gallery', id: p.id }), { sub: true, active: v.screen === 'gallery' && v.id === p.id }));
       body.append(item('☻', 'Bible', () => UI.go({ screen: 'biblelist', id: p.id }), { sub: true, active: v.screen === 'biblelist' && v.id === p.id }));
@@ -2436,16 +2729,24 @@ function renderUserMsg(session, m) {
     m.images?.length ? h('div', { style: { width: Math.min(m.images.length, 3) * 82 + 'px', maxWidth: '88%', marginTop: '4px' } }, imageGrid(m.images, { small: true })) : null,
     h('div', { class: 'msg-foot' }, branchSwitch(session, m)));
 }
+function rpText(session, t) {
+  const chars = Roleplay.chars(session);
+  if (chars.length === 1) return t;
+  const names = chars.map(c => c.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  return names ? t.replace(new RegExp(`^(${names}):`, 'gm'), '**$1:**') : t;
+}
 function renderAssistantMsg(session, m) {
   const running = Engine.isRunning(session.id) && ['running', 'awaiting'].includes(m.status);
   const body = h('div', { class: 'body' });
+  const rp = Sessions.isRoleplay(session);
+  if (rp) { const ch = Roleplay.chars(session); if (ch.length === 1) body.append(h('div', { class: 'accent', style: { fontSize: '11px', marginBottom: '2px' } }, ch[0].name)); }
   for (const st of m.steps || []) {
-    if (st.type === 'text') body.append(h('div', { class: 'md', html: md(st.text) + (st.live ? ' <span class="spin"></span>' : '') }));
+    if (st.type === 'text') body.append(h('div', { class: 'md', html: md(rp ? rpText(session, st.text) : st.text) + (st.live ? ' <span class="spin"></span>' : '') }));
     else if (st.type === 'call') body.append(toolCard(session, m, st));
   }
   const status = h('div', { class: 'status-line' });
   const cont = label => h('button', { class: 'small', onclick: () => Engine.run(session, m) }, label);
-  if (running) { if (m.status === 'awaiting') status.append(h('span', { class: 'yellow' }, 'Waiting for your approval')); else status.append(h('span', { class: 'spin' }), m.activity || 'Working…'); }
+  if (running) { if (m.status === 'awaiting') status.append(h('span', { class: 'yellow' }, 'Waiting for your approval')); else if (!rp || m.activity || !(m.steps || []).length) status.append(h('span', { class: 'spin' }), m.activity || (rp ? 'Writing…' : 'Working…')); }
   else if (['running', 'awaiting'].includes(m.status)) status.append(h('span', null, 'Interrupted.'), cont('Continue'));
   else if (m.status === 'stopped') status.append(h('span', null, 'Stopped.'), cont('Continue'));
   else if (m.status === 'paused') status.append(h('span', { class: 'yellow' }, m.pause || 'Paused.'), cont('Continue'));
@@ -2465,9 +2766,15 @@ function renderAssistantMsg(session, m) {
 }
 let chatView = null;
 SCREENS.chat = {
-  title(v) { const s = FS.get(v.id); const p = FS.projectOf(v.id); return { t1: s.name, t2: `${p ? p.name : ''} · ${profOf(s)?.name || 'no profile'}` }; },
+  title(v) { const s = FS.get(v.id); const p = FS.projectOf(v.id); return { t1: s.name, t2: `${p ? p.name : ''} · ${Sessions.isRoleplay(s) ? 'roleplay' : profOf(s)?.name || 'no profile'}` }; },
+  context(v) { const s = FS.get(v.id); return Sessions.isRoleplay(s) ? `Roleplay chat ${P(s.id)} with ${Roleplay.chars(s).map(c => c.name).join(', ')}` : `Chat ${P(s.id)}`; },
   more(v) {
     const s = FS.get(v.id); const p = FS.projectOf(v.id);
+    if (Sessions.isRoleplay(s)) return [{ icon: '☻', label: 'Characters & scenario', onClick: () => UI.go({ screen: 'session', id: s.id }) },
+      { icon: '✓', label: 'Check: are they in character?', onClick: () => evaluateChat(s) },
+      { icon: '✦', label: 'Ask the assistant about this chat', onClick: () => askAssistant(p.id, SCREENS.chat.context(v)) },
+      { icon: '+', label: 'New roleplay', onClick: () => newRoleplayFlow(p.id, s.data.rp?.characterIds || []) },
+      { icon: '≋', label: 'Context usage', onClick: () => showCtxStats(s) }];
     return [{ icon: '+', label: 'New chat', onClick: () => newSession(p.id) },
       { icon: '⚙', label: 'Session settings', onClick: () => UI.go({ screen: 'session', id: s.id }) },
       { icon: '▸', label: 'Project files', onClick: () => UI.go({ screen: 'files', id: p.id }) },
@@ -2478,7 +2785,8 @@ SCREENS.chat = {
     const s = FS.get(v.id); SETTINGS.lastSessionId = s.id; saveSettings();
     const inner = h('div', { id: 'msgs-inner' }); const msgs = h('div', { id: 'msgs' }, inner);
     const layer = h('div', { id: 'layerbar' });
-    const ta = h('textarea', { rows: 1, placeholder: 'Message the assistant…' });
+    const rp = Sessions.isRoleplay(s);
+    const ta = h('textarea', { rows: 1, placeholder: rp ? `Reply as ${Roleplay.persona(s).name}… (*actions* in asterisks)` : 'Message the assistant…' });
     const sendBtn = h('button', { class: 'primary send' }, 'Send');
     const clipBtn = h('button', { class: 'icon', style: { minHeight: '40px' }, 'aria-label': 'Attach image' }, '📎');
     UI.pendingImages = UI.pendingImages || new Map();
@@ -2489,12 +2797,20 @@ SCREENS.chat = {
       { icon: '▦', label: 'From your files…', onClick: () => pickImagesModal(FS.projectOf(s.id)?.id, ids => setPend([...pend(), ...ids])) },
     ]);
     const attach = h('div', { class: 'attach' }); const meter = h('div', { class: 'meter' });
-    const composer = h('div', { id: 'composer' }, h('div', { style: { maxWidth: '760px', margin: '0 auto' } }, meter, attach), h('div', { class: 'inrow' }, clipBtn, ta, sendBtn));
+    const composer = h('div', { id: 'composer' }, h('div', { style: { maxWidth: '760px', margin: '0 auto' } }, meter, attach), h('div', { class: 'inrow' }, rp ? null : clipBtn, ta, sendBtn));
     main.append(h('div', { id: 'chat' }, layer, msgs, composer));
     const nearBottom = () => msgs.scrollTop + msgs.clientHeight >= msgs.scrollHeight - 90;
     const toBottom = () => { msgs.scrollTop = msgs.scrollHeight; };
     const renderLayer = () => {
       layer.innerHTML = ''; const prof = profOf(s); const proj = FS.projectOf(s.id);
+      if (rp) {
+        const chars = Roleplay.chars(s);
+        layer.append(...chars.map(c => h('span', { class: 'chip on', onclick: () => openNode(c.id) }, '☻ ' + c.name)),
+          chars.length ? '' : h('span', { class: 'chip red', onclick: () => UI.go({ screen: 'session', id: s.id }) }, 'no characters'),
+          h('span', { class: 'chip', onclick: () => UI.go({ screen: 'session', id: s.id }) }, 'you: ' + Roleplay.persona(s).name),
+          h('span', { class: 'chip' + (s.data.rp?.scenario ? ' on' : ''), onclick: () => UI.go({ screen: 'session', id: s.id }) }, 'scenario' + (s.data.rp?.scenario ? ' ✓' : ' –')));
+        return;
+      }
       layer.append(
         h('span', { class: 'chip on', onclick: () => UI.go({ screen: 'session', id: s.id }) }, '☺ ' + (prof?.name || 'no profile')),
         h('span', { class: 'chip' + (proj?.data?.instructions ? ' on' : ''), onclick: () => UI.go({ screen: 'project', id: proj.id }) }, 'project instructions' + (proj?.data?.instructions ? ' ✓' : ' –')),
@@ -2503,7 +2819,7 @@ SCREENS.chat = {
     const renderMeter = () => {
       meter.innerHTML = ''; const st = UI.ctxStats.get(s.id);
       meter.append(h('span', { onclick: () => showCtxStats(s) }, st ? `context ${fmtK(st.total)} / ${fmtK(st.budget)}` : `context – / ${fmtK(SETTINGS.budget)}`),
-        h('span', { class: 'spacer' }), h('span', { onclick: () => permMenu(s) }, { auto: 'Auto', ask: 'Ask', custom: 'Custom' }[Perm.mode(s)]));
+        h('span', { class: 'spacer' }), rp ? h('span', { onclick: () => evaluateChat(s) }, 'check characters') : h('span', { onclick: () => permMenu(s) }, { auto: 'Auto', ask: 'Ask', custom: 'Custom' }[Perm.mode(s)]));
     };
     const renderAttach = () => {
       attach.innerHTML = '';
@@ -2516,7 +2832,14 @@ SCREENS.chat = {
     const renderAll = () => {
       const keep = nearBottom(); inner.innerHTML = '';
       const path = Chat.activePath(s);
-      if (!path.length) {
+      if (!path.length && rp) {
+        const chars = Roleplay.chars(s); const names = chars.map(c => c.name).join(' & ');
+        inner.append(h('div', { class: 'card' }, h('div', { style: { marginBottom: '6px' } }, 'Roleplay with ', h('b', null, names || '(no characters)'), ' — you are ', h('b', null, Roleplay.persona(s).name)),
+          s.data.rp?.scenario ? h('div', { class: 'hint mono-pre', style: { marginBottom: '6px' } }, s.data.rp.scenario) : null,
+          h('div', { class: 'hint' }, 'Write your first line below, or let them open the scene. Retry (↻) on a reply gives another version; ‹ › switches between versions.'),
+          h('div', { class: 'row wrap', style: { marginTop: '10px' } }, chars.length ? h('button', { class: 'primary', onclick: () => { if (!LLM.available()) return toast('The AI text plugin is not available here.', 'err'); Engine.startAssistant(s, null); } }, `Let ${trunc(names, 30)} start`) : null,
+            h('button', { onclick: () => UI.go({ screen: 'session', id: s.id }) }, 'Characters & scenario'))));
+      } else if (!path.length) {
         const sug = ['What can you do?', 'Make an image of a fire queen on an obsidian throne', 'Save a character called Kael: a tall elf with silver hair, green eyes and a dark green cloak', 'Write a doc called brief with a 3-line plan for a fire queen splash art', 'Remember that I like dark fantasy styles'];
         inner.append(h('div', { class: 'card' }, h('div', { style: { marginBottom: '8px' } }, 'New chat in ', h('b', null, FS.projectOf(s.id)?.name || '')),
           h('div', { class: 'hint' }, 'The assistant can use the app\'s tools for you: files, projects, images, prompts, the bible, instructions. Every tool call shows as a card you can tap to inspect. Deleting and changing instructions always ask first (you can change that in ', h('a', { href: '#', onclick: e => { e.preventDefault(); permMenu(s); } }, 'permissions'), ').'),
@@ -2550,10 +2873,10 @@ SCREENS.chat = {
     const send = () => {
       if (Engine.isRunning(s.id)) { Engine.stop(s.id); return; }
       const imgs = pend();
-      const t = ta.value.trim() || (imgs.length ? 'What do you see in this image?' : ''); if (!t) return;
+      const t = ta.value.trim() || (imgs.length && !rp ? 'What do you see in this image?' : ''); if (!t) return;
       if (!LLM.available()) { toast('The AI text plugin is not available here.', 'err'); return; }
       const ctx = UI.pendingContext; UI.pendingContext = null; UI.pendingImages.delete(s.id); ta.value = ''; sessionStorage.removeItem(draftKey); autosize(); renderAttach();
-      Engine.send(s, t, ctx, imgs); setTimeout(toBottom, 50);
+      Engine.send(s, t, rp ? null : ctx, rp ? [] : imgs); setTimeout(toBottom, 50);
     };
     sendBtn.onclick = send;
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
@@ -2564,7 +2887,7 @@ SCREENS.chat = {
 function showCtxStats(s) {
   const st = UI.ctxStats.get(s.id);
   if (!st) return Modal.open({ title: 'Context usage', body: h('div', { class: 'hint' }, 'Shown after the assistant\'s next reply.') });
-  const names = { rules: 'Built-in rules', tools: 'Tool list', instructions: 'Instructions', workspace: 'Workspace', pinned: 'Pinned messages', summary: 'Summary of older messages', history: 'Recent messages', turn: 'Current turn', closing: 'Closing line' };
+  const names = Sessions.isRoleplay(s) ? { rules: 'Characters, scenario & rules', summary: 'Story summary', history: 'Recent lines' } : { rules: 'Built-in rules', tools: 'Tool list', instructions: 'Instructions', workspace: 'Workspace', pinned: 'Pinned messages', summary: 'Summary of older messages', history: 'Recent messages', turn: 'Current turn', closing: 'Closing line' };
   const rows = Object.entries(names).map(([k, n]) => h('tr', null, h('td', null, n), h('td', { style: { textAlign: 'right' } }, fmtK(st[k] || 0))));
   Modal.open({ title: 'Context usage', body: h('div', null,
     h('div', { class: 'progress' }, h('div', { style: { width: clamp(st.total / st.budget * 100, 0, 100) + '%', background: st.total > st.budget ? 'var(--red)' : '' } })),
@@ -2581,7 +2904,7 @@ function autosaveTextarea(value, onSave, rows = 8, placeholder = '') {
   ta.addEventListener('input', () => { st.textContent = '…'; save(); });
   ta.addEventListener('blur', () => save.flush());
   UI.cleanup = (prev => () => { prev && prev(); save.flush(); })(UI.cleanup);
-  return { ta, st };
+  return { ta, st, save };
 }
 function profileSelect(value, onChange) {
   const sel = h('select', { onchange: () => onChange(sel.value) }, FS.children('lib-profiles').filter(p => p.type === 'profile').map(p => h('option', { value: p.id, selected: p.id === value }, p.name)));
@@ -2616,6 +2939,33 @@ SCREENS.session = {
     };
     drawGrants();
     const nSum = Object.keys(s.data.summaries || {}).length;
+    if (Sessions.isRoleplay(s)) {
+      const rpd = () => ({ characterIds: [], scenario: '', persona: { name: 'You', description: '' }, ...(s.data.rp || {}) });
+      const setRp = async patch => { s.data.rp = { ...rpd(), ...patch }; await FS.save(s); };
+      const proj = FS.projectOf(s.id);
+      const chosen = new Set(rpd().characterIds);
+      const list = h('div', { class: 'list' }, Bible.entries(proj?.id, 'character').map(c => h('label', { class: 'li', style: { cursor: 'pointer' } },
+        h('input', { type: 'checkbox', checked: chosen.has(c.id), onchange: async e => { if (e.target.checked) chosen.add(c.id); else chosen.delete(c.id); await setRp({ characterIds: [...chosen] }); } }),
+        h('span', { class: 'grow' }, c.name), h('button', { class: 'small ghost', onclick: e => { e.preventDefault(); openNode(c.id); } }, 'Edit'))));
+      const scen = autosaveTextarea(rpd().scenario, async t => setRp({ scenario: t }), 4, 'Where and when, what is going on…');
+      const pname = h('input', { type: 'text', value: rpd().persona.name, onchange: async () => setRp({ persona: { ...rpd().persona, name: pname.value.trim() || 'You' } }) });
+      const pdesc = autosaveTextarea(rpd().persona.description, async t => setRp({ persona: { ...rpd().persona, description: t } }), 2, 'Who you play (optional)');
+      screenWrap(main,
+        field('Title', name),
+        field('Characters', list, 'Played by the AI. Their personality & voice come from the bible entry.'),
+        h('div', { class: 'row' }, h('div', { class: 'label grow' }, 'Scenario'), scen.st), scen.ta,
+        field('You play', pname), pdesc.ta,
+        h('div', { class: 'row' }, h('div', { class: 'label grow' }, 'Extra instructions'), instr.st), instr.ta,
+        h('div', { class: 'hint' }, 'e.g. "slow-burn, keep replies short", "dark tone". Applies only to this roleplay.'),
+        h('div', { class: 'label' }, 'Memory'),
+        h('div', { class: 'hint' }, `${nSum} story summary checkpoint${nSum === 1 ? '' : 's'}. Long roleplays are summarised automatically.`),
+        h('div', { class: 'row wrap', style: { marginTop: '6px' } },
+          h('button', { onclick: () => UI.go({ screen: 'chat', id: s.id }) }, 'Back to chat'),
+          h('button', { onclick: () => evaluateChat(s) }, 'Check characters'),
+          h('button', { disabled: !nSum, onclick: async () => { s.data.summaries = {}; await FS.save(s); toast('Summaries cleared'); UI.render(); } }, 'Clear summaries'),
+          h('button', { class: 'danger', onclick: async () => { if (await Modal.confirm({ title: 'Delete roleplay?', body: `Move "${s.name}" to Trash?`, okLabel: 'Move to Trash', danger: true })) { const p = FS.projectOf(s.id); await FS.trash(s.id); UI.go({ screen: 'files', id: p.id }, { replace: true }); } } }, 'Delete')));
+      return;
+    }
     screenWrap(main,
       field('Title', name),
       field('Profile', profileSelect(s.data.profileId, async id => { await FS.update(s.id, { data: { profileId: id } }); UI.refreshChrome(); }), 'Which assistant profile (instructions + tools) this chat uses.'),
@@ -2686,7 +3036,7 @@ SCREENS.profile = {
 function nodeMeta(n) {
   if (FS.isContainer(n)) return countLabel(n);
   if (n.type === 'doc') return `${(n.data.text || '').length} chars · ${fmtAgo(n.updated)}`;
-  if (n.type === 'session') return `chat · ${fmtAgo(n.data.lastActive || n.updated)}`;
+  if (n.type === 'session') return `${Sessions.isRoleplay(n) ? 'roleplay' : 'chat'} · ${fmtAgo(n.data.lastActive || n.updated)}`;
   if (n.type === 'profile') return n.data.description || 'profile';
   if (n.type === 'image') return `${n.data.w || '?'}×${n.data.h || '?'}${n.data.rating ? ' · ' + '★'.repeat(n.data.rating) : ''} · ${fmtAgo(n.created)}`;
   if (n.type === 'prompt') return trunc(n.data.prompt || '(empty)', 80);
@@ -2723,7 +3073,7 @@ async function newItemMenu(folder) {
     items.push({ icon: '❝', label: 'New prompt recipe', onClick: async () => { const t = await Modal.prompt({ title: 'New prompt recipe', label: 'Name' }); if (t && t.trim()) { const target = folder.type === 'project' ? await Projects.folder(folder.id, 'prompts') : folder; const d = await FS.create({ parentId: target.id, type: 'prompt', name: t.trim(), data: { prompt: '', negative: '', notes: '' } }); openNode(d.id); } } });
     items.push({ icon: '☻', label: 'New bible entry…', onClick: () => Modal.menu('New bible entry', BIBLE_KINDS.map(k => ({ icon: TYPE_ICON[k], label: TYPE_LABEL[k], onClick: () => newBibleFlow(FS.projectOf(folder.id)?.id, k, !FS.projectOf(folder.id)) }))) });
     items.push({ icon: '⤒', label: 'Upload images', onClick: () => uploadFlow(folder.id) });
-    const proj = FS.projectOf(folder.id); if (proj) items.push({ icon: '✦', label: 'New chat', onClick: () => newSession(proj.id) }, { icon: '◩', label: 'Image studio', onClick: () => UI.go({ screen: 'studio', id: proj.id }) });
+    const proj = FS.projectOf(folder.id); if (proj) items.push({ icon: '✦', label: 'New chat', onClick: () => newSession(proj.id) }, { icon: '☻', label: 'New roleplay', onClick: () => newRoleplayFlow(proj.id) }, { icon: '◩', label: 'Image studio', onClick: () => UI.go({ screen: 'studio', id: proj.id }) });
   }
   if (items.length) Modal.menu('New', items);
 }
@@ -2799,20 +3149,133 @@ SCREENS.doc = {
   render(v, main) {
     const n = FS.get(v.id);
     if (FS.inTrash(n.id)) { screenWrap(main, h('div', { class: 'card' }, 'This document is in Trash.', h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { onclick: () => itemMenu(n) }, 'Restore…')))); return; }
+    let ai = null; // {handle, label} while the AI is writing
     const name = h('input', { type: 'text', value: n.name, onchange: async () => { await FS.update(n.id, { name: name.value }); name.value = n.name; UI.refreshChrome(); } });
     const tags = h('input', { type: 'text', value: (n.tags || []).join(', '), placeholder: 'tags, comma separated', onchange: async () => { await FS.update(n.id, { tags: tags.value.split(',') }); } });
-    const ed = autosaveTextarea(n.data.text || '', async t => { await FS.update(n.id, { data: { text: t } }); }, 18, 'Write here…');
-    ed.ta.style.minHeight = '45dvh';
+    const ed = autosaveTextarea(n.data.text || '', async t => { if (ai) return; await FS.update(n.id, { data: { text: t } }); }, 18, 'Write here…');
+    const ta = ed.ta; ta.style.minHeight = '45dvh';
+    const count = h('span', { class: 'dim', style: { fontSize: '11px' } });
+    const setCount = () => { count.textContent = `${ta.value.length} chars`; };
+    ta.addEventListener('input', setCount); setCount();
+    // remember the selection: tapping a button on a phone can clear it
+    let sel = { start: 0, end: 0 };
+    const remember = () => { if (document.activeElement !== ta || ai) return; const had = sel.end > sel.start; sel = { start: ta.selectionStart, end: ta.selectionEnd }; if (had !== sel.end > sel.start) drawBar(); };
+    ['select', 'keyup', 'mouseup', 'touchend', 'input'].forEach(e => ta.addEventListener(e, remember));
+    document.addEventListener('selectionchange', remember);
+    UI.cleanup = (prev => () => { prev && prev(); document.removeEventListener('selectionchange', remember); if (ai) ai.handle.stop && ai.handle.stop(); })(UI.cleanup);
+    const preview = h('div', { class: 'card', style: { display: 'none', marginTop: '8px' } });
+    const bar = h('div', { class: 'row wrap', style: { marginTop: '8px' } });
+    const hist = () => (FS.get(n.id)?.data.history || []).length;
+    const drawBar = () => {
+      bar.innerHTML = '';
+      if (ai) { bar.append(h('span', { class: 'spin' }), h('span', { class: 'grow dim' }, ai.label), h('button', { class: 'danger', onclick: () => ai?.handle.stop && ai.handle.stop() }, 'Stop')); return; }
+      const hasSel = sel.end > sel.start;
+      bar.append(
+        h('button', { class: 'primary', onclick: () => ta.value.trim() ? runAI('Continuing…', handle => doContinue('', handle)) : writeNext() }, 'Continue'),
+        h('button', { onclick: writeNext }, 'Write…'),
+        h('button', { onclick: rewrite }, hasSel ? 'Rewrite selection…' : 'Rewrite…'),
+        h('button', { disabled: !hist(), onclick: undo }, 'Undo AI' + (hist() ? ` (${hist()})` : '')));
+    };
+    ta.addEventListener('select', drawBar); ta.addEventListener('blur', () => setTimeout(drawBar, 0));
+    const runAI = async (label, fn) => {
+      if (ai) return; if (!LLM.available()) return toast('The AI text plugin is not available here.', 'err');
+      await ed.save.flush();
+      ai = { handle: {}, label }; ta.readOnly = true; drawBar();
+      try { await fn(ai.handle); } catch (e) { toast(e.message || String(e), 'err'); }
+      finally { ai = null; ta.readOnly = false; const fresh = FS.get(n.id); if (fresh) ta.value = fresh.data.text || ''; setCount(); drawBar(); }
+    };
+    const doContinue = async (guidance, handle) => {
+      const base = ta.value;
+      const r = await Writer.continue(FS.get(n.id), { guidance, handle, onText: t => { ta.value = base + t; ta.scrollTop = ta.scrollHeight; setCount(); } });
+      if (r.stopped) toast('Stopped: the part written so far was kept.');
+    };
+    async function writeNext() {
+      const g = await Modal.prompt({ title: ta.value.trim() ? 'What should come next?' : 'What should it be about?', placeholder: ta.value.trim() ? 'e.g. she finds the hidden door; a tense argument' : 'e.g. a short story about a dragon who hoards books', multiline: true, okLabel: 'Write' });
+      if (!g || !g.trim()) return; runAI('Writing…', handle => doContinue(g.trim(), handle));
+    }
+    async function rewrite() {
+      const s0 = sel; const passage = s0.end > s0.start ? ta.value.slice(s0.start, s0.end) : '';
+      const g = await Modal.prompt({ title: passage ? `Rewrite ${passage.length} selected chars` : 'Rewrite the whole document', label: passage ? trunc(passage, 160) : null, placeholder: 'e.g. make it tenser; fix grammar; shorter; more vivid', multiline: true, okLabel: 'Rewrite' });
+      if (!g || !g.trim()) return;
+      runAI('Rewriting…', async handle => {
+        preview.style.display = ''; preview.innerHTML = ''; const out = h('div', { class: 'mono-pre', style: { fontSize: '12px', lineHeight: 1.45 } });
+        preview.append(h('div', { class: 'label', style: { marginTop: 0 } }, 'New text'), out);
+        try {
+          const r = await Writer.rewrite(FS.get(n.id), g.trim(), { passage: passage || undefined, at: passage ? s0.start : undefined, handle, onText: t => { out.textContent = t; } });
+          if (r.stopped) toast('Stopped: nothing was changed.'); else toast('Rewritten. Tap Undo AI to go back.');
+        } finally { preview.style.display = 'none'; }
+        sel = { start: 0, end: 0 };
+      });
+    }
+    async function undo() {
+      if (!(await Modal.confirm({ title: 'Undo the last AI change?', body: 'The document goes back to how it was before the last AI change. Edits you made since then are lost.', okLabel: 'Undo' }))) return;
+      await ed.save.flush();
+      try { await Writer.undo(FS.get(n.id)); ta.value = FS.get(n.id).data.text || ''; setCount(); toast('Restored'); } catch (e) { toast(e.message, 'err'); }
+      drawBar();
+    }
+    drawBar();
     screenWrap(main, h('div', { class: 'row' }, h('div', { class: 'grow' }, name), ed.st),
       h('div', { style: { marginTop: '6px' } }, tags),
-      h('div', { style: { marginTop: '8px' } }, ed.ta),
+      h('div', { style: { marginTop: '8px' } }, ta), bar, preview,
       h('div', { class: 'row wrap', style: { marginTop: '8px' } },
         h('button', { onclick: () => askAssistant(FS.projectOf(n.id)?.id, SCREENS.doc.context(v)) }, 'Ask assistant'),
-        h('button', { onclick: () => copyText(ed.ta.value) }, 'Copy text'),
+        h('button', { onclick: () => copyText(ta.value) }, 'Copy text'),
         h('button', { onclick: () => itemMenu(n) }, '⋯ More'),
-        h('span', { class: 'spacer' }), h('span', { class: 'dim', style: { fontSize: '11px' } }, `${(n.data.text || '').length} chars`)));
+        h('span', { class: 'spacer' }), count));
   },
 };
+
+// ── roleplay setup ──────────────────────────────────────────────────────────
+function charPicker(projectId, selected = []) {
+  const chosen = new Set(selected);
+  const list = h('div', { class: 'list' }, Bible.entries(projectId, 'character').map(c => h('label', { class: 'li', style: { cursor: 'pointer' } },
+    h('input', { type: 'checkbox', checked: chosen.has(c.id), onchange: e => { if (e.target.checked) chosen.add(c.id); else chosen.delete(c.id); } }),
+    h('div', { class: 'grow' }, h('div', null, c.name), h('div', { class: 'meta ellipsis' }, trunc(c.data.personality || Bible.text(c) || '(no description)', 80))),
+    c.data.personality ? null : h('span', { class: 'yellow', style: { fontSize: '11px' } }, 'no personality'))));
+  return { el: list, ids: () => [...chosen] };
+}
+async function needCharacters(projectId) {
+  if (Bible.entries(projectId, 'character').length) return true;
+  if (await Modal.confirm({ title: 'No characters yet', body: 'Roleplay uses characters from the bible. Create one now? Give it a personality & voice so it has something to play.', okLabel: 'New character' })) newBibleFlow(projectId, 'character');
+  return false;
+}
+async function newRoleplayFlow(projectId, preselect = []) {
+  if (!projectId) return toast('Open a project first.', 'err');
+  if (!(await needCharacters(projectId))) return;
+  const pick = charPicker(projectId, preselect);
+  const scenario = h('textarea', { rows: 3, placeholder: 'Where and when, what is going on, how the characters know you… (optional)' });
+  const pname = h('input', { type: 'text', value: SETTINGS.rpPersona?.name || 'You', placeholder: 'Your name in the story' });
+  const pdesc = h('textarea', { rows: 2, value: SETTINGS.rpPersona?.description || '', placeholder: 'Who you play (optional)' });
+  const title = h('input', { type: 'text', placeholder: 'Title (optional)' });
+  const m = Modal.open({ title: 'New roleplay', body: h('div', null, field('Characters', pick.el, 'They are played by the AI.'), field('Scenario', scenario), field('You play', pname), pdesc, field('Title', title)),
+    foot: [h('button', { onclick: () => m.close() }, 'Cancel'), h('button', { class: 'primary', onclick: async () => {
+      const ids = pick.ids(); if (!ids.length) return toast('Pick at least one character.', 'err');
+      SETTINGS.rpPersona = { name: pname.value.trim() || 'You', description: pdesc.value.trim() }; await saveSettings();
+      const s = await Roleplay.create(projectId, { characters: ids.map(id => FS.get(id)), scenario: scenario.value.trim(), persona: SETTINGS.rpPersona, title: title.value.trim() });
+      m.close(); SETTINGS.lastSessionId = s.id; saveSettings(); UI.go({ screen: 'chat', id: s.id });
+    } }, 'Start')] });
+}
+async function simulateFlow(projectId, preselect = []) {
+  if (!projectId) return toast('Open a project first.', 'err');
+  if (!(await needCharacters(projectId))) return;
+  const pick = charPicker(projectId, preselect);
+  const scenario = h('textarea', { rows: 3, placeholder: 'e.g. A stranger asks for help forging a cursed blade.' });
+  const turns = h('input', { type: 'number', min: 2, max: 30, value: 8 });
+  const partner = h('input', { type: 'text', placeholder: 'Stranger' });
+  const m = Modal.open({ title: 'Simulate a scene', body: h('div', null, h('div', { class: 'hint' }, 'The AI plays a short scene with the characters, saves the transcript in docs/roleplay, and judges whether each stayed in character.'),
+    field('Characters', pick.el), field('Scenario', scenario), field('Turns', turns), field('Partner (when only one character)', partner, 'Who the character talks to.')),
+    foot: [h('button', { onclick: () => m.close() }, 'Cancel'), h('button', { class: 'primary', onclick: () => {
+      const ids = pick.ids(); if (!ids.length) return toast('Pick at least one character.', 'err');
+      if (!LLM.available()) return toast('The AI text plugin is not available here.', 'err');
+      m.close();
+      const names = ids.map(id => FS.get(id).name);
+      resultModal('Simulation', FS.get(projectId), () => TOOLS.get('roleplay.simulate').run({ characters: names, scenario: scenario.value.trim(), turns: clamp(Number(turns.value) || 8, 2, 30), partner: partner.value.trim() }, userCtx(projectId)), 'Playing the scene… (progress in Jobs)');
+    } }, 'Simulate')] });
+}
+function evaluateChat(s) {
+  if (!LLM.available()) return toast('The AI text plugin is not available here.', 'err');
+  resultModal('Character check', s, () => TOOLS.get('roleplay.evaluate').run({ session: s.id }, userCtx(FS.projectOf(s.id)?.id)), 'Reading the chat…');
+}
 
 // ── settings ────────────────────────────────────────────────────────────────
 SCREENS.settings = {
@@ -2885,7 +3348,8 @@ SCREENS.jobs = {
           h('div', { class: 'row', style: { marginTop: '6px' } },
             j.status === 'running' ? h('button', { class: 'small danger', onclick: () => Jobs.cancel(j.id) }, 'Stop') : null,
             ['interrupted', 'error', 'cancelled'].includes(j.status) && JOB_KINDS[j.kind] ? h('button', { class: 'small', onclick: () => Jobs.resume(j.id) }, 'Resume') : null,
-            j.kind === 'diagnostics' ? h('button', { class: 'small', onclick: () => UI.go({ screen: 'diagnostics' }) }, 'View results') : null)));
+            j.kind === 'diagnostics' ? h('button', { class: 'small', onclick: () => UI.go({ screen: 'diagnostics' }) }, 'View results') : null,
+            j.result?.docId && FS.get(j.result.docId) ? h('button', { class: 'small', onclick: () => openNode(j.result.docId) }, 'Open transcript') : null)));
       }
       list.append(h('button', { onclick: () => Jobs.clearFinished() }, 'Clear finished'));
     };
@@ -3305,6 +3769,8 @@ SCREENS.bible = {
       pers ? h('div', null, h('div', { class: 'row' }, h('div', { class: 'label grow' }, 'Personality & voice'), pers.st), pers.ta) : null,
       h('div', { class: 'label' }, 'Notes'), notes.ta,
       h('div', { class: 'row wrap', style: { marginTop: '10px' } },
+        kind === 'character' && proj ? h('button', { onclick: () => newRoleplayFlow(proj.id, [n.id]) }, 'Roleplay') : null,
+        kind === 'character' && proj ? h('button', { onclick: () => simulateFlow(proj.id, [n.id]) }, 'Test in a scene') : null,
         kind === 'character' ? h('button', { class: 'primary', onclick: () => openStudio(proj?.id, { prompt: `A detailed digital painting. A full-body portrait of [${n.name}] standing in a neutral studio setting with soft lighting. It's a world-class masterpiece with impeccable attention to detail.` }) }, 'Try in studio') : null,
         h('button', { onclick: () => askAssistant(proj?.id || anyProjectId(), SCREENS.bible.context(v)) }, 'Ask assistant'),
         h('button', { onclick: () => itemMenu(n) }, '⋯ More')));
@@ -3361,12 +3827,13 @@ function pickImagesModal(projectId, cb) {
   m = Modal.open({ title: 'Pick images', wide: true, body: pool.length ? h('div', null, h('div', { class: 'hint', style: { marginTop: 0 } }, 'Saved images first, then generations.'), grid) : h('div', { class: 'empty' }, 'No images in this project yet.'),
     foot: [h('button', { onclick: () => m.close() }, 'Cancel'), btn] });
 }
-function resultModal(title, n, work) {
-  const body = h('div', null, h('div', { class: 'status-line' }, h('span', { class: 'spin' }), 'Looking at the image…'));
+function resultModal(title, n, work, busyLabel = 'Looking at the image…') {
+  const body = h('div', null, h('div', { class: 'status-line' }, h('span', { class: 'spin' }), busyLabel));
   const m = Modal.open({ title, body });
   work().then(res => {
     body.innerHTML = '';
-    body.append(h('div', { class: 'mono-pre', style: { lineHeight: 1.45, fontSize: '12px' } }, res.summary), ...stepExtras({ id: n.id }, { result: { ...res, data: { ...(res.data || {}), images: null } } }));
+    body.append(h('div', { class: 'mono-pre', style: { lineHeight: 1.45, fontSize: '12px' } }, res.summary),
+      res.open && res.open !== n.id && FS.get(res.open) ? h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { class: 'small', onclick: () => { m.close(); openNode(res.open); } }, 'Open ' + trunc(FS.get(res.open).name, 30))) : '', ...stepExtras({ id: n.id }, { result: { ...res, data: { ...(res.data || {}), images: null } } }));
   }).catch(e => { body.innerHTML = ''; body.append(h('div', { class: 'red' }, e.message || String(e))); });
   return m;
 }
