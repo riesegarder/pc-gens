@@ -208,7 +208,7 @@ details.box > .in { padding: 0 10px 10px; }
 // ════════════════════════════════════════════════════════════════════════════
 // Studio — AI workspace for Perchance. Files, assistant, permissions, images, vision.
 // ════════════════════════════════════════════════════════════════════════════
-const APP_VERSION = '0.5.1';
+const APP_VERSION = '0.5.2';
 
 // ── utils ───────────────────────────────────────────────────────────────────
 const $ = (s, r = document) => r.querySelector(s);
@@ -3158,7 +3158,12 @@ function branchSwitch(session, m) {
   const go = async d => { if (busy) return; const t = sibs[clamp(i + d, 0, sibs.length - 1)]; if (t.id === m.id) return; await Chat.setActive(session, t); chatView?.renderAll(); };
   return h('span', { class: 'branch' }, h('button', { class: 'ghost small', disabled: busy || i === 0, onclick: () => go(-1) }, '‹'), `${i + 1}/${sibs.length}`, h('button', { class: 'ghost small', disabled: busy || i === sibs.length - 1, onclick: () => go(1) }, '›'));
 }
-function copyText(t) { (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast('Copied'), () => { Modal.open({ title: 'Copy', body: h('textarea', { rows: 10, value: t }) }); }); }
+function copyText(t, done = 'Copied') {
+  // the clipboard API can be blocked inside Perchance's iframe: fall back to execCommand, then to a box to copy by hand
+  const legacy = () => { const ta = h('textarea', { value: t, style: { position: 'fixed', top: '0', left: '0', opacity: '0' } }); document.body.append(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { } ta.remove(); return ok; };
+  const manual = () => { const ta = h('textarea', { rows: 12, value: t, readonly: true }); Modal.open({ title: 'Copy this text', body: [h('div', { class: 'hint' }, 'Copying was blocked here. Long-press the text, Select all, Copy.'), ta] }); setTimeout(() => { ta.focus(); ta.select(); }, 50); };
+  (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast(done), () => { if (legacy()) toast(done); else manual(); });
+}
 function renderUserMsg(session, m) {
   const busy = Engine.isRunning(session.id);
   const menu = () => Modal.menu('Message', [
@@ -3804,6 +3809,19 @@ SCREENS.jobs = {
   },
 };
 
+function diagReport(j) {
+  const res = j.state.results || [], total = DIAG_CASES.length, pass = res.filter(r => r.pass).length;
+  const lines = [`Studio diagnostics · v${APP_VERSION} · ${new Date(j.updated || Date.now()).toLocaleString()}`, `${pass} / ${total} passed · ${res.length} of ${total} run · ${j.status}`, ''];
+  for (const r of res) {
+    lines.push(`${r.pass ? '✓' : '✗'} ${r.name} | ${r.parsed} | ${(r.ms / 1000).toFixed(1)}s${r.retries ? ` | ${r.retries} retries` : ''}`);
+    if (r.pass) continue;
+    lines.push(`  User: ${r.user}`);
+    if (r.steps?.length) lines.push(`  Looked up first: ${r.steps.join(' ; ')}`);
+    if (r.err) lines.push(`  Error: ${r.err}`);
+    lines.push('  Output:', (r.raw ? trunc(r.raw, 2000) : '(empty)').replace(/^/gm, '    '));
+  }
+  return lines.join('\n');
+}
 // ── diagnostics ─────────────────────────────────────────────────────────────
 SCREENS.diagnostics = {
   title() { return { t1: 'Diagnostics', t2: 'Tool-call test with the real model' }; },
@@ -3819,7 +3837,8 @@ SCREENS.diagnostics = {
       out.append(h('div', { class: 'row', style: { margin: '10px 0' } }, h('b', { style: { whiteSpace: 'nowrap' } }, `${pass} / ${total} passed`), h('span', { class: 'dim' }, ` · ${res.length} of ${total} run · ${j.status}${running ? '' : ' · ' + fmtAgo(j.updated)}`),
         running ? h('span', { class: 'spin' }) : null, h('span', { class: 'spacer' }),
         running ? h('button', { class: 'small danger', onclick: () => Jobs.cancel(j.id) }, 'Stop') : null,
-        !running && res.length < total && JOB_KINDS.diagnostics ? h('button', { class: 'small', onclick: () => Jobs.resume(j.id) }, `Run the other ${total - res.length}`) : null));
+        !running && res.length < total && JOB_KINDS.diagnostics ? h('button', { class: 'small', onclick: () => Jobs.resume(j.id) }, `Run the other ${total - res.length}`) : null,
+        res.length ? h('button', { class: 'small', onclick: () => copyText(diagReport(j), 'Copied the results') }, 'Copy results') : null));
       for (const r of res) out.append(h('div', { class: 'tcard' },
         h('div', { class: 'tcard-head', onclick: e => e.currentTarget.parentNode.classList.toggle('open') }, h('span', { class: r.pass ? 'st-ok' : 'st-err' }, r.pass ? '✓' : '✗'), h('span', { class: 'nm' }, r.name), h('span', { class: 'ds' }, r.parsed), h('span', { class: 'dim' }, (r.retries ? `↻${r.retries} ` : '') + (r.ms / 1000).toFixed(1) + 's')),
         h('div', { class: 'tcard-body' }, h('div', { class: 'label', style: { marginTop: 0 } }, 'User'), h('pre', null, r.user), r.steps?.length ? [h('div', { class: 'label' }, 'Looked up first (answered with made-up results)'), h('pre', null, r.steps.join('\n'))] : null, h('div', { class: 'label' }, r.steps?.length ? 'Final model output' : 'Raw model output'), h('pre', null, r.err ? 'ERROR: ' + r.err + (r.raw ? '\n\n' + r.raw : '') : r.raw || '(empty)'))));
