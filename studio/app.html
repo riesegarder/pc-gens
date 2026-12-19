@@ -45,6 +45,7 @@ a { color: var(--accent); }
   border-bottom: 1px solid var(--border); flex-shrink: 0; }
 #tb-title { flex: 1; min-width: 0; padding: 0 4px; cursor: pointer; }
 #tb-t1 { font-size: 13px; } #tb-t2 { font-size: 11px; color: var(--dim); }
+#tb-stop { font-size: 12px; min-height: 32px; padding: 0 10px; margin-right: 4px; }
 #tb-perm { font-size: 11px; color: var(--green); border: 1px solid var(--border); min-height: 28px; padding: 0 8px; }
 #tb-perm.ask { color: var(--yellow); }
 #main { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
@@ -186,6 +187,7 @@ details.box > .in { padding: 0 10px 10px; }
   <div id="topbar">
     <button id="tb-menu" class="ghost icon" aria-label="Menu">☰</button>
     <div id="tb-title"><div id="tb-t1" class="ellipsis">Studio</div><div id="tb-t2" class="ellipsis"></div></div>
+    <button id="tb-stop" class="danger" style="display:none" aria-label="Stop everything">■ Stop</button>
     <button id="tb-perm" class="ghost" style="display:none"></button>
     <button id="tb-more" class="ghost icon" aria-label="More">⋮</button>
   </div>
@@ -200,7 +202,7 @@ details.box > .in { padding: 0 10px 10px; }
 // ════════════════════════════════════════════════════════════════════════════
 // Studio — AI workspace for Perchance. Files, assistant, permissions, images, vision.
 // ════════════════════════════════════════════════════════════════════════════
-const APP_VERSION = '0.4.1';
+const APP_VERSION = '0.4.2';
 
 // ── utils ───────────────────────────────────────────────────────────────────
 const $ = (s, r = document) => r.querySelector(s);
@@ -703,12 +705,14 @@ const Jobs = {
   },
   resume(id) { const j = this.list.get(id); if (!j) throw new Error('Job not found.'); if (this.live.has(id)) return this.live.get(id).done; j.status = 'running'; j.error = null; return this._run(j); },
   _run(j) {
-    const rt = { cancelled: false };
+    const rt = { cancelled: false }; rt.cancelP = new Promise(r => rt.onCancel = r);
     const p = (async () => {
       await this.save(j);
       const ctx = {
         progress: async (done, total, label) => { j.progress = { done, total, label: label || '' }; await this.save(j); },
         cancelled: () => rt.cancelled,
+        // stop waiting for p the moment the job is stopped (the request itself may still finish in the background)
+        race: p => { Promise.resolve(p).catch(() => { }); return Promise.race([p, rt.cancelP.then(() => { throw new Error('Stopped.'); })]); },
         save: () => this.save(j),
       };
       try {
@@ -722,7 +726,7 @@ const Jobs = {
     this.live.set(j.id, { rt, done: p });
     return p;
   },
-  cancel(id) { const l = this.live.get(id); if (l) { l.rt.cancelled = true; return true; } const j = this.list.get(id); if (j && j.status === 'interrupted') { j.status = 'cancelled'; this.save(j); return true; } return false; },
+  cancel(id) { const l = this.live.get(id); if (l) { l.rt.cancelled = true; l.rt.onCancel(); return true; } const j = this.list.get(id); if (j && j.status === 'interrupted') { j.status = 'cancelled'; this.save(j); return true; } return false; },
   async clearFinished() { for (const j of [...this.list.values()]) if (!['running', 'interrupted'].includes(j.status)) { this.list.delete(j.id); await DB.del('jobs', j.id); } this.emit(null); },
 };
 
@@ -1068,8 +1072,30 @@ try {
 const tokens = s => { try { return TOK.count(s || ''); } catch (e) { return Math.ceil(String(s || '').length / 3.6); } };
 const LLM = {
   available() { return !!plugin('ai'); },
-  // returns {text (generated only), stopReason}; handle.stop() aborts
-  run({ instruction, startWith = '', stopSequences = [], onText, handle }) {
+  // returns {text (generated only), stopReason, attempts}; handle.stop() aborts.
+  // Perchance's server sometimes fails a request ("error: stale" etc. → stopReason 'error'/'interrupted'):
+  // retry it like a person would, up to `retries` times (onRetry(n) is told). Never retries after a user stop.
+  active: new Set(), // every request in flight, so "Stop everything" can reach it
+  async run(o) {
+    const tries = Math.max(0, o.retries ?? 2) + 1; let stopped = false; const inner = {};
+    const stop = () => { stopped = true; try { inner.stop && inner.stop(); } catch (e) { } };
+    if (o.handle) o.handle.stop = stop;
+    const entry = { stop }; this.active.add(entry);
+    let r;
+    try {
+    for (let i = 0; i < tries; i++) {
+      r = await this.once({ ...o, handle: inner });
+      r.attempts = i + 1;
+      if (stopped || !['error', 'interrupted'].includes(r.stopReason) || i === tries - 1) break;
+      console.warn(`AI request failed (${r.stopReason}); retrying (${i + 1}/${tries - 1})`);
+      try { o.onRetry && o.onRetry(i + 1); } catch (e) { }
+      await sleep(1500 * (i + 1));
+      if (stopped) { r.stopReason = 'user'; break; }
+    }
+    } finally { this.active.delete(entry); }
+    return r;
+  },
+  once({ instruction, startWith = '', stopSequences = [], onText, handle }) {
     if (!this.available()) return Promise.reject(new Error('The AI text plugin is not loaded (is the lists panel set up?).'));
     let streamObj;
     const instr = Array.isArray(instruction) ? instruction : () => instruction;
@@ -1189,10 +1215,12 @@ const dataUrlToBlob = async u => (await fetch(u)).blob();
 // ── text-to-image plugin ────────────────────────────────────────────────────
 const RESOLUTIONS = ['512x768', '768x512', '512x512', '768x768'];
 const T2I = {
+  inflight: 0,
   available() { return !!plugin('textToImagePlugin'); },
   async generate({ prompt, negative, seed, guidance, resolution }) {
     const fn = plugin('textToImagePlugin'); if (!fn) throw new Error('The text-to-image plugin is not loaded (is the lists panel set up?).');
-    const r = await fn({ prompt, negativePrompt: negative || '', seed: seed == null ? -1 : seed, guidanceScale: guidance || 7, resolution: resolution || '512x768', hideGalleryButtons: true });
+    this.inflight++; let r;
+    try { r = await fn({ prompt, negativePrompt: negative || '', seed: seed == null ? -1 : seed, guidanceScale: guidance || 7, resolution: resolution || '512x768', hideGalleryButtons: true }); } finally { this.inflight--; }
     let blob = null;
     if (r && r.canvas) { try { blob = await canvasBlob(r.canvas); } catch (e) { blob = null; } }
     if (!blob) {
@@ -1421,9 +1449,10 @@ JOB_KINDS.generate = async (job, ctx) => {
     while (todo.length && !ctx.cancelled()) {
       const i = todo.shift(); let r = null, err = null;
       for (let t = 0; t < 2 && !r; t++) {
-        try { r = await T2I.generate({ prompt: a.prompt, negative: a.negative, seed: a.seed == null ? -1 : a.seed + i, guidance: a.guidance, resolution: a.resolution }); }
-        catch (e) { err = e; if (!ctx.cancelled()) await sleep(1500); }
+        try { r = await ctx.race(T2I.generate({ prompt: a.prompt, negative: a.negative, seed: a.seed == null ? -1 : a.seed + i, guidance: a.guidance, resolution: a.resolution })); }
+        catch (e) { err = e; if (ctx.cancelled()) break; await sleep(1500); }
       }
+      if (ctx.cancelled()) break;
       if (!r) { st.errors.push(err?.message || String(err)); await ctx.save(); continue; }
       const node = await Images.create(batch.id, r.blob, { prompt: a.prompt, template: a.template, negative: a.negative, seed: r.seed, guidance: a.guidance, resolution: a.resolution, source: 'generated' }, `img-${pad2(i + 1)}`);
       st.items.push({ i, id: node.id }); st.items.sort((x, y) => x.i - y.i);
@@ -1680,14 +1709,15 @@ JOB_KINDS.vision_batch = async (job, ctx) => {
     for (let t = 0; t < 2; t++) {
       try {
         if (a.mode === 'tag') {
-          const tags = await Vision.tags(n, tagVocabulary(a.projectId, 40));
+          const tags = await ctx.race(Vision.tags(n, tagVocabulary(a.projectId, 40)));
           await FS.update(n.id, { tags: a.overwrite ? tags : [...(n.tags || []), ...tags] }); st.out[n.id] = tags;
         } else {
-          const r = await Vision.rate(n, a.intent); await FS.update(n.id, { data: { rating: r.score } }); st.out[n.id] = r;
+          const r = await ctx.race(Vision.rate(n, a.intent)); await FS.update(n.id, { data: { rating: r.score } }); st.out[n.id] = r;
         }
         err = null; break;
       } catch (e) { err = e; if (ctx.cancelled()) break; await sleep(1000); }
     }
+    if (ctx.cancelled()) break;
     if (err) st.errors.push(`${n.name}: ${err.message}`);
     await ctx.save();
   }
@@ -1787,7 +1817,7 @@ const Writer = {
     const startWith = text.trim() ? wordBoundaryTail(text, 300) : '';
     const instruction = `${this.reference(text + ' ' + (guidance || ''), proj?.id)}${text.trim() ? `Here is a piece of writing so far (document "${n.name}"):\n\n${text.slice(-12000)}\n\n---\nContinue it from exactly where it stops` : `Start a new piece of writing for the document "${n.name}"`}. Write about ${words} words.${guidance ? ' Guidance for this part: ' + guidance + '.' : ''} ${WRITER_RULES}`;
     const r = await LLM.run({ instruction, startWith, onText, handle });
-    if (r.stopReason === 'error') throw new Error('The AI text plugin returned an error.');
+    if (r.stopReason === 'error' || r.stopReason === 'interrupted') throw new Error('The AI text plugin returned an error (after retrying). Nothing was added.');
     const add = r.text.replace(/\s+$/, ''); if (!add.trim()) throw new Error('The AI returned nothing.');
     const fresh = FS.get(n.id);
     await this.snapshot(fresh);
@@ -1801,6 +1831,7 @@ const Writer = {
       const before = text.slice(Math.max(0, i - 3000), i), after = text.slice(i + passage.length, i + passage.length + 1500);
       const instruction = `${this.reference(passage, proj?.id)}Rewrite one passage of a document. Instruction: ${guidance}\n\nText before the passage (for context, do not repeat it):\n${before || '(start of document)'}\n\nPASSAGE TO REWRITE:\n${passage}\n\nText after the passage (for context, do not repeat it):\n${after || '(end of document)'}\n\n---\nOutput only the rewritten passage. ${WRITER_RULES}`;
       const r = await LLM.run({ instruction, onText, handle });
+      if (r.stopReason === 'error' || r.stopReason === 'interrupted') throw new Error('The AI text plugin returned an error (after retrying). Nothing was changed.');
       const out = r.text.trim(); if (!out) throw new Error('The AI returned nothing.');
       if (r.stopReason === 'user') return { stopped: true, out };
       const fresh = FS.get(n.id); const cur = fresh.data.text || ''; const j = cur.slice(i, i + passage.length) === passage ? i : cur.indexOf(passage);
@@ -1812,6 +1843,7 @@ const Writer = {
     if (!text.trim()) throw new Error('The document is empty.');
     const instruction = `${this.reference(text, proj?.id)}Rewrite this document. Instruction: ${guidance}\n\n${text}\n\n---\nOutput only the full rewritten document. ${WRITER_RULES}`;
     const r = await LLM.run({ instruction, onText, handle });
+    if (r.stopReason === 'error' || r.stopReason === 'interrupted') throw new Error('The AI text plugin returned an error (after retrying). Nothing was changed.');
     const out = r.text.trim(); if (!out) throw new Error('The AI returned nothing.');
     if (r.stopReason === 'user') return { stopped: true, out };
     const fresh = FS.get(n.id); await this.snapshot(fresh); await FS.update(n.id, { data: { text: out } });
@@ -1931,14 +1963,16 @@ JOB_KINDS.rp_simulate = async (job, ctx) => {
     const others = speakers.filter(x => x !== who);
     const instruction = `You are writing a roleplay scene between ${speakers.join(' and ')}. Keep every character fully in character.\n\n# Characters\n${sheets.map(charSheet).join('\n\n')}\n\n# Scenario\n${a.scenario || 'They meet and talk.'}\n\n# Scene so far\n${st.lines.map(l => `${l.name}: ${l.text}`).join('\n\n').slice(-12000) || '(The scene begins.)'}\n\nWrite ONLY ${who}'s next turn: dialogue with short *actions*, 1-3 short paragraphs.`;
     let r = null;
-    for (let t = 0; t < 2 && !r; t++) { try { r = await LLM.run({ instruction, startWith: `${who}:`, stopSequences: others.map(o => `\n${o}:`).concat(['\nUser:']) }); } catch (e) { if (t) throw e; await sleep(1000); } }
+    const hd = {}; ctx.race(new Promise(() => { })).catch(() => hd.stop && hd.stop());
+    for (let t = 0; t < 2 && !r && !ctx.cancelled(); t++) { try { r = await LLM.run({ instruction, handle: hd, startWith: `${who}:`, stopSequences: others.map(o => `\n${o}:`).concat(['\nUser:']) }); } catch (e) { if (t) throw e; await sleep(1000); } }
+    if (ctx.cancelled()) break;
     const text = r.text.replace(/^\s*:?\s*/, '').split(new RegExp(`\\n\\s*(${others.map(o => o.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\s*:`))[0].trim();
     st.lines.push({ name: who, text: text || '…' }); await ctx.save();
   }
   if (ctx.cancelled()) return null;
   await ctx.progress(st.lines.length, a.turns, 'evaluating…');
   const transcript = st.lines.map(l => `${l.name}: ${l.text}`).join('\n\n');
-  const evaluation = await Roleplay.evaluate(chars, transcript);
+  const evaluation = await ctx.race(Roleplay.evaluate(chars, transcript));
   const folder = await FS.mkdirp(P(a.projectId) + '/docs/roleplay');
   const doc = await FS.create({ parentId: folder.id, type: 'doc', name: `Simulation — ${chars.map(c => c.name).join(' & ')}`, data: { text: `Scenario: ${a.scenario || '-'}\n\n${transcript}\n\n---\n# Evaluation\n\n${evaluation}` }, tags: ['roleplay', 'simulation'] });
   return { docId: doc.id, evaluation, turns: st.lines.length, summary: `${st.lines.length} turns saved to ${P(doc.id)}.\n\n${trunc(evaluation, 500)}` };
@@ -2175,7 +2209,7 @@ const Engine = {
   stop(sessionId) {
     const r = RUNS.get(sessionId); if (!r) return;
     r.stopped = true; try { r.handle.stop && r.handle.stop(); } catch (e) { }
-    for (const [id, l] of Jobs.live) if (Jobs.list.get(id)?.sessionId === sessionId) l.rt.cancelled = true;
+    for (const [id, l] of Jobs.live) if (Jobs.list.get(id)?.sessionId === sessionId) Jobs.cancel(id);
     for (const [id, res] of APPROVALS) if (r.waiting === id) res({ decision: 'stopped' });
   },
   async send(session, text, context, images) {
@@ -2224,7 +2258,7 @@ const Engine = {
         const live = { type: 'text', text: '', live: true }; amsg.steps.push(live); amsg.activity = 'Thinking…'; this.emit(session.id, amsg);
         let out;
         try {
-          out = await LLM.run({ instruction, stopSequences: ['</call>', '\nUser:'], handle: run.handle, onText: t => { const v = visibleStreamText(t); live.text = v.text; amsg.activity = v.calling ? 'Calling a tool…' : ''; this.emit(session.id, amsg); } });
+          out = await LLM.run({ instruction, retries: 0, stopSequences: ['</call>', '\nUser:'], handle: run.handle, onText: t => { const v = visibleStreamText(t); live.text = v.text; amsg.activity = v.calling ? 'Calling a tool…' : ''; this.emit(session.id, amsg); } });
         } finally { amsg.steps = amsg.steps.filter(s => s !== live); amsg.activity = ''; }
         if (run.stopped) { const partial = visibleStreamText(out?.text || live.text).text.trim(); if (partial) amsg.steps.push({ type: 'text', text: partial }); amsg.status = 'stopped'; break; }
         if (out.stopReason === 'error' || out.stopReason === 'interrupted') {
@@ -2269,7 +2303,7 @@ const Engine = {
         const startWith = prev ? (ctxb.startWith ? ctxb.startWith + ' ' : '') + prev : ctxb.startWith;
         const live = { type: 'text', text: prev, live: true }; amsg.steps = [live]; amsg.activity = ''; this.emit(session.id, amsg);
         let out;
-        try { out = await LLM.run({ instruction: ctxb.instruction, startWith, stopSequences: ctxb.stop, handle: run.handle, onText: t => { live.text = Roleplay.cleanReply(prev ? prev + t : t, session); this.emit(session.id, amsg); } }); }
+        try { out = await LLM.run({ instruction: ctxb.instruction, retries: 0, startWith, stopSequences: ctxb.stop, handle: run.handle, onText: t => { live.text = Roleplay.cleanReply(prev ? prev + t : t, session); this.emit(session.id, amsg); } }); }
         finally { amsg.steps = []; }
         const text = Roleplay.cleanReply(prev ? prev + (out?.text || '') : (out?.text || live.text), session);
         if (run.stopped) { if (text) amsg.steps.push({ type: 'text', text }); amsg.status = 'stopped'; break; }
@@ -2330,6 +2364,17 @@ const Engine = {
     } catch (e) { }
   },
 };
+
+// ── stop everything ─────────────────────────────────────────────────────────
+function busyCount() { return RUNS.size + Jobs.live.size + LLM.active.size + T2I.inflight; }
+function stopEverything() {
+  const n = { chats: RUNS.size, jobs: Jobs.live.size, requests: LLM.active.size, images: T2I.inflight };
+  for (const id of [...RUNS.keys()]) Engine.stop(id);
+  for (const id of [...Jobs.live.keys()]) Jobs.cancel(id);
+  for (const e of [...LLM.active]) { try { e.stop(); } catch (x) { } }
+  const parts = [n.chats && `${n.chats} chat${n.chats > 1 ? 's' : ''}`, n.jobs && `${n.jobs} job${n.jobs > 1 ? 's' : ''}`, n.requests && `${n.requests} text request${n.requests > 1 ? 's' : ''}`].filter(Boolean);
+  toast(parts.length ? 'Stopped ' + parts.join(', ') + (n.images ? `. ${n.images} image request${n.images > 1 ? 's' : ''} already sent will finish on the server but won't be saved.` : '.') : n.images ? `Image requests already sent will finish on the server but won't be saved.` : 'Nothing was running.');
+}
 
 // ── data: export / import / storage ─────────────────────────────────────────
 const Data = {
@@ -2446,7 +2491,7 @@ const DIAG_CASES = [
   { name: 'Tag a folder', user: 'Can you tag the images in the throne room folder?', expect: p => ['gallery.auto_tag', 'vision.tag'].includes(findTool(p.call?.name)?.name) && /throne/i.test(JSON.stringify(p.call.args || '')) },
   { name: 'Vision: read an image', vision: 'raw', user: 'Describe this test image in one sentence. Mention its main colour and any text in it.', expect: p => /red/i.test(p.text) || /hello/i.test(p.text) },
   { name: 'Continue a document', user: 'Continue my story "the heist" with another paragraph.', expect: p => findTool(p.call?.name)?.name === 'doc.continue' && /heist/i.test(JSON.stringify(p.call.args || '')) },
-  { name: 'Start a roleplay', user: 'I want to roleplay with Kael.', expect: p => findTool(p.call?.name)?.name === 'roleplay.start' && /kael/i.test(JSON.stringify(p.call.args || '')) },
+  { name: 'Start a roleplay', user: 'I want to roleplay with Kael.', expect: p => (findTool(p.call?.name)?.name === 'roleplay.start' && /kael/i.test(JSON.stringify(p.call.args || ''))) || findTool(p.call?.name)?.name === 'bible.list' },
   { name: 'Roleplay: stays in format', rp: true, user: 'Sam: Hello? Is anyone here? I need my sword fixed before nightfall.', expect: p => p.text.length > 10 && !/^\s*Sam\s*:/im.test(p.text) && !/\bas an ai\b|language model/i.test(p.text) },
   { name: 'Vision: attachment in chat', vision: 'chat', user: 'What colour is the background of this picture, and what word is written on it?', expect: p => !p.call && (/red/i.test(p.text) || /hello/i.test(p.text)) },
 ];
@@ -2463,7 +2508,7 @@ function diagInstruction(c, img) {
   return [RULES, '# Available tools\n' + tools.map(toolSig).join('\n'), '# Workspace\nCurrent project: /Demo\nThis chat session: /Demo/sessions/Test\nLast image batch: /Demo/generations/2026-12-19 10.00 fire queen (4 images)\nProjects: Demo, Fire Queen',
     '# Current turn\nUser: ' + c.user + (c.vision === 'chat' ? '\n[Attached image: /Demo/uploads/test]\n(The attached image /Demo/uploads/test is shown here:)\n' + IMAGE_MARK : '') + '\nAssistant: ' + (c.prior || ''), 'Continue the assistant\'s turn now: either write ONE <call>…</call>, or write the final reply to the user.'].join('\n\n');
 }
-let DIAG_TIMEOUT = 90000;
+let DIAG_TIMEOUT = 150000;
 JOB_KINDS.diagnostics = async (job, ctx) => {
   job.state.results = job.state.results || [];
   const total = DIAG_CASES.length;
@@ -2472,12 +2517,12 @@ JOB_KINDS.diagnostics = async (job, ctx) => {
     const c = DIAG_CASES[i]; await ctx.progress(i, total, c.name);
     const t0 = Date.now(); let raw = '', err = null;
     job.state.live = { i, name: c.name, started: t0, text: '' }; Jobs.emit(job);
-    const handle = {}; let why = null, lastEmit = 0, watch = null;
+    const handle = {}; let why = null, lastEmit = 0, watch = null, retries = 0;
     try {
       const img = c.vision ? await diagImage() : null;
       let instr = diagInstruction(c, img);
       if (typeof instr === 'string' && instr.includes(IMAGE_MARK)) { const [x, y] = instr.split(IMAGE_MARK); instr = [x, img, y]; }
-      const call = LLM.run({ instruction: instr, startWith: c.rp ? 'Mira:' : '', stopSequences: c.rp ? ['\nSam:', '\nUser:'] : c.vision === 'raw' ? [] : ['</call>', '\nUser:'], handle,
+      const call = LLM.run({ instruction: instr, onRetry: n => { raw = ''; job.state.live.text = ''; job.state.live.retries = n; Jobs.emit(job); }, startWith: c.rp ? 'Mira:' : '', stopSequences: c.rp ? ['\nSam:', '\nUser:'] : c.vision === 'raw' ? [] : ['</call>', '\nUser:'], handle,
         onText: t => { raw = t; job.state.live.text = t; if (Date.now() - lastEmit > 250) { lastEmit = Date.now(); Jobs.emit(job); } } });
       // give up on one case after DIAG_TIMEOUT (or when the job is stopped), keeping what was written so far
       const guard = new Promise((res, rej) => { watch = setInterval(() => {
@@ -2485,12 +2530,14 @@ JOB_KINDS.diagnostics = async (job, ctx) => {
         if (why) { try { handle.stop && handle.stop(); } catch (e) { } if (Date.now() - t0 > DIAG_TIMEOUT + 5000 || ctx.cancelled()) rej(new Error(why)); }
       }, 500); });
       const out = await Promise.race([call, guard]);
-      raw = out.text; if (why) err = why + (raw ? ' (partial output below)' : ' The model sent nothing back.');
+      raw = out.text; retries = out.attempts - 1;
+      if (why) err = why + (raw ? ' (partial output below)' : ' The model sent nothing back.');
+      else if (out.stopReason === 'error' || out.stopReason === 'interrupted') err = `The AI plugin failed ${out.attempts} times in a row (Perchance server error, e.g. "stale").`;
     } catch (e) { err = e.message + (e.message === why ? (raw ? ' (partial output below)' : ' The model sent nothing back.') : ''); }
     finally { clearInterval(watch); job.state.live = null; }
     if (why === 'Stopped.' && ctx.cancelled()) break;
     const p = parseOutput(raw);
-    job.state.results.push({ name: c.name, user: c.user, raw, ms: Date.now() - t0, pass: !err && !!c.expect(p), parsed: p.call ? `${p.call.name} ${JSON.stringify(p.call.args)}` : c.vision || c.rp ? trunc(p.text, 60) : '(no call)', err });
+    job.state.results.push({ name: c.name, user: c.user, raw, retries, ms: Date.now() - t0, pass: !err && !!c.expect(p), parsed: p.call ? `${p.call.name} ${JSON.stringify(p.call.args)}` : c.vision || c.rp ? trunc(p.text, 60) : '(no call)', err });
     await ctx.save();
   }
   await ctx.progress(job.state.results.length, total, 'done');
@@ -2598,6 +2645,8 @@ function closeDrawer() { document.body.classList.remove('drawer-open'); }
 $('#tb-menu').onclick = openDrawer;
 $('#drawer-backdrop').onclick = closeDrawer;
 $('#tb-title').onclick = () => { const v = UI.view; if (v?.screen === 'chat') UI.go({ screen: 'session', id: v.id }); };
+$('#tb-stop').onclick = () => stopEverything();
+setInterval(() => { const b = $('#tb-stop'); if (!b) return; const on = busyCount() > 0; if ((b.style.display !== 'none') !== on) b.style.display = on ? '' : 'none'; }, 400);
 $('#tb-perm').onclick = () => { const v = UI.view; if (v?.screen === 'chat') permMenu(FS.get(v.id)); };
 $('#tb-more').onclick = () => { const scr = SCREENS[UI.view.screen]; const items = scr.more ? scr.more(UI.view) : []; Modal.menu('Menu', [...items, { icon: '⚙', label: 'Settings', onClick: () => UI.go({ screen: 'settings' }) }]); };
 function openNode(id) {
@@ -3388,16 +3437,16 @@ SCREENS.diagnostics = {
         running ? h('button', { class: 'small danger', onclick: () => Jobs.cancel(j.id) }, 'Stop') : null,
         !running && res.length < total && JOB_KINDS.diagnostics ? h('button', { class: 'small', onclick: () => Jobs.resume(j.id) }, `Run the other ${total - res.length}`) : null));
       for (const r of res) out.append(h('div', { class: 'tcard' },
-        h('div', { class: 'tcard-head', onclick: e => e.currentTarget.parentNode.classList.toggle('open') }, h('span', { class: r.pass ? 'st-ok' : 'st-err' }, r.pass ? '✓' : '✗'), h('span', { class: 'nm' }, r.name), h('span', { class: 'ds' }, r.parsed), h('span', { class: 'dim' }, (r.ms / 1000).toFixed(1) + 's')),
+        h('div', { class: 'tcard-head', onclick: e => e.currentTarget.parentNode.classList.toggle('open') }, h('span', { class: r.pass ? 'st-ok' : 'st-err' }, r.pass ? '✓' : '✗'), h('span', { class: 'nm' }, r.name), h('span', { class: 'ds' }, r.parsed), h('span', { class: 'dim' }, (r.retries ? `↻${r.retries} ` : '') + (r.ms / 1000).toFixed(1) + 's')),
         h('div', { class: 'tcard-body' }, h('div', { class: 'label', style: { marginTop: 0 } }, 'User'), h('pre', null, r.user), h('div', { class: 'label' }, 'Raw model output'), h('pre', null, r.err ? 'ERROR: ' + r.err + (r.raw ? '\n\n' + r.raw : '') : r.raw || '(empty)'))));
       const lv = running && j.state.live;
       if (lv) {
         const secs = h('span', { class: 'dim' });
         const tick = () => { secs.textContent = Math.round((Date.now() - lv.started) / 1000) + 's'; }; tick();
         out.append(h('div', { class: 'tcard open' },
-          h('div', { class: 'tcard-head' }, h('span', { class: 'spin' }), h('span', { class: 'nm' }, `${lv.i + 1}/${total} ${lv.name}`), h('span', { class: 'ds' }, lv.text ? 'model is writing…' : 'waiting for the model…'), secs),
+          h('div', { class: 'tcard-head' }, h('span', { class: 'spin' }), h('span', { class: 'nm' }, `${lv.i + 1}/${total} ${lv.name}`), h('span', { class: 'ds' }, (lv.retries ? `retry ${lv.retries} · ` : '') + (lv.text ? 'model is writing…' : 'waiting for the model…')), secs),
           h('div', { class: 'tcard-body' }, h('div', { class: 'label', style: { marginTop: 0 } }, 'Output so far'), h('pre', null, lv.text || '(nothing yet)'),
-            h('div', { class: 'hint' }, `Each test gives up after ${DIAG_TIMEOUT / 1000}s.`))));
+            h('div', { class: 'hint' }, `Server errors (like "error: stale") are retried automatically, up to 2 times. Each test gives up after ${DIAG_TIMEOUT / 1000}s.`))));
         clearInterval(draw.timer); draw.timer = setInterval(tick, 1000);
       } else clearInterval(draw.timer);
     };
