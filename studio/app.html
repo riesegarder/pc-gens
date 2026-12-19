@@ -208,13 +208,17 @@ details.box > .in { padding: 0 10px 10px; }
 // ════════════════════════════════════════════════════════════════════════════
 // Studio — AI workspace for Perchance. Files, assistant, permissions, images, vision.
 // ════════════════════════════════════════════════════════════════════════════
-const APP_VERSION = '0.5.4';
+const APP_VERSION = '0.5.5';
 
 // ── utils ───────────────────────────────────────────────────────────────────
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// wait before retry n of a failed Perchance request: 1.5s, 3s, 4.5s … at most 15s (there is no retry limit; Stop ends it)
+let BACKOFF_MS = 1500; const backoff = n => Math.min(BACKOFF_MS * n, BACKOFF_MS * 10);
+// sleep that ends early once stop() is true, so Stop never waits out a retry pause
+const sleepUnless = (ms, stop) => new Promise(r => { const t0 = Date.now(); const iv = setInterval(() => { if (stop() || Date.now() - t0 >= ms) { clearInterval(iv); r(); } }, 150); });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function debounce(fn, ms) { let t; const d = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; d.flush = (...a) => { clearTimeout(t); fn(...a); }; return d; }
 function h(tag, attrs, ...kids) {
@@ -351,7 +355,7 @@ const DB = {
 };
 
 // ── settings & key-value ────────────────────────────────────────────────────
-const DEFAULT_SETTINGS = { defaultPermMode: 'auto', budget: 6000, stepLimit: 15, lastSessionId: null,
+const DEFAULT_SETTINGS = { defaultPermMode: 'auto', budget: 6000, lastSessionId: null,
   imgCount: 2, imgGuidance: 7, imgResolution: '512x768', keepBatches: 30, imgParallel: 2, diagParallel: 3 };
 let SETTINGS = { ...DEFAULT_SETTINGS };
 let GRANTS = []; // [{category, scope:'session'|'project'|'global', targetId}]
@@ -1082,10 +1086,10 @@ const LLM = {
   available() { return !!plugin('ai'); },
   // returns {text (generated only), stopReason, attempts}; handle.stop() aborts.
   // Perchance's server sometimes fails a request ("error: stale" etc. → stopReason 'error'/'interrupted'):
-  // retry it like a person would, up to `retries` times (onRetry(n) is told). Never retries after a user stop.
+  // retry it like a person would, until it works (or `retries` times if given; onRetry(n) is told). Never retries after a user stop.
   active: new Set(), // every request in flight, so "Stop everything" can reach it
   async run(o) {
-    const tries = Math.max(0, o.retries ?? 2) + 1; let stopped = false; const inner = {};
+    const tries = o.retries == null ? Infinity : Math.max(0, o.retries) + 1; let stopped = false; const inner = {};
     const stop = () => { stopped = true; try { inner.stop && inner.stop(); } catch (e) { } };
     if (o.handle) o.handle.stop = stop;
     const entry = { stop }; this.active.add(entry);
@@ -1095,9 +1099,9 @@ const LLM = {
       r = await this.once({ ...o, handle: inner });
       r.attempts = i + 1;
       if (stopped || !['error', 'interrupted'].includes(r.stopReason) || i === tries - 1) break;
-      console.warn(`AI request failed (${r.stopReason}); retrying (${i + 1}/${tries - 1})`);
+      console.warn(`AI request failed (${r.stopReason}); retry ${i + 1}`);
       try { o.onRetry && o.onRetry(i + 1); } catch (e) { }
-      await sleep(1500 * (i + 1));
+      await sleepUnless(backoff(i + 1), () => stopped);
       if (stopped) { r.stopReason = 'user'; break; }
     }
     } finally { this.active.delete(entry); }
@@ -1456,9 +1460,9 @@ JOB_KINDS.generate = async (job, ctx) => {
   const worker = async () => {
     while (todo.length && !ctx.cancelled()) {
       const i = todo.shift(); let r = null, err = null;
-      for (let t = 0; t < 2 && !r; t++) {
+      for (let t = 1; !r; t++) { // no retry limit: Perchance usually gets there; Stop ends it
         try { r = await ctx.race(T2I.generate({ prompt: a.prompt, negative: a.negative, seed: a.seed == null ? -1 : a.seed + i, guidance: a.guidance, resolution: a.resolution })); }
-        catch (e) { err = e; if (ctx.cancelled()) break; await sleep(1500); }
+        catch (e) { err = e; if (ctx.cancelled() || !T2I.available()) break; await ctx.progress(st.items.length, a.count, `image ${i + 1} failed; retrying (${t})…`); await sleepUnless(backoff(t), () => ctx.cancelled()); }
       }
       if (ctx.cancelled()) break;
       if (!r) { st.errors.push(err?.message || String(err)); await ctx.save(); continue; }
@@ -2260,9 +2264,9 @@ JOB_KINDS.comic_draw = async (job, ctx) => {
     const worker = async () => {
       while (todo.length && !ctx.cancelled()) {
         const i = todo.shift(); let r = null, err = null;
-        for (let k = 0; k < 2 && !r; k++) {
+        for (let k = 1; !r; k++) { // no retry limit; Stop ends it
           try { r = await ctx.race(T2I.generate({ prompt, negative: '', seed: -1, guidance: SETTINGS.imgGuidance || 7, resolution: res })); }
-          catch (e) { err = e; if (ctx.cancelled()) break; await sleep(1500); }
+          catch (e) { err = e; if (ctx.cancelled() || !T2I.available()) break; await ctx.progress(st.items.length, total, `panel ${tag} failed; retrying (${k})…`); await sleepUnless(backoff(k), () => ctx.cancelled()); }
         }
         if (ctx.cancelled()) break;
         if (!r) { st.errors.push(`${tag}: ${err?.message || err}`); continue; }
@@ -2382,7 +2386,7 @@ Rules:
 - Paths look like /Project/folder/file. You can also pass a plain name; if it matches several things, the result lists the candidates.
 - Relative paths and bare names refer to the current project.
 - If a result says the user declined, do not retry the same action. Ask, or continue without it.
-- If a result starts with "Error", read it, fix the call, and try again (at most twice).
+- If a result starts with "Error", read it, fix the call, and try again.
 - When the task is finished, or no tool is needed, reply to the user normally WITHOUT any <call>, and say briefly what you did.
 
 # Images
@@ -2569,14 +2573,11 @@ const Engine = {
     const save = async () => { await Chat.put(amsg); this.emit(session.id, amsg); };
     amsg.status = 'running'; amsg.error = null; amsg.pause = null; await save();
     let errorRetries = 0, formatRetries = 0;
-    let calls = amsg.steps.filter(s => s.type === 'call').length;
-    const startCalls = calls;
     try {
       while (true) {
         if (run.stopped) { amsg.status = 'stopped'; break; }
         const last = amsg.steps[amsg.steps.length - 1];
         if (last && last.type === 'call' && !last.result) { await this.execCall(session, amsg, last, run, save); continue; }
-        if (calls - startCalls >= (SETTINGS.stepLimit || 15)) { amsg.status = 'paused'; amsg.pause = `Reached the limit of ${SETTINGS.stepLimit} tool calls for one go.`; break; }
         const built = await buildContext(session, amsg, { onActivity: t => { amsg.activity = t; this.emit(session.id, amsg); } });
         const { stats } = built; let instruction = built.instruction;
         if (instruction.includes(IMAGE_MARK)) {
@@ -2593,21 +2594,19 @@ const Engine = {
         } finally { amsg.steps = amsg.steps.filter(s => s !== live); amsg.activity = ''; }
         if (run.stopped) { const partial = visibleStreamText(out?.text || live.text).text.trim(); if (partial) amsg.steps.push({ type: 'text', text: partial }); amsg.status = 'stopped'; break; }
         if (out.stopReason === 'error' || out.stopReason === 'interrupted') {
-          if (errorRetries++ < 2) { amsg.activity = 'Retrying…'; this.emit(session.id, amsg); await sleep(1500); continue; }
-          throw new Error('The AI text plugin returned an error. Tap Continue to try again.');
+          errorRetries++; amsg.activity = `Perchance's AI failed; retrying (${errorRetries})…`; this.emit(session.id, amsg); await sleepUnless(backoff(errorRetries), () => run.stopped); continue;
         }
         const parsed = parseOutput(out.text);
         if (parsed.text) amsg.steps.push({ type: 'text', text: parsed.text });
         if (!parsed.call && !parsed.callError) {
-          if (!parsed.text) { if (errorRetries++ < 1) continue; amsg.steps.push({ type: 'text', text: '(no reply)' }); }
+          if (!parsed.text) { errorRetries++; amsg.activity = `Empty reply; retrying (${errorRetries})…`; this.emit(session.id, amsg); await sleepUnless(backoff(errorRetries), () => run.stopped); continue; }
           amsg.status = 'done'; break;
         }
         if (!parsed.call || !parsed.call.name) {
-          if (formatRetries++ < 1) { amsg.steps.push({ type: 'call', id: uid('s_'), tool: '?', args: {}, raw: parsed.raw, status: 'error', result: { summary: `Error: ${parsed.callError} Write tool calls exactly like <call>fs.list {"path": "/Project"}</call>`, error: true } }); await save(); continue; }
-          amsg.status = 'error'; amsg.error = 'The assistant wrote a tool call the app could not read.'; break;
+          { formatRetries++; amsg.steps.push({ type: 'call', id: uid('s_'), tool: '?', args: {}, raw: parsed.raw, status: 'error', result: { summary: `Error: ${parsed.callError} Write tool calls exactly like <call>fs.list {"path": "/Project"}</call>`, error: true } }); await save(); continue; }
         }
         const step = { type: 'call', id: uid('s_'), tool: parsed.call.name, args: parsed.call.args, raw: parsed.call.raw, status: 'pending', parseError: parsed.callError || null };
-        amsg.steps.push(step); calls++; await save();
+        amsg.steps.push(step); await save();
         await this.execCall(session, amsg, step, run, save);
       }
     } catch (e) { console.error(e); amsg.status = 'error'; amsg.error = e.message || String(e); }
@@ -2640,8 +2639,7 @@ const Engine = {
         if (run.stopped) { if (text) amsg.steps.push({ type: 'text', text }); amsg.status = 'stopped'; break; }
         if (out.stopReason === 'error' || out.stopReason === 'interrupted' || !text) {
           if (prev) amsg.steps.push({ type: 'text', text: prev });
-          if (tries++ < 2) { amsg.activity = 'Retrying…'; this.emit(session.id, amsg); amsg.steps = []; await sleep(1500); continue; }
-          throw new Error(text ? 'The AI text plugin returned an error. Tap Continue to try again.' : 'The AI returned an empty reply. Tap Continue to try again.');
+          tries++; amsg.activity = `${text ? 'Perchance\'s AI failed' : 'Empty reply'}; retrying (${tries})…`; this.emit(session.id, amsg); amsg.steps = []; await sleepUnless(backoff(tries), () => run.stopped); continue;
         }
         amsg.steps.push({ type: 'text', text }); amsg.status = 'done'; break;
       }
@@ -2829,7 +2827,6 @@ const DIAG_LOOKUPS = {
   'comic.read': () => 'Comic "Night Shift": 1 page(s), 4 panels, 0 drawn.\nPage 1 (layout 4): panels 1-4 empty.',
   'gallery.list': () => '- /Demo/throne room/img 1 [image 512x768]\n- /Demo/throne room/img 2 [image 512x768]\n(6 images)',
 };
-const DIAG_MAX_STEPS = 3;
 const DIAG_CASES = [
   { name: 'List the project', user: 'What files are in this project?', expect: p => ['fs.list', 'fs.find'].includes(findTool(p.call?.name)?.name) },
   { name: 'Search', user: 'Find my notes about dragons.', expect: p => findTool(p.call?.name)?.name === 'fs.find' },
@@ -2867,9 +2864,7 @@ function diagInstruction(c, img, prior = c.prior || '') {
   return [RULES, '# Available tools\n' + tools.map(toolSig).join('\n'), '# Workspace\nCurrent project: /Demo\nThis chat session: /Demo/sessions/Test\nLast image batch: /Demo/generations/2026-12-19 10.00 fire queen (4 images)\nProjects: Demo, Fire Queen',
     '# Current turn\nUser: ' + c.user + (c.vision === 'chat' ? '\n[Attached image: /Demo/uploads/test]\n(The attached image /Demo/uploads/test is shown here:)\n' + IMAGE_MARK : '') + '\nAssistant: ' + prior, 'Continue the assistant\'s turn now: either write ONE <call>…</call>, or write the final reply to the user.'].join('\n\n');
 }
-// a test gives up when the model sends nothing new for DIAG_IDLE (requests can wait in Perchance's queue first),
-// or after DIAG_TIMEOUT in all
-let DIAG_IDLE = 90000, DIAG_TIMEOUT = 300000;
+// no time or retry limits: Perchance's AI is sometimes slow or fails a few times but usually gets there; Stop ends a run
 JOB_KINDS.diagnostics = async (job, ctx) => {
   job.state.results = (job.state.results || []).filter(Boolean);
   const total = DIAG_CASES.length, order = n => DIAG_CASES.findIndex(c => c.name === n);
@@ -2880,26 +2875,24 @@ JOB_KINDS.diagnostics = async (job, ctx) => {
   job.state.lives = {}; job.state.live = null;
   const runCase = async i => {
     const c = DIAG_CASES[i];
-    const t0 = Date.now(); let raw = '', err = null, retries = 0, why = null, whyAt = 0, p = null, prior = c.prior || '';
+    const t0 = Date.now(); let raw = '', err = null, retries = 0, why = null, p = null, prior = c.prior || '';
     const steps = []; // look-ups answered with made-up results before the final step
     const multi = !c.plan && !c.rp && c.vision !== 'raw';
     const live = job.state.lives[i] = { i, name: c.name, started: t0, text: '' }; Jobs.emit(job);
-    // one model request, with the per-case timeout (counted from the case's start) and the Stop button
+    // one model request (server errors are retried until it works), ended only by the Stop button
     const askOnce = async instr => {
-      const handle = {}; let lastEmit = 0, watch = null, lastNew = Date.now(); raw = '';
+      const handle = {}; let lastEmit = 0, watch = null; raw = '';
       try {
         const call = LLM.run({ instruction: instr, onRetry: n => { raw = ''; live.text = ''; live.retries = retries + n; Jobs.emit(job); }, startWith: c.rp ? 'Mira:' : c.plan ? Comics.planStart : '', stopSequences: c.rp ? ['\nSam:', '\nUser:'] : c.vision === 'raw' || c.plan ? [] : ['</call>', '\nUser:'], handle,
-          onText: t => { if (t !== raw) lastNew = Date.now(); raw = t; live.text = t; if (Date.now() - lastEmit > 250) { lastEmit = Date.now(); Jobs.emit(job); } } });
+          onText: t => { raw = t; live.text = t; if (Date.now() - lastEmit > 250) { lastEmit = Date.now(); Jobs.emit(job); } } });
         const guard = new Promise((res, rej) => { watch = setInterval(() => {
-          if (!why && ctx.cancelled()) why = 'Stopped.'; else if (!why && Date.now() - lastNew > DIAG_IDLE) { why = `Nothing new from the model for ${DIAG_IDLE / 1000}s.`; whyAt = Date.now(); } else if (!why && Date.now() - t0 > DIAG_TIMEOUT) { why = `Timed out after ${DIAG_TIMEOUT / 1000}s.`; whyAt = Date.now(); }
-          if (why) { try { handle.stop && handle.stop(); } catch (e) { } if ((whyAt && Date.now() - whyAt > 5000) || ctx.cancelled()) rej(new Error(why)); }
+          if (!why && ctx.cancelled()) { why = 'Stopped.'; try { handle.stop && handle.stop(); } catch (e) { } setTimeout(() => rej(new Error(why)), 3000); }
         }, 500); });
         const out = await Promise.race([call, guard]);
         raw = out.text; retries += out.attempts - 1;
-        if (why) return why + (raw ? ' (partial output below)' : ' The model sent nothing back.');
-        if (out.stopReason === 'error' || out.stopReason === 'interrupted') return `The AI plugin failed ${out.attempts} times in a row (Perchance server error, e.g. "stale").`;
+        if (why) return why;
         return null;
-      } catch (e) { return e.message + (e.message === why ? (raw ? ' (partial output below)' : ' The model sent nothing back.') : ''); }
+      } catch (e) { return e.message; }
       finally { clearInterval(watch); }
     };
     try {
@@ -2909,7 +2902,7 @@ JOB_KINDS.diagnostics = async (job, ctx) => {
         if (typeof instr === 'string' && instr.includes(IMAGE_MARK)) { const [x, y] = instr.split(IMAGE_MARK); instr = [x, img, y]; }
         err = await askOnce(instr);
         p = c.plan ? { text: raw } : parseOutput(raw);
-        if (err || !multi || step >= DIAG_MAX_STEPS || !p.call) break;
+        if (err || !multi || !p.call) break;
         if (p.callError || p.call.args === null) { // a real chat answers with the error and lets the model fix its call
           const t = findTool(p.call.name);
           steps.push({ call: `${p.call.name} (bad arguments: ${trunc(p.call.raw || '', 160)})`, raw });
@@ -3760,7 +3753,6 @@ SCREENS.settings = {
   context() { return 'Settings screen'; },
   render(v, main) {
     const budget = h('input', { type: 'number', min: 1500, max: 32000, step: 500, value: SETTINGS.budget, onchange: async () => { SETTINGS.budget = clamp(Number(budget.value) || 6000, 1500, 32000); budget.value = SETTINGS.budget; await saveSettings(); } });
-    const steps = h('input', { type: 'number', min: 1, max: 60, value: SETTINGS.stepLimit, onchange: async () => { SETTINGS.stepLimit = clamp(Number(steps.value) || 15, 1, 60); steps.value = SETTINGS.stepLimit; await saveSettings(); } });
     const grants = h('div');
     const drawGrants = () => { grants.innerHTML = ''; if (!GRANTS.length) { grants.append(h('div', { class: 'hint' }, 'None yet.')); return; } grants.append(h('div', { class: 'list' }, GRANTS.map(g => h('div', { class: 'li' }, h('span', { class: 'grow' }, Perm.describeGrant(g)), h('button', { class: 'small', onclick: async () => { GRANTS = GRANTS.filter(x => x !== g); await saveGrants(); drawGrants(); } }, 'Remove'))))); };
     drawGrants();
@@ -3788,7 +3780,6 @@ SCREENS.settings = {
       field('Remembered "always allow"', grants),
       h('div', { class: 'label' }, 'Assistant'),
       field('Context budget (tokens)', budget, `Perchance recommends up to ${TOK.ideal} tokens. Older messages are summarised to stay under this.`),
-      field('Max tool calls per reply', steps, 'The assistant pauses with a Continue button when it reaches this.'),
       h('div', { class: 'label' }, 'Images'),
       field('Images per generation (default)', numSet('imgCount', 1, 8)),
       field('Guidance (default)', numSet('imgGuidance', 1, 30, 0.5)),
@@ -3878,7 +3869,7 @@ SCREENS.diagnostics = {
             h('div', { class: 'tcard-head', onclick: e => e.currentTarget.parentNode.classList.toggle('open') }, h('span', { class: 'spin' }), h('span', { class: 'nm' }, `${lv.i + 1}/${total} ${lv.name}`), h('span', { class: 'ds' }, (lv.step ? `step ${lv.step} · ` : '') + (lv.retries ? `retry ${lv.retries} · ` : '') + (lv.text ? 'model is writing…' : 'waiting for the model…')), secs),
             h('div', { class: 'tcard-body' }, h('div', { class: 'label', style: { marginTop: 0 } }, 'Output so far'), h('pre', null, lv.text || '(nothing yet)'))));
         }
-        out.append(h('div', { class: 'hint' }, `Server errors (like "error: stale") are retried automatically, up to 2 times. If the model looks something up first, it gets a made-up result and up to ${DIAG_MAX_STEPS - 1} more steps. A test gives up if the model sends nothing new for ${DIAG_IDLE / 1000}s, or after ${DIAG_TIMEOUT / 1000}s in all.`));
+        out.append(h('div', { class: 'hint' }, 'Server errors (like "error: stale") are retried until they work. If the model looks something up first, it gets a made-up result and carries on; a bad call gets the error back. Nothing times out: use Stop if a test is stuck.'));
         draw.timer = setInterval(() => ticks.forEach(f => f()), 1000);
       }
     };
