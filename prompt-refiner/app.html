@@ -2109,11 +2109,12 @@ function base64ToBlob(dataUrl) {
 //  Calls the Perchance text-to-image-plugin via the imported 'textToImagePlugin'
 // ══════════════════════════════════════════════════════════════════════════════
 window.___pr_callT2I = async function(opts) {
-  // textToImagePlugin is brought in by the lists.txt import.
-  // In Perchance, after evaluation, it's available as a function that takes
-  // a prompt or an object of options and returns a result with .dataUrl / .canvas.
-  // We normalise to a dataUrl string.
-  let result = await textToImagePlugin({
+  // textToImagePlugin is brought in by the lists.txt import. The loader injects this
+  // script outside Perchance's with(root) wrapper, so read it from window.root.
+  const t2i = (window.root && typeof window.root.textToImagePlugin === 'function') ? window.root.textToImagePlugin
+    : (typeof window.textToImagePlugin === 'function' ? window.textToImagePlugin : null);
+  if (!t2i) throw new Error('text-to-image-plugin not loaded (check the lists panel)');
+  let result = await t2i({
     prompt:        opts.prompt,
     negativePrompt: opts.negativePrompt || '',
     seed:          opts.seed,

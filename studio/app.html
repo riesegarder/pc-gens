@@ -153,6 +153,32 @@ table.kv td { padding: 5px 4px; border-bottom: 1px solid var(--border); vertical
 .seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; }
 .seg button { border: none; border-radius: 0; min-height: 32px; background: var(--bg2); }
 .seg button.on { background: var(--accent-bg); color: #fff; }
+
+/* images */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; }
+.grid.small { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+.thumb { position: relative; aspect-ratio: 1; background: var(--bg3); border-radius: var(--r); overflow: hidden; cursor: pointer; border: 1px solid var(--border); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb .badge { position: absolute; left: 3px; bottom: 3px; font-size: 10px; background: rgba(0,0,0,.65); padding: 0 4px; border-radius: 2px; color: var(--yellow); }
+.thumb .ck { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,.4); }
+.thumb.sel { outline: 3px solid var(--accent); outline-offset: -3px; }
+.thumb.sel .ck { background: var(--accent); }
+.thumb.missing { display: flex; align-items: center; justify-content: center; color: var(--dim); font-size: 11px; }
+.thumb.pending { display: flex; align-items: center; justify-content: center; }
+img.lthumb { width: 40px; height: 40px; object-fit: cover; border-radius: 2px; flex-shrink: 0; background: var(--bg3); }
+.viewer-img { width: 100%; max-height: 62dvh; object-fit: contain; background: #000; border-radius: var(--r); display: block; touch-action: pan-y; }
+.stars { display: inline-flex; }
+.stars button { min-width: 36px; font-size: 18px; color: var(--dim); background: transparent; border-color: transparent; padding: 0 4px; }
+.stars button.on { color: var(--yellow); }
+details.box { border: 1px solid var(--border); border-radius: var(--r); background: var(--bg2); margin: 8px 0; }
+details.box > summary { padding: 0 10px; cursor: pointer; min-height: 38px; display: flex; align-items: center; color: var(--dim); list-style: none; }
+details.box > summary::-webkit-details-marker { display: none; }
+details.box > summary::before { content: '▸'; margin-right: 8px; }
+details.box[open] > summary::before { content: '▾'; }
+details.box > .in { padding: 0 10px 10px; }
+.pcard { border: 1px solid var(--accent-bg); border-radius: var(--r); padding: 8px; background: #1a2430; margin: 4px 0 6px; }
+.pcard pre { margin: 0 0 6px; white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow-y: auto; font-size: 12px; }
+.issue { font-size: 12px; margin: 3px 0; } .issue.warn { color: var(--yellow); } .issue.err { color: var(--red); } .issue.ok { color: var(--green); }
 </style>
 </head>
 <body>
@@ -172,9 +198,9 @@ table.kv td { padding: 5px 4px; border-bottom: 1px solid var(--border); vertical
 <script>
 'use strict';
 // ════════════════════════════════════════════════════════════════════════════
-// Studio — AI workspace for Perchance. Phase 1: files, assistant, permissions.
+// Studio — AI workspace for Perchance. Files, assistant, permissions, images.
 // ════════════════════════════════════════════════════════════════════════════
-const APP_VERSION = '0.1.1';
+const APP_VERSION = '0.2.0';
 
 // ── utils ───────────────────────────────────────────────────────────────────
 const $ = (s, r = document) => r.querySelector(s);
@@ -317,7 +343,8 @@ const DB = {
 };
 
 // ── settings & key-value ────────────────────────────────────────────────────
-const DEFAULT_SETTINGS = { defaultPermMode: 'auto', budget: 6000, stepLimit: 15, lastSessionId: null };
+const DEFAULT_SETTINGS = { defaultPermMode: 'auto', budget: 6000, stepLimit: 15, lastSessionId: null,
+  imgCount: 2, imgGuidance: 7, imgResolution: '512x768', keepBatches: 30, imgParallel: 2 };
 let SETTINGS = { ...DEFAULT_SETTINGS };
 let GRANTS = []; // [{category, scope:'session'|'project'|'global', targetId}]
 async function loadKV() {
@@ -331,9 +358,12 @@ const saveGrants = () => DB.put('kv', { k: 'grants', v: GRANTS });
 // node: {id, parentId, type, name, created, updated, tags[], data{}, trash?{fromParentId, at}}
 const SYS = { root: 'root', library: 'library', trash: 'trash', profiles: 'lib-profiles', bible: 'lib-bible', prompts: 'lib-prompts' };
 const CONTAINER_TYPES = new Set(['root', 'folder', 'project', 'library', 'trash']);
-const TYPE_ICON = { root: '◇', folder: '▸', project: '◆', library: '▣', trash: '⌫', doc: '≡', session: '✦', profile: '☺' };
-const TYPE_LABEL = { folder: 'folder', project: 'project', library: 'library', trash: 'trash', doc: 'document', session: 'chat session', profile: 'profile' };
-const PROJECT_FOLDERS = ['sessions', 'docs', 'images', 'prompts', 'bible', 'comics'];
+const TYPE_ICON = { root: '◇', folder: '▸', project: '◆', library: '▣', trash: '⌫', doc: '≡', session: '✦', profile: '☺', image: '◩', prompt: '❝', character: '☻', style: '✎', place: '⌂', variable: '$' };
+const TYPE_LABEL = { folder: 'folder', project: 'project', library: 'library', trash: 'trash', doc: 'document', session: 'chat session', profile: 'profile', image: 'image', prompt: 'prompt recipe', character: 'character', style: 'style', place: 'place', variable: 'variable' };
+const PROJECT_FOLDERS = ['sessions', 'docs', 'images', 'prompts', 'bible', 'comics', 'generations'];
+const BIBLE_KINDS = ['character', 'style', 'place', 'variable'];
+const BIBLE_FIELD = { character: 'appearance', style: 'text', place: 'description', variable: 'value' };
+const BIBLE_FIELD_LABEL = { character: 'Appearance (used in image prompts)', style: 'Style text (added to prompts)', place: 'Description', variable: 'Value' };
 
 const FS = {
   nodes: new Map(), kids: new Map(),
@@ -443,9 +473,11 @@ const FS = {
   },
   async purge(id) {
     const all = [this.get(id), ...this.descendants(id)].filter(Boolean);
+    const blobIds = all.map(n => n.data?.blobId).filter(Boolean);
     for (const n of all) { if (n.type === 'session') await Chat.deleteAllMessages(n.id); }
     for (const n of all) { this._unindexParent(n); this.nodes.delete(n.id); this.kids.delete(n.id); }
     await DB.delMany('nodes', all.map(n => n.id));
+    if (blobIds.length) await Blobs.gc(blobIds);
   },
   async ensureFolder(parentId, name) {
     const ex = this.children(parentId).find(c => c.name.toLowerCase() === name.toLowerCase() && this.isContainer(c));
@@ -519,6 +551,9 @@ const FS = {
     if (n.type === 'profile') return n.data.instructions || '';
     if (n.type === 'project') return n.data.instructions || '';
     if (n.type === 'session') return n.data.instructions || '';
+    if (n.type === 'image') return [n.data.prompt, n.data.notes].filter(Boolean).join('\n');
+    if (n.type === 'prompt') return [n.data.prompt, n.data.notes].filter(Boolean).join('\n');
+    if (BIBLE_KINDS.includes(n.type)) return [n.data[BIBLE_FIELD[n.type]], n.data.personality, n.data.notes].filter(Boolean).join('\n');
     return '';
   },
 };
@@ -547,6 +582,7 @@ async function ensureSystem() {
 }
 
 // ── default profiles ────────────────────────────────────────────────────────
+const BUILT_PHASE = 2;
 const ALL_TOOLSETS = [
   { id: 'fs', label: 'Files', phase: 1 }, { id: 'workspace', label: 'Workspace', phase: 1 }, { id: 'system', label: 'System', phase: 1 },
   { id: 'bible', label: 'Bible', phase: 2 }, { id: 'prompt', label: 'Prompt', phase: 2 }, { id: 'image', label: 'Image', phase: 2 },
@@ -747,7 +783,7 @@ function resolveCtx(ref, ctx, opts = {}) { return FS.must(ref, { projectId: ctx.
 function countLabel(n) { const k = FS.children(n.id).length; return `${k} item${k === 1 ? '' : 's'}`; }
 function nodeLine(n, indent = '') {
   if (FS.isContainer(n)) return `${indent}${n.name}/ (${countLabel(n)})`;
-  const extra = n.type === 'doc' ? `, ${(n.data.text || '').length} chars` : '';
+  const extra = n.type === 'doc' ? `, ${(n.data.text || '').length} chars` : n.type === 'image' ? `${n.data.w ? ` ${n.data.w}x${n.data.h}` : ''}${n.data.rating ? ', ' + n.data.rating + '★' : ''}` : '';
   return `${indent}${n.name} [${n.type}${extra}]${n.tags?.length ? ' #' + n.tags.join(' #') : ''}`;
 }
 function listing(n, recursive, max = 80) {
@@ -828,12 +864,15 @@ defTool({ name: 'fs.read', toolset: 'fs', category: 'read', summary: 'Read a fil
     if (n.type === 'profile') return { summary: `${head}\nDescription: ${n.data.description || '-'}\nToolsets: ${(n.data.toolsets || []).join(', ')}\nInstructions:\n${n.data.instructions || '(none)'}`, open: n.id };
     if (n.type === 'project') return { summary: `${head}\nDefault profile: ${FS.get(n.data.defaultProfileId)?.name || '-'}\nProject instructions:\n${n.data.instructions || '(none)'}\n\n${listing(n, false)}`, open: n.id };
     if (n.type === 'session') return { summary: await sessionDigest(n, 12), open: n.id };
+    if (n.type === 'image') return { summary: `${head}\n${imageInfo(n)}`, open: n.id, data: { images: [n.id] } };
+    if (n.type === 'prompt') return { summary: `${head}\nPrompt: ${n.data.prompt || ''}\nNegative: ${n.data.negative || '(none)'}\nSettings: ${recipeSettings(n.data)}${n.data.notes ? '\nNotes: ' + n.data.notes : ''}`, open: n.id };
+    if (BIBLE_KINDS.includes(n.type)) return { summary: `${head}\n${bibleInfo(n)}`, open: n.id };
     return { summary: head, open: n.id };
   } });
 defTool({ name: 'fs.mkdir', toolset: 'fs', category: 'write', summary: 'Create a folder (and any missing parents). Relative paths are inside the current project.',
   args: [{ n: 'path', t: 'string', req: true }], describe: a => a.path,
   async run(a, ctx) { const p = absPath(a.path, ctx); const ex = FS.byPath(p); const n = await FS.mkdirp(p); return { summary: ex ? `Already exists: ${P(n.id)}` : `Created ${P(n.id)}`, open: n.id }; } });
-defTool({ name: 'fs.write', toolset: 'fs', category: 'write', summary: 'Create a text document, or replace its whole text. A bare name goes in the current project\'s docs/.',
+defTool({ name: 'fs.write', toolset: 'fs', category: 'write', summary: 'Create a text document, or replace its whole text. A bare name goes in the current project\'s docs/. (Use prompt.save / bible.save for prompts and bible entries.)',
   args: [{ n: 'path', t: 'string', req: true }, { n: 'content', t: 'string', req: true }, { n: 'tags', t: 'array' }],
   describe: a => `${a.path} (${(a.content || '').length} chars)`,
   async run(a, ctx) {
@@ -1005,11 +1044,11 @@ defTool({ name: 'jobs.cancel', toolset: 'system', category: 'write', summary: 'S
 defTool({ name: 'storage.usage', toolset: 'system', category: 'read', summary: 'Show storage used.', args: [], describe: () => '',
   async run() { return { summary: await storageReport() }; } });
 defTool({ name: 'data.export', toolset: 'system', category: 'read', summary: 'Prepare an export file the user can download (scope: all, library, or a project name).',
-  args: [{ n: 'scope', t: 'string' }], describe: a => a.scope || 'all',
+  args: [{ n: 'scope', t: 'string' }, { n: 'images', t: 'boolean' }], describe: a => (a.scope || 'all') + (a.images === false ? ' (no images)' : ''),
   async run(a, ctx) {
     const scope = !a.scope || a.scope === 'all' ? 'all' : a.scope.toLowerCase() === 'library' ? 'library' : resolveCtx(a.scope, ctx, { type: 'project' }).id;
-    const ex = await Data.exportData(scope);
-    return { summary: `Export ready (${ex.counts}). The user can download it from the card.`, data: { exportScope: scope } };
+    const ex = await Data.exportData(scope, { images: a.images !== false });
+    return { summary: `Export ready (${ex.counts}). The user can download it from the card.`, data: { exportScope: scope, exportImages: a.images !== false } };
   } });
 
 // ── AI text plugin wrapper ──────────────────────────────────────────────────
@@ -1100,6 +1139,472 @@ function parseOutput(out) {
 // text shown while streaming: hide a partial "<call..." tail
 function visibleStreamText(t) { t = t.replace(/^\s*(Assistant|AI)\s*:\s*/i, ''); const i = t.search(/<\s*c(a(l(l)?)?)?\s*>?\s*$/i); const k = t.search(/<\s*call/i); const cut = k >= 0 ? k : i; return { text: cut >= 0 ? t.slice(0, cut) : t, calling: k >= 0 }; }
 
+// ════════════════════════════════════════════════════════════════════════════
+// Phase 2 — images, bible, prompts
+// ════════════════════════════════════════════════════════════════════════════
+// ── image bytes (IndexedDB 'blobs': {id, blob, thumb}) ──────────────────────
+const Blobs = {
+  urls: new Map(),
+  key: (id, kind) => id + '|' + kind,
+  cached(id, kind = 'thumb') { return this.urls.get(this.key(id, kind)) || null; },
+  async put(id, blob, thumb) { await DB.put('blobs', { id, blob, thumb: thumb || null }); },
+  async get(id) { return DB.get('blobs', id); },
+  async url(id, kind = 'thumb') {
+    const k = this.key(id, kind); if (this.urls.has(k)) return this.urls.get(k);
+    const r = await DB.get('blobs', id); if (!r) return null;
+    const b = kind === 'thumb' ? (r.thumb || r.blob) : r.blob;
+    const u = URL.createObjectURL(b); this.urls.set(k, u); return u;
+  },
+  forget(id) { for (const kind of ['thumb', 'full']) { const k = this.key(id, kind); if (this.urls.has(k)) { URL.revokeObjectURL(this.urls.get(k)); this.urls.delete(k); } } },
+  // delete blobs that no file references any more (copies share a blob)
+  async gc(ids) {
+    const used = new Set(); for (const n of FS.nodes.values()) if (n.data?.blobId) used.add(n.data.blobId);
+    const dead = [...new Set(ids)].filter(i => i && !used.has(i));
+    if (dead.length) await DB.delMany('blobs', dead);
+    dead.forEach(i => this.forget(i));
+  },
+  clearCache() { for (const u of this.urls.values()) URL.revokeObjectURL(u); this.urls.clear(); },
+};
+function canvasBlob(canvas, type = 'image/webp', q = 0.92) {
+  return new Promise((res, rej) => { try { canvas.toBlob(b => b ? res(b) : rej(new Error('Could not encode the image.')), type, q); } catch (e) { rej(e); } });
+}
+async function decodeImage(blob) {
+  if (window.createImageBitmap) { try { return await createImageBitmap(blob); } catch (e) { } }
+  return new Promise((res, rej) => { const u = URL.createObjectURL(blob); const im = new Image(); im.onload = () => { res(im); setTimeout(() => URL.revokeObjectURL(u), 1000); }; im.onerror = () => rej(new Error('Not a readable image.')); im.src = u; });
+}
+async function makeThumb(blob, max = 320) {
+  try {
+    const bmp = await decodeImage(blob);
+    const w = bmp.width || bmp.naturalWidth, hh = bmp.height || bmp.naturalHeight;
+    const s = Math.min(1, max / Math.max(w, hh));
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(hh * s));
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    let thumb = null; try { thumb = await canvasBlob(c, 'image/webp', 0.8); } catch (e) { thumb = await canvasBlob(c, 'image/jpeg', 0.8).catch(() => null); }
+    return { thumb, w, h: hh };
+  } catch (e) { return { thumb: null, w: 0, h: 0 }; }
+}
+const blobToDataUrl = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+const dataUrlToBlob = async u => (await fetch(u)).blob();
+
+// ── text-to-image plugin ────────────────────────────────────────────────────
+const RESOLUTIONS = ['512x768', '768x512', '512x512', '768x768'];
+const T2I = {
+  available() { return !!plugin('textToImagePlugin'); },
+  async generate({ prompt, negative, seed, guidance, resolution }) {
+    const fn = plugin('textToImagePlugin'); if (!fn) throw new Error('The text-to-image plugin is not loaded (is the lists panel set up?).');
+    const r = await fn({ prompt, negativePrompt: negative || '', seed: seed == null ? -1 : seed, guidanceScale: guidance || 7, resolution: resolution || '512x768', hideGalleryButtons: true });
+    let blob = null;
+    if (r && r.canvas) { try { blob = await canvasBlob(r.canvas); } catch (e) { blob = null; } }
+    if (!blob) {
+      const url = r && r.dataUrl ? String(r.dataUrl) : String(r || '');
+      if (!/^(data:|blob:|https?:)/.test(url)) throw new Error('The image plugin returned no image.');
+      blob = await (await fetch(url)).blob();
+    }
+    const usedSeed = r?.inputs?.seed;
+    return { blob, seed: usedSeed != null && usedSeed !== -1 ? Number(usedSeed) : (seed != null && seed !== -1 ? seed : null) };
+  },
+};
+
+// ── bible: characters, styles, places, variables ───────────────────────────
+const normKey = s => String(s || '').toLowerCase().replace(/[\s_\-]+/g, ' ').trim();
+const Bible = {
+  folders(projectId) {
+    const out = [];
+    if (projectId) { const f = FS.children(projectId).find(c => c.name.toLowerCase() === 'bible' && FS.isContainer(c)); if (f) out.push(f); }
+    out.push(FS.get('lib-bible')); return out.filter(Boolean);
+  },
+  // project entries first; a project entry hides a library entry with the same name
+  entries(projectId, kind) {
+    const out = [], seen = new Set();
+    for (const f of this.folders(projectId)) for (const n of FS.descendants(f.id)) {
+      if (!BIBLE_KINDS.includes(n.type) || (kind && n.type !== kind) || FS.inTrash(n.id)) continue;
+      const k = normKey(n.name); if (seen.has(k)) continue; seen.add(k); out.push(n);
+    }
+    return out;
+  },
+  find(name, projectId) { const k = normKey(name); return this.entries(projectId).find(n => normKey(n.name) === k) || null; },
+  text(n) { return String(n.data[BIBLE_FIELD[n.type]] || '').trim(); },
+  scope(n) { return FS.projectOf(n.id) ? 'project' : 'library'; },
+  // replace [Name] with the entry's text (variables, characters' appearance, styles, places)
+  expand(text, projectId) {
+    const used = [], missing = new Set(); let out = String(text || '');
+    for (let pass = 0; pass < 3; pass++) {
+      let changed = false;
+      out = out.replace(/\[([^\[\]\n]{1,60})\]/g, (m, name) => {
+        const n = this.find(name, projectId); if (!n) { missing.add(name.trim()); return m; }
+        changed = true; if (!used.includes(n.name)) used.push(n.name); return this.text(n);
+      });
+      if (!changed) break;
+    }
+    out = out.replace(/\[([^\[\]\n]{1,60})\]/g, '$1');
+    return { text: out, used, unknown: [...missing].filter(u => !used.some(x => normKey(x) === normKey(u))) };
+  },
+  async save(projectId, { kind, name, text, personality, notes, position, library }) {
+    kind = String(kind || '').toLowerCase().replace(/s$/, '');
+    if (!BIBLE_KINDS.includes(kind)) throw new Error(`kind must be one of: ${BIBLE_KINDS.join(', ')}.`);
+    let folder;
+    if (library || !projectId) folder = FS.get('lib-bible');
+    else folder = await Projects.folder(projectId, 'bible');
+    const ex = FS.descendants(folder.id).find(n => BIBLE_KINDS.includes(n.type) && normKey(n.name) === normKey(name));
+    const data = {};
+    if (text != null) data[BIBLE_FIELD[kind]] = text;
+    if (personality != null) data.personality = personality;
+    if (notes != null) data.notes = notes;
+    if (position != null) data.position = position === 'start' ? 'start' : 'end';
+    if (ex) {
+      if (ex.type !== kind) throw new Error(`"${ex.name}" already exists as a ${ex.type}.`);
+      await FS.update(ex.id, { data }); return { node: ex, created: false };
+    }
+    const n = await FS.create({ parentId: folder.id, type: kind, name, data: { [BIBLE_FIELD[kind]]: '', ...data } });
+    return { node: n, created: true };
+  },
+};
+function bibleInfo(n) {
+  const lines = [`${TYPE_LABEL[n.type]} "${n.name}" (${Bible.scope(n)})`, `${BIBLE_FIELD[n.type]}: ${Bible.text(n) || '(empty)'}`];
+  if (n.data.personality) lines.push('personality & voice: ' + n.data.personality);
+  if (n.type === 'style') lines.push('added at the ' + (n.data.position === 'start' ? 'start' : 'end') + ' of prompts');
+  if (n.data.notes) lines.push('notes: ' + n.data.notes);
+  return lines.join('\n');
+}
+
+// ── prompt kit (Chroma) ─────────────────────────────────────────────────────
+const CHROMA_GUIDE = `Perchance's image model (Chroma, based on FLUX) works best with prompts written like a detailed image caption:
+- Natural-language sentences, not comma-separated tag lists.
+- Order: medium/style. Subject with every visible feature (hair, eyes, skin, build, clothing, colours, expression). Action and pose. Setting and background. Lighting and colour palette. Framing/camera. Quality sentences.
+- End with quality sentences such as "It's a world-class masterpiece. It has impeccable attention to detail and an impressive composition."
+- Repeat the medium/style at the end (start with "A detailed digital painting." and end with "A detailed digital painting.").
+- Describe styles literally ("thick oil paint with visible brushstrokes"), not vague chains of art terms.
+- Never use ((emphasis)) brackets or weights; write "very" or "extremely", or repeat the idea with synonyms.
+- Never use the word "photorealistic". For photos write "A RAW DSLR photograph" and describe the lighting precisely.
+- Describe characters by appearance: the model does not know obscure named characters.
+- Say what IS there instead of what is not ("an empty room", not "no furniture").
+- Stay under about 300 words (the hard limit is 512 tokens).`;
+const STANDARD_NEGATIVE = 'This is a low quality, blurry image with jpeg artifacts and a low resolution. This is a bad drawing with distorted proportions, broken anatomy, malformed hands, extra fingers, missing fingers, extra limbs and a deformed face. The composition is boring and cluttered, the lighting is flat and weak, and the colours are dull and muddy. There is text, a watermark, a signature or a logo in the image. This is an amateurish, unfinished sketch with messy lines.';
+const t5Tokens = s => Math.ceil(String(s || '').split(/\s+/).filter(Boolean).reduce((n, w) => n + Math.max(1, Math.ceil(w.replace(/[^\p{L}\p{N}]/gu, '').length / 4)) + (/[.,!?;:]$/.test(w) ? 1 : 0), 0));
+function cleanPromptOutput(t) {
+  let s = String(t || '').trim();
+  s = s.replace(/^```\w*\s*/, '').replace(/```\s*$/, '').trim();
+  s = s.replace(/^(here is|here's)[^:\n]*:\s*/i, '').replace(/^(image\s+)?prompt\s*:\s*/i, '').trim();
+  s = s.split(/\n\s*\n\s*(negative|notes?|explanation)\b/i)[0].trim();
+  if (/^["“].*["”]$/s.test(s)) s = s.slice(1, -1).trim();
+  return s.replace(/\n{2,}/g, '\n').trim();
+}
+const PromptKit = {
+  bibleFor(text, names, projectId) {
+    const found = new Map();
+    for (const nm of names || []) { const n = Bible.find(nm, projectId); if (n) found.set(n.id, n); }
+    const hay = ' ' + normKey(text) + ' ';
+    for (const n of Bible.entries(projectId)) { if (n.type === 'variable') continue; if (hay.includes(' ' + normKey(n.name) + ' ') || String(text).includes('[' + n.name + ']')) found.set(n.id, n); }
+    return [...found.values()];
+  },
+  async compose(idea, { style, characters, extra, projectId } = {}) {
+    const ex = Bible.expand(idea, projectId);
+    const refs = this.bibleFor(idea, [...(characters || []), ...(style ? [style] : [])], projectId);
+    const refText = refs.length ? '\nUse these saved descriptions exactly where they apply:\n' + refs.map(n => `- ${TYPE_LABEL[n.type]} "${n.name}": ${Bible.text(n)}`).join('\n') + '\n' : '';
+    const styleNode = style ? Bible.find(style, projectId) : null;
+    const styleLine = style ? `\nStyle: ${styleNode ? Bible.text(styleNode) : style}\n` : '';
+    const instruction = `${CHROMA_GUIDE}\n\nWrite ONE image prompt for this idea:\n"${ex.text}"\n${styleLine}${refText}${extra ? '\nAlso: ' + extra + '\n' : ''}\nOutput only the prompt itself: no title, no quotes, no explanation, no negative prompt.`;
+    const r = await LLM.run({ instruction });
+    const prompt = cleanPromptOutput(r.text);
+    if (!prompt) throw new Error('The AI returned an empty prompt. Try again.');
+    return prompt;
+  },
+  async refine(prompt, feedback) {
+    const instruction = `${CHROMA_GUIDE}\n\nHere is an image prompt:\n"${prompt}"\n\nRewrite it to apply this feedback: ${feedback}\nKeep everything the feedback does not ask to change. Output only the new prompt: no quotes, no explanation.`;
+    const r = await LLM.run({ instruction });
+    const out = cleanPromptOutput(r.text);
+    if (!out) throw new Error('The AI returned an empty prompt. Try again.');
+    return out;
+  },
+  check(prompt, negative, projectId) {
+    const issues = [];
+    const ex = Bible.expand(prompt, projectId);
+    const tok = t5Tokens(ex.text);
+    if (!String(prompt || '').trim()) issues.push(['err', 'The prompt is empty.']);
+    if (tok > 512) issues.push(['err', `About ${tok} tokens: over the model's 512-token limit, the end will be cut off.`]);
+    else if (tok > 420) issues.push(['warn', `About ${tok} tokens: close to the 512-token limit.`]);
+    if (ex.unknown.length) issues.push(['warn', `Unknown bible references: ${ex.unknown.map(u => '[' + u + ']').join(', ')} (left as plain words).`]);
+    if (/photo-?realistic/i.test(ex.text)) issues.push(['warn', '"photorealistic" makes Chroma paint; describe the photo literally ("A RAW DSLR photograph", lighting, lens).']);
+    if (/\(\(|\)\)|:\s*\d(\.\d+)?\)/.test(ex.text)) issues.push(['warn', 'Bracket emphasis/weights do not work here; use "very"/"extremely" or repeat with synonyms.']);
+    const commas = (ex.text.match(/,/g) || []).length, periods = (ex.text.match(/\./g) || []).length;
+    if (commas > 10 && commas > periods * 3) issues.push(['warn', 'Reads like a comma tag list; full sentences work better (comma tags push towards a cartoon look).']);
+    if (ex.text.trim() && !/masterpiece|attention to detail|aesthetically|impressive composition|high quality/i.test(ex.text)) issues.push(['warn', 'No quality sentence: end with e.g. "It\'s a world-class masterpiece with impeccable attention to detail."']);
+    const nt = t5Tokens(negative);
+    if (negative && negative.trim() && nt < 70) issues.push(['warn', `Negative prompt is short (~${nt} tokens): keep it empty or 70+ tokens, short ones lower quality.`]);
+    if (!issues.length) issues.push(['ok', 'Looks good.']);
+    return { tokens: tok, issues, expanded: ex.text, used: ex.used };
+  },
+};
+function recipeSettings(d) { return `seed ${d.seed ?? 'random'}, guidance ${d.guidance ?? SETTINGS.imgGuidance}, ${d.resolution || SETTINGS.imgResolution}`; }
+
+// ── images & generation ─────────────────────────────────────────────────────
+const pad2 = n => String(n).padStart(2, '0');
+const subjectSentence = s => { const ss = String(s || '').split(/(?<=[.!?])\s+/); return ss.find(x => x.split(/\s+/).length > 5) || ss[0] || ''; };
+const shortName = s => trunc(subjectSentence(String(s || '').replace(/\[([^\]]+)\]/g, '$1')).replace(/^(a|an|the)\s+/i, '').replace(/[^\p{L}\p{N} '-]+/gu, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 6).join(' '), 40) || 'image';
+function imageInfo(n) {
+  const d = n.data;
+  return [`${d.w || '?'}x${d.h || '?'}${d.rating ? ', rated ' + d.rating + '/5' : ''}, ${d.source === 'upload' ? 'uploaded' : 'generated'} ${fmtAgo(n.created)}`,
+    d.prompt ? 'Prompt: ' + trunc(d.prompt, 900) : null, d.template && d.template !== d.prompt ? 'Written as: ' + trunc(d.template, 300) : null,
+    d.negative ? 'Negative: ' + trunc(d.negative, 200) : null, d.source !== 'upload' ? 'Settings: ' + recipeSettings(d) : null,
+    d.notes ? 'Notes: ' + d.notes : null].filter(Boolean).join('\n');
+}
+const Images = {
+  async create(parentId, blob, meta = {}, name = 'image', tags = []) {
+    const blobId = uid('b_'); const t = await makeThumb(blob);
+    await Blobs.put(blobId, blob, t.thumb);
+    return FS.create({ parentId, type: 'image', name, tags, data: { blobId, mime: blob.type, bytes: blob.size + (t.thumb?.size || 0), w: t.w, h: t.h, rating: 0, notes: '', ...meta } });
+  },
+  inFolder(id, recursive) { return (recursive ? FS.descendants(id) : FS.children(id)).filter(n => n.type === 'image'); },
+  isGenerated(n) { return FS.ancestors(n.id).some(a => a.name === 'generations' && a.parentId && FS.get(a.parentId)?.type === 'project'); },
+  batches(projectId) {
+    const g = FS.children(projectId).find(c => c.name === 'generations' && FS.isContainer(c)); if (!g) return [];
+    return FS.children(g.id).filter(c => c.type === 'folder' && c.data?.batch).sort((a, b) => b.created - a.created);
+  },
+  lastBatch(projectId) {
+    const all = projectId ? this.batches(projectId) : FS.projects().flatMap(p => this.batches(p.id)).sort((a, b) => b.created - a.created);
+    return all.find(b => this.inFolder(b.id).length) || null;
+  },
+  async prune(projectId) {
+    const old = this.batches(projectId).slice(clamp(SETTINGS.keepBatches || 30, 1, 1000));
+    for (const b of old) await FS.purge(b.id);
+    return old.length;
+  },
+  async download(n) {
+    const r = await Blobs.get(n.data.blobId); if (!r) throw new Error('Image data missing.');
+    const ext = (r.blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+    Data.download({ blob: r.blob, filename: `${n.name.replace(/[^\w\- ]+/g, '_')}.${ext}` });
+  },
+  async upload(folderId, files) {
+    const out = [];
+    for (const f of files) {
+      if (!/^image\//.test(f.type)) continue;
+      out.push(await this.create(folderId, f, { source: 'upload', prompt: '', originalName: f.name }, f.name.replace(/\.[^.]+$/, '') || 'image'));
+    }
+    return out;
+  },
+};
+// opts: {projectId, prompt, negative, seed, guidance, resolution, count, styles[]}
+function prepareGeneration(opts) {
+  const proj = FS.get(opts.projectId); if (!proj || proj.type !== 'project') throw new Error('Images are generated inside a project.');
+  if (!T2I.available()) throw new Error('The text-to-image plugin is not loaded (is the lists panel set up?).');
+  const template = String(opts.prompt || '').trim(); if (!template) throw new Error('The prompt is empty.');
+  const ex = Bible.expand(template, proj.id);
+  let final = ex.text.trim();
+  const styleNodes = (opts.styles || []).map(s => FS.get(s) || Bible.find(s, proj.id)).filter(n => n && n.type === 'style' && Bible.text(n));
+  for (const st of styleNodes) final = st.data.position === 'start' ? Bible.text(st) + ' ' + final : final + ' ' + Bible.text(st);
+  const seed = opts.seed === '' || opts.seed == null || Number(opts.seed) < 0 || isNaN(Number(opts.seed)) ? null : Math.floor(Number(opts.seed));
+  const res = RESOLUTIONS.includes(opts.resolution) ? opts.resolution : SETTINGS.imgResolution;
+  return { projectId: proj.id, template, prompt: final, negative: Bible.expand(opts.negative || '', proj.id).text.trim(), seed,
+    guidance: clamp(Number(opts.guidance) || SETTINGS.imgGuidance || 7, 1, 30), resolution: res,
+    count: clamp(Math.floor(Number(opts.count) || SETTINGS.imgCount || 2), 1, 8), styles: styleNodes.map(n => n.name), unknown: ex.unknown, used: ex.used };
+}
+function startGeneration(opts, extra = {}) {
+  const args = prepareGeneration(opts);
+  return Jobs.start('generate', `Generate ${args.count}: ${shortName(args.template)}`, args, extra);
+}
+function generationJobs(projectId) { return [...Jobs.list.values()].filter(j => j.kind === 'generate' && j.args?.projectId === projectId).sort((a, b) => b.created - a.created); }
+JOB_KINDS.generate = async (job, ctx) => {
+  const a = job.args, st = job.state;
+  st.items = st.items || []; st.errors = st.errors || [];
+  let batch = st.batchId && FS.get(st.batchId);
+  if (!batch || FS.inTrash(batch.id)) {
+    if (!FS.get(a.projectId)) throw new Error('The project no longer exists.');
+    const g = await Projects.folder(a.projectId, 'generations');
+    const d = new Date(); const stamp = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}.${pad2(d.getMinutes())}`;
+    batch = await FS.create({ parentId: g.id, type: 'folder', name: `${stamp} ${shortName(a.template)}`,
+      data: { batch: { prompt: a.prompt, template: a.template, negative: a.negative, guidance: a.guidance, resolution: a.resolution, seed: a.seed, count: a.count, styles: a.styles } } });
+    st.batchId = batch.id; await ctx.save();
+  }
+  const todo = []; for (let i = 0; i < a.count; i++) if (!st.items.some(x => x.i === i)) todo.push(i);
+  await ctx.progress(st.items.length, a.count, 'generating…');
+  const worker = async () => {
+    while (todo.length && !ctx.cancelled()) {
+      const i = todo.shift(); let r = null, err = null;
+      for (let t = 0; t < 2 && !r; t++) {
+        try { r = await T2I.generate({ prompt: a.prompt, negative: a.negative, seed: a.seed == null ? -1 : a.seed + i, guidance: a.guidance, resolution: a.resolution }); }
+        catch (e) { err = e; if (!ctx.cancelled()) await sleep(1500); }
+      }
+      if (!r) { st.errors.push(err?.message || String(err)); await ctx.save(); continue; }
+      const node = await Images.create(batch.id, r.blob, { prompt: a.prompt, template: a.template, negative: a.negative, seed: r.seed, guidance: a.guidance, resolution: a.resolution, source: 'generated' }, `img-${pad2(i + 1)}`);
+      st.items.push({ i, id: node.id }); st.items.sort((x, y) => x.i - y.i);
+      await ctx.progress(st.items.length, a.count, `${st.items.length} of ${a.count} done`);
+    }
+  };
+  await Promise.all(Array.from({ length: clamp(SETTINGS.imgParallel || 2, 1, 4) }, worker));
+  const pruned = await Images.prune(a.projectId);
+  if (!st.items.length && st.errors.length && !ctx.cancelled()) throw new Error('Image generation failed: ' + st.errors[0]);
+  return { batchId: batch.id, ids: st.items.map(x => x.id), failed: a.count - st.items.length, pruned };
+};
+// run a generation from a tool and wait for it
+async function runGeneration(opts, ctx) {
+  const { job, done } = startGeneration(opts, { sessionId: ctx.session?.id || null });
+  ctx.onJob && ctx.onJob(job.id);
+  const j = await done;
+  const res = j.result || {}; const ids = (res.ids || j.state.items?.map(x => x.id) || []).filter(id => FS.get(id));
+  if (j.status === 'error' && !ids.length) throw new Error(j.error || 'Image generation failed.');
+  const batch = FS.get(j.state.batchId);
+  const lines = ids.map(id => { const n = FS.get(id); return `- ${n.name} (seed ${n.data.seed ?? '?'})`; });
+  const notes = [];
+  if (j.status === 'cancelled') notes.push('Stopped early by the user.');
+  if (res.failed || (j.status === 'cancelled' && ids.length < j.args.count)) notes.push(`${j.args.count - ids.length} image(s) not generated${j.state.errors?.length ? ': ' + trunc(j.state.errors[0], 120) : ''}.`);
+  if (j.args.unknown?.length) notes.push(`Unknown bible references left as words: ${j.args.unknown.join(', ')}.`);
+  if (j.args.used?.length) notes.push(`Expanded bible entries: ${j.args.used.join(', ')}.`);
+  if (j.args.styles?.length) notes.push(`Styles added: ${j.args.styles.join(', ')}.`);
+  return { summary: `Generated ${ids.length} image${ids.length === 1 ? '' : 's'} in ${batch ? P(batch.id) : '(batch deleted)'}:\n${lines.join('\n')}\nPrompt used: ${trunc(j.args.prompt, 500)}${notes.length ? '\n' + notes.join('\n') : ''}\n(The user can see the images in the chat.)`,
+    open: batch?.id || null, data: { images: ids } };
+}
+// "last", a batch/folder, or image names → image nodes
+function imageRefs(refs, ctx) {
+  const out = [];
+  for (const r of refs) {
+    if (/^last( batch| generation| images?)?$/i.test(String(r).trim())) { const b = Images.lastBatch(ctx.projectId) || Images.lastBatch(null); if (!b) throw new Error('There is no generation batch yet.'); out.push(...Images.inFolder(b.id)); continue; }
+    const n = resolveCtx(r, ctx);
+    if (FS.isContainer(n)) out.push(...Images.inFolder(n.id, true));
+    else if (n.type === 'image') out.push(n);
+    else throw new Error(`${P(n.id)} is a ${n.type}, not an image.`);
+  }
+  if (!out.length) throw new Error('No images found.');
+  return [...new Map(out.map(n => [n.id, n])).values()];
+}
+async function saveImagesTo(nodes, folderRef, ctx) {
+  let dest;
+  if (folderRef) { const res = FS.resolve(folderRef, { projectId: ctx.projectId, type: 'folder' }); dest = res.node || await FS.mkdirp(absPath(folderRef, ctx)); }
+  else { const proj = ctxProject(ctx) || FS.projectOf(nodes[0].id); if (!proj) throw new Error('Give a folder to save into.'); dest = await Projects.folder(proj.id, 'images'); }
+  if (!FS.isContainer(dest)) throw new Error(`${P(dest.id)} is not a folder.`);
+  const out = [];
+  for (const n of nodes) {
+    const c = await FS.copy(n.id, dest.id);
+    if (Images.isGenerated(n)) { const nm = shortName(n.data.template || n.data.prompt) + ' ' + (n.data.seed ?? ''); await FS.update(c.id, { name: nm.trim() }); }
+    out.push(c);
+  }
+  return { dest, out };
+}
+
+// ── bible tools ─────────────────────────────────────────────────────────────
+defTool({ name: 'bible.list', toolset: 'bible', category: 'read', summary: 'List bible entries (characters, styles, places, variables) for the current project plus the shared Library.',
+  args: [{ n: 'kind', t: 'string' }, { n: 'project', t: 'string' }], describe: a => a.kind || 'all',
+  run(a, ctx) {
+    const proj = a.project ? resolveCtx(a.project, ctx, { type: 'project' }) : ctxProject(ctx);
+    const kind = a.kind ? String(a.kind).toLowerCase().replace(/s$/, '') : null;
+    if (kind && !BIBLE_KINDS.includes(kind)) throw new Error(`kind must be one of: ${BIBLE_KINDS.join(', ')}.`);
+    const es = Bible.entries(proj?.id, kind);
+    if (!es.length) return { summary: `No ${kind || 'bible'} entries yet. Create them with bible.save.` };
+    return { summary: es.map(n => `- [${n.name}] ${n.type}${Bible.scope(n) === 'library' ? ' (library)' : ''}: ${trunc(Bible.text(n), 140)}`).join('\n') + '\nWrite [Name] in a prompt to insert an entry\'s text.', open: proj ? null : 'lib-bible' };
+  } });
+defTool({ name: 'bible.save', toolset: 'bible', category: 'write', summary: 'Create or update a bible entry. kind: character (text = visual appearance), style, place or variable. library=true shares it with all projects.',
+  args: [{ n: 'kind', t: 'string', req: true }, { n: 'name', t: 'string', req: true }, { n: 'text', t: 'string' }, { n: 'personality', t: 'string' }, { n: 'notes', t: 'string' }, { n: 'library', t: 'boolean' }],
+  describe: a => `${a.kind} ${a.name}`,
+  async run(a, ctx) {
+    const { node, created } = await Bible.save(ctx.projectId, a);
+    return { summary: `${created ? 'Created' : 'Updated'} ${node.type} ${P(node.id)}. Use it in prompts as [${node.name}].`, open: node.id };
+  } });
+defTool({ name: 'bible.expand', toolset: 'bible', category: 'read', summary: 'Show text with [Name] bible references replaced by their saved text.',
+  args: [{ n: 'text', t: 'string', req: true }], describe: a => trunc(a.text, 50),
+  run(a, ctx) { const ex = Bible.expand(a.text, ctx.projectId); return { summary: `${ex.text}${ex.used.length ? '\nExpanded: ' + ex.used.join(', ') : ''}${ex.unknown.length ? '\nUnknown: ' + ex.unknown.join(', ') : ''}` }; } });
+
+// ── prompt tools ────────────────────────────────────────────────────────────
+function promptArg(v, ctx) {
+  const s = String(v || '').trim();
+  if (s.length < 120 && !/\s{2}|\.\s/.test(s)) { const r = FS.resolve(s, { projectId: ctx.projectId, type: 'prompt' }); if (r.node && (s.startsWith('/') || normKey(r.node.name) === normKey(s.split('/').pop()))) return { text: r.node.data.prompt || '', node: r.node }; }
+  return { text: s, node: null };
+}
+function checkSummary(c) { return `~${c.tokens}/512 tokens. ` + c.issues.map(([k, t]) => (k === 'ok' ? '' : k === 'err' ? 'Problem: ' : 'Note: ') + t).join(' '); }
+defTool({ name: 'prompt.compose', toolset: 'prompt', category: 'generate', summary: 'Turn a rough idea into a full image prompt for Perchance\'s model. Bible entries named in the idea are used automatically.',
+  args: [{ n: 'idea', t: 'string', req: true }, { n: 'style', t: 'string' }, { n: 'characters', t: 'array' }, { n: 'extra', t: 'string' }],
+  describe: a => trunc(a.idea, 60),
+  async run(a, ctx) {
+    const prompt = await PromptKit.compose(a.idea, { style: a.style, characters: a.characters, extra: a.extra, projectId: ctx.projectId });
+    const c = PromptKit.check(prompt, '', ctx.projectId);
+    return { summary: `Prompt:\n${prompt}\n\nCheck: ${checkSummary(c)}`, data: { promptCard: { prompt } } };
+  } });
+defTool({ name: 'prompt.refine', toolset: 'prompt', category: 'generate', summary: 'Rewrite an image prompt (text or a saved recipe) according to feedback, e.g. "darker, closer framing".',
+  args: [{ n: 'prompt', t: 'string', req: true }, { n: 'feedback', t: 'string', req: true }],
+  describe: a => trunc(a.feedback, 60),
+  async run(a, ctx) {
+    const src = promptArg(a.prompt, ctx);
+    const out = await PromptKit.refine(src.text, a.feedback);
+    const c = PromptKit.check(out, '', ctx.projectId);
+    return { summary: `Prompt:\n${out}\n\nCheck: ${checkSummary(c)}`, data: { promptCard: { prompt: out, negative: src.node?.data?.negative || '' } } };
+  } });
+defTool({ name: 'prompt.check', toolset: 'prompt', category: 'read', summary: 'Check a prompt: length vs the 512-token limit, unknown [references], wording problems.',
+  args: [{ n: 'prompt', t: 'string', req: true }, { n: 'negative', t: 'string' }], describe: a => trunc(a.prompt, 50),
+  run(a, ctx) { const src = promptArg(a.prompt, ctx); return { summary: checkSummary(PromptKit.check(src.text, a.negative ?? src.node?.data?.negative ?? '', ctx.projectId)) }; } });
+defTool({ name: 'prompt.save', toolset: 'prompt', category: 'write', summary: 'Save a prompt recipe (prompt + settings) in the project\'s prompts/ folder, or update one.',
+  args: [{ n: 'name', t: 'string', req: true }, { n: 'prompt', t: 'string', req: true }, { n: 'negative', t: 'string' }, { n: 'seed', t: 'number' }, { n: 'guidance', t: 'number' }, { n: 'resolution', t: 'string' }, { n: 'notes', t: 'string' }, { n: 'tags', t: 'array' }],
+  describe: a => a.name,
+  async run(a, ctx) {
+    const { parent, name } = await newFilePath(a.name, ctx, 'prompts');
+    const data = { prompt: a.prompt };
+    for (const k of ['negative', 'seed', 'guidance', 'notes']) if (a[k] != null) data[k] = a[k];
+    if (a.resolution) data.resolution = RESOLUTIONS.includes(a.resolution) ? a.resolution : SETTINGS.imgResolution;
+    const ex = FS.children(parent.id).find(c => c.name.toLowerCase() === name.toLowerCase());
+    if (ex) { if (ex.type !== 'prompt') throw new Error(`${P(ex.id)} is a ${ex.type}, not a prompt recipe.`); await FS.update(ex.id, { data, ...(a.tags ? { tags: a.tags } : {}) }); return { summary: `Updated recipe ${P(ex.id)}.`, open: ex.id }; }
+    const n = await FS.create({ parentId: parent.id, type: 'prompt', name, data: { negative: '', notes: '', ...data }, tags: a.tags || [] });
+    return { summary: `Saved recipe ${P(n.id)}.`, open: n.id };
+  } });
+
+// ── image tools ─────────────────────────────────────────────────────────────
+defTool({ name: 'image.generate', toolset: 'image', category: 'generate', summary: 'Generate images from a prompt (or a saved recipe path). [Name] bible references are expanded. Saves a batch in generations/.',
+  args: [{ n: 'prompt', t: 'string', req: true }, { n: 'count', t: 'number' }, { n: 'seed', t: 'number' }, { n: 'negative', t: 'string' }, { n: 'guidance', t: 'number' }, { n: 'resolution', t: 'string' }, { n: 'styles', t: 'array' }],
+  describe: a => `${a.count || SETTINGS.imgCount}× ${trunc(a.prompt, 50)}`,
+  async run(a, ctx) {
+    const proj = ctxProject(ctx); if (!proj) throw new Error('No current project.');
+    const src = promptArg(a.prompt, ctx); const r = src.node?.data || {};
+    return runGeneration({ projectId: proj.id, prompt: src.text, count: a.count, seed: a.seed ?? r.seed, negative: a.negative ?? r.negative, guidance: a.guidance ?? r.guidance, resolution: a.resolution || r.resolution, styles: a.styles }, ctx);
+  } });
+defTool({ name: 'image.variants', toolset: 'image', category: 'generate', summary: 'Make variations of an image. mode "seed" = same prompt, new seeds; "reword" = rewrite the prompt (optional feedback) then generate.',
+  args: [{ n: 'image', t: 'string', req: true }, { n: 'mode', t: 'string' }, { n: 'count', t: 'number' }, { n: 'feedback', t: 'string' }],
+  describe: a => `${a.image} (${a.mode || 'seed'})`,
+  async run(a, ctx) {
+    const n = imageRefs([a.image], ctx)[0]; const d = n.data;
+    if (!d.prompt) throw new Error(`${P(n.id)} has no prompt (it was uploaded).`);
+    const projId = FS.projectOf(n.id)?.id || ctx.projectId;
+    let prompt = d.template || d.prompt;
+    if (String(a.mode || 'seed').toLowerCase().startsWith('re')) prompt = await PromptKit.refine(prompt, a.feedback || 'Write a variation: keep the subject, characters and style, but vary the composition, pose, camera angle and small details.');
+    return runGeneration({ projectId: projId, prompt, count: a.count || 4, seed: null, negative: d.negative, guidance: d.guidance, resolution: d.resolution }, { ...ctx, projectId: projId });
+  } });
+defTool({ name: 'image.save', toolset: 'image', category: 'write', summary: 'Copy images (e.g. from a generation batch, or "last") into a folder (default: the project\'s images/).',
+  args: [{ n: 'images', t: 'array', req: true }, { n: 'folder', t: 'string' }],
+  describe: a => `${a.images.join(', ')} → ${a.folder || 'images/'}`,
+  async run(a, ctx) {
+    const { dest, out } = await saveImagesTo(imageRefs(a.images, ctx), a.folder, ctx);
+    return { summary: `Saved ${out.length} image${out.length === 1 ? '' : 's'} to ${P(dest.id)}: ${out.map(n => n.name).join(', ')}`, open: dest.id, data: { images: out.map(n => n.id) } };
+  } });
+defTool({ name: 'image.update', toolset: 'image', category: 'write', summary: 'Tag, rate (0-5) or annotate images.',
+  args: [{ n: 'images', t: 'array', req: true }, { n: 'tags_add', t: 'array' }, { n: 'tags_remove', t: 'array' }, { n: 'rating', t: 'number' }, { n: 'notes', t: 'string' }],
+  describe: a => a.images.join(', '),
+  async run(a, ctx) {
+    const ns = imageRefs(a.images, ctx);
+    if (a.tags_add == null && a.tags_remove == null && a.rating == null && a.notes == null) throw new Error('Nothing to change: give tags_add, tags_remove, rating or notes.');
+    for (const n of ns) {
+      let tags = [...(n.tags || [])];
+      if (a.tags_add) tags.push(...a.tags_add);
+      if (a.tags_remove) { const rm = new Set(a.tags_remove.map(t => t.toLowerCase())); tags = tags.filter(t => !rm.has(t)); }
+      const data = {}; if (a.rating != null) data.rating = clamp(Math.round(a.rating), 0, 5); if (a.notes != null) data.notes = a.notes;
+      await FS.update(n.id, { tags, ...(Object.keys(data).length ? { data } : {}) });
+    }
+    return { summary: `Updated ${ns.length} image${ns.length === 1 ? '' : 's'}.`, data: { images: ns.map(n => n.id) } };
+  } });
+
+// ── gallery tools ───────────────────────────────────────────────────────────
+defTool({ name: 'gallery.list', toolset: 'gallery', category: 'read', summary: 'List images in a folder or project (with tags, rating, prompt). Generation batches are skipped unless the folder is inside generations/ or "last".',
+  args: [{ n: 'folder', t: 'string' }, { n: 'tag', t: 'string' }, { n: 'min_rating', t: 'number' }],
+  describe: a => [a.folder || 'current project', a.tag && '#' + a.tag, a.min_rating && a.min_rating + '★+'].filter(Boolean).join(' '),
+  run(a, ctx) {
+    let ns, where;
+    if (a.folder && /^last/i.test(a.folder)) { ns = imageRefs(['last'], ctx); where = 'the last batch'; }
+    else {
+      const f = a.folder ? resolveCtx(a.folder, ctx, { type: 'folder' }) : (ctxProject(ctx) || FS.get('root'));
+      where = P(f.id); const inGen = FS.ancestors(f.id).concat([f]).some(x => x.name === 'generations');
+      ns = Images.inFolder(f.id, true).filter(n => inGen || !Images.isGenerated(n));
+    }
+    if (a.tag) ns = ns.filter(n => (n.tags || []).includes(String(a.tag).toLowerCase()));
+    if (a.min_rating) ns = ns.filter(n => (n.data.rating || 0) >= a.min_rating);
+    if (!ns.length) return { summary: `No images in ${where}${a.tag ? ' tagged ' + a.tag : ''}.` };
+    ns.sort((x, y) => y.created - x.created);
+    return { summary: `${ns.length} image${ns.length === 1 ? '' : 's'} in ${where}:\n` + ns.slice(0, 30).map(n => `- ${P(n.id)}${n.data.rating ? ' ' + n.data.rating + '★' : ''}${n.tags?.length ? ' #' + n.tags.join(' #') : ''} — ${trunc(n.data.template || n.data.prompt || n.data.originalName || '', 80)}`).join('\n') + (ns.length > 30 ? `\n…and ${ns.length - 30} more` : ''), data: { images: ns.slice(0, 24).map(n => n.id) } };
+  } });
+
 // ── built-in rules ──────────────────────────────────────────────────────────
 const RULES = `You are the assistant inside "Studio", a creative workspace app for art, image prompts, writing, characters and comics. The user is on a phone: keep replies short and clear. Use simple markdown (bold, lists) only when it helps.
 
@@ -1116,6 +1621,12 @@ Rules:
 - If a result says the user declined, do not retry the same action. Ask, or continue without it.
 - If a result starts with "Error", read it, fix the call, and try again (at most twice).
 - When the task is finished, or no tool is needed, reply to the user normally WITHOUT any <call>, and say briefly what you did.
+
+# Images
+- To make an image from an idea, call prompt.compose first, then image.generate with the prompt it returns. If the user gives an exact prompt, generate it directly.
+- Bible entries (characters, styles, places, variables) are referenced in prompts as [Name]; they are expanded automatically. bible.list shows them.
+- "last" means the most recent generation batch, e.g. {"images": ["last"]}.
+- The user sees generated images in the chat; don't describe them as if you could see them.
 
 # Example
 User: what's in my Dragon project?
@@ -1164,6 +1675,8 @@ function workspaceBlock(session) {
   lines.push(`This chat session: ${P(session.id)}`);
   const v = UI.lastContext;
   if (v) lines.push(`User was last looking at: ${v}`);
+  const lb = proj ? Images.lastBatch(proj.id) : null;
+  if (lb) lines.push(`Last image batch: ${P(lb.id)} (${Images.inFolder(lb.id).length} images)`);
   lines.push(`Projects: ${FS.projects().map(p => p.name).join(', ') || '(none)'}`);
   lines.push(`Date: ${new Date().toLocaleString()}`);
   return lines.join('\n');
@@ -1245,6 +1758,7 @@ const Engine = {
   stop(sessionId) {
     const r = RUNS.get(sessionId); if (!r) return;
     r.stopped = true; try { r.handle.stop && r.handle.stop(); } catch (e) { }
+    for (const [id, l] of Jobs.live) if (Jobs.list.get(id)?.sessionId === sessionId) l.rt.cancelled = true;
     for (const [id, res] of APPROVALS) if (r.waiting === id) res({ decision: 'stopped' });
   },
   async send(session, text, context) {
@@ -1323,7 +1837,7 @@ const Engine = {
     if (step.parseError || step.args === null) return fail(`${step.parseError || 'Invalid arguments.'} Usage: ${toolSig(tool)}`);
     let args;
     try { args = coerceArgs(tool, step.args); } catch (e) { return fail(e.message); }
-    const ctx = { session, projectId: FS.projectOf(session.id)?.id || null, actor: 'assistant' };
+    const ctx = { session, projectId: FS.projectOf(session.id)?.id || null, actor: 'assistant', onJob: id => { step.jobId = id; save(); } };
     try { step.desc = tool.describe ? tool.describe(args, ctx) : ''; } catch (e) { step.desc = ''; }
     const policy = Perm.policy(tool.category, session);
     if (policy === 'deny') return fail('This action is not allowed in this session.');
@@ -1361,22 +1875,27 @@ const Engine = {
 
 // ── data: export / import / storage ─────────────────────────────────────────
 const Data = {
-  async collect(scope) {
+  async collect(scope, { images = true } = {}) {
     let nodes;
     if (scope === 'all') nodes = [...FS.nodes.values()];
     else if (scope === 'library') nodes = [FS.get('library'), ...FS.descendants('library')];
     else { const p = FS.get(scope); if (!p) throw new Error('Project not found.'); nodes = [p, ...FS.descendants(p.id)]; }
     const sessIds = new Set(nodes.filter(n => n.type === 'session').map(n => n.id));
     const messages = (await DB.all('messages')).filter(m => sessIds.has(m.sessionId));
-    return { nodes: JSON.parse(JSON.stringify(nodes)), messages };
+    const blobs = [];
+    if (images) for (const id of new Set(nodes.map(n => n.data?.blobId).filter(Boolean))) {
+      const r = await Blobs.get(id); if (!r) continue;
+      blobs.push({ id, data: await blobToDataUrl(r.blob), thumb: r.thumb ? await blobToDataUrl(r.thumb) : null });
+    }
+    return { nodes: JSON.parse(JSON.stringify(nodes)), messages, blobs };
   },
-  async exportData(scope) {
-    const { nodes, messages } = await this.collect(scope);
-    const payload = { app: 'studio', version: 1, appVersion: APP_VERSION, exportedAt: Date.now(), scope: scope === 'all' || scope === 'library' ? scope : 'project', nodes, messages };
+  async exportData(scope, opts = {}) {
+    const { nodes, messages, blobs } = await this.collect(scope, opts);
+    const payload = { app: 'studio', version: 1, appVersion: APP_VERSION, exportedAt: Date.now(), scope: scope === 'all' || scope === 'library' ? scope : 'project', nodes, messages, blobs };
     if (scope === 'all') payload.kv = { settings: SETTINGS, grants: GRANTS };
     const json = JSON.stringify(payload);
     const label = scope === 'all' ? 'all' : scope === 'library' ? 'library' : FS.get(scope).name.replace(/[^\w-]+/g, '-');
-    return { blob: new Blob([json], { type: 'application/json' }), filename: `studio-${label}-${new Date().toISOString().slice(0, 10)}.json`, counts: `${nodes.length} items, ${messages.length} messages, ${fmtBytes(json.length)}` };
+    return { blob: new Blob([json], { type: 'application/json' }), filename: `studio-${label}-${new Date().toISOString().slice(0, 10)}.json`, counts: `${nodes.length} items, ${messages.length} messages, ${blobs.length} images, ${fmtBytes(json.length)}` };
   },
   download({ blob, filename }) {
     const url = URL.createObjectURL(blob); const a = h('a', { href: url, download: filename, style: 'display:none' });
@@ -1396,13 +1915,19 @@ const Data = {
     const nodes = d.nodes.filter(n => !FS.isSystem(n.id));
     const clash = nodes.filter(n => FS.nodes.has(n.id)).length;
     const byType = {}; nodes.forEach(n => byType[n.type] = (byType[n.type] || 0) + 1);
-    return { total: nodes.length, clash, byType, messages: (d.messages || []).length, scope: d.scope, exportedAt: d.exportedAt };
+    return { total: nodes.length, clash, byType, messages: (d.messages || []).length, images: (d.blobs || []).length, scope: d.scope, exportedAt: d.exportedAt };
+  },
+  async putBlobs(list, skipExisting) {
+    for (const b of list || []) {
+      try { if (skipExisting && await Blobs.get(b.id)) continue; await Blobs.put(b.id, await dataUrlToBlob(b.data), b.thumb ? await dataUrlToBlob(b.thumb) : null); } catch (e) { console.warn('blob import failed', e); }
+    }
   },
   async apply(d, mode) {
     const msgs = d.messages || [];
     if (mode === 'replace') {
-      await DB.clear('nodes'); await DB.clear('messages'); await DB.clear('jobs');
-      Chat.cache.clear(); Jobs.list.clear();
+      await DB.clear('nodes'); await DB.clear('messages'); await DB.clear('jobs'); await DB.clear('blobs');
+      Chat.cache.clear(); Jobs.list.clear(); Blobs.clearCache();
+      await this.putBlobs(d.blobs, false);
       await DB.putMany('nodes', d.nodes); await DB.putMany('messages', msgs);
       if (d.kv) { if (d.kv.settings) { SETTINGS = { ...DEFAULT_SETTINGS, ...d.kv.settings }; await saveSettings(); } if (d.kv.grants) { GRANTS = d.kv.grants; await saveGrants(); } }
       await FS.load(); await ensureSystem(); return `Replaced everything with ${d.nodes.length} items and ${msgs.length} messages.`;
@@ -1429,6 +1954,7 @@ const Data = {
       const node = { ...n, id: idMap.get(n.id), parentId, name: FS.uniqueName(parentId, n.name) };
       FS._index(node); await DB.put('nodes', node); added++;
     }
+    await this.putBlobs(d.blobs, true);
     const newMsgs = msgs.filter(m => idMap.has(m.sessionId)).map(m => ({ ...m, id: msgMap.get(m.id), sessionId: idMap.get(m.sessionId), parentId: m.parentId ? (msgMap.get(m.parentId) || m.parentId) : null }));
     await DB.putMany('messages', newMsgs); Chat.cache.clear();
     return `Imported ${added} items and ${newMsgs.length} messages.`;
@@ -1438,9 +1964,11 @@ const Data = {
 async function storageReport() {
   const msgs = await DB.all('messages'); const per = new Map();
   for (const m of msgs) { const p = FS.projectOf(m.sessionId); const k = p ? p.name : '(other)'; per.set(k, (per.get(k) || 0) + JSON.stringify(m).length); }
-  for (const n of FS.nodes.values()) { const p = FS.projectOf(n.id); const k = p ? p.name : n.id === 'root' ? null : FS.inTrash(n.id) ? 'Trash' : 'Library'; if (k) per.set(k, (per.get(k) || 0) + JSON.stringify(n).length); }
+  for (const n of FS.nodes.values()) { const p = FS.projectOf(n.id); const k = p ? p.name : n.id === 'root' ? null : FS.inTrash(n.id) ? 'Trash' : 'Library'; if (k) per.set(k, (per.get(k) || 0) + JSON.stringify(n).length + (n.data?.bytes || 0)); }
   let est = ''; try { const e = await navigator.storage.estimate(); est = `Browser storage: ${fmtBytes(e.usage || 0)} used of about ${fmtBytes(e.quota || 0)} available.`; } catch (e) { }
-  return [est, ...[...per.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `- ${k}: ${fmtBytes(v)}`), `${FS.nodes.size} items, ${msgs.length} messages.`].filter(Boolean).join('\n');
+  const imgs = [...FS.nodes.values()].filter(n => n.type === 'image');
+  const blobCount = new Set(imgs.map(n => n.data.blobId)).size;
+  return [est, `${blobCount} stored image${blobCount === 1 ? '' : 's'} (${imgs.length} image files; copies share data).`, ...[...per.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `- ${k}: ${fmtBytes(v)}`), `${FS.nodes.size} items, ${msgs.length} messages.`].filter(Boolean).join('\n');
 }
 
 // ── diagnostics (tool-protocol test with the real model) ────────────────────
@@ -1453,10 +1981,14 @@ const DIAG_CASES = [
   { name: 'Chat without tools', user: 'Hi! How are you today?', expect: p => !p.call && p.text.length > 0 },
   { name: 'Answer from a result', user: 'How many projects do I have?', prior: '<call>project.list {}</call>\n<result tool="project.list">- /Demo (3 items)\n- /Fire Queen (12 items)</result>', expect: p => !p.call && /\b(2|two)\b/i.test(p.text) },
   { name: 'Delete with a list arg', user: 'Delete /Demo/docs/old notes please.', expect: p => findTool(p.call?.name)?.name === 'fs.delete' && !!p.call.args },
+  { name: 'Make an image', user: 'Make me an image of a fire queen on an obsidian throne.', expect: p => ['prompt.compose', 'image.generate'].includes(findTool(p.call?.name)?.name) && !!p.call.args },
+  { name: 'Generate after compose', user: 'Make me an image of a fire queen on an obsidian throne.', prior: '<call>prompt.compose {"idea": "a fire queen on an obsidian throne"}</call>\n<result tool="prompt.compose">Prompt:\nA detailed digital painting. A regal queen with flowing red hair and a crown of flames sits on a jagged obsidian throne. It\'s a world-class masterpiece.</result>', expect: p => findTool(p.call?.name)?.name === 'image.generate' && /queen/i.test(JSON.stringify(p.call.args || '')) },
+  { name: 'Save a character', user: 'Save a character called Kael: a tall elf with silver hair and green eyes.', expect: p => findTool(p.call?.name)?.name === 'bible.save' && /kael/i.test(JSON.stringify(p.call.args || '')) },
+  { name: 'Tag the last batch', user: 'Rate the last batch 4 stars.', expect: p => findTool(p.call?.name)?.name === 'image.update' && /last/i.test(JSON.stringify(p.call.args || '')) },
 ];
 function diagInstruction(c) {
-  const tools = [...TOOLS.values()].filter(t => ['fs', 'workspace', 'system'].includes(t.toolset));
-  return [RULES, '# Available tools\n' + tools.map(toolSig).join('\n'), '# Workspace\nCurrent project: /Demo\nThis chat session: /Demo/sessions/Test\nProjects: Demo, Fire Queen',
+  const tools = [...TOOLS.values()].filter(t => ALL_TOOLSETS.some(x => x.id === t.toolset && x.phase <= BUILT_PHASE));
+  return [RULES, '# Available tools\n' + tools.map(toolSig).join('\n'), '# Workspace\nCurrent project: /Demo\nThis chat session: /Demo/sessions/Test\nLast image batch: /Demo/generations/2026-12-19 10.00 fire queen (4 images)\nProjects: Demo, Fire Queen',
     '# Current turn\nUser: ' + c.user + '\nAssistant: ' + (c.prior || ''), 'Continue the assistant\'s turn now: either write ONE <call>…</call>, or write the final reply to the user.'].join('\n\n');
 }
 JOB_KINDS.diagnostics = async (job, ctx) => {
@@ -1583,6 +2115,9 @@ function openNode(id) {
   if (n.type === 'session') return UI.go({ screen: 'chat', id });
   if (n.type === 'doc') return UI.go({ screen: 'doc', id });
   if (n.type === 'profile') return UI.go({ screen: 'profile', id });
+  if (n.type === 'image') return openImage(id);
+  if (n.type === 'prompt') return UI.go({ screen: 'prompt', id });
+  if (BIBLE_KINDS.includes(n.type)) return UI.go({ screen: 'bible', id });
   return UI.go({ screen: 'files', id });
 }
 function permMenu(session) {
@@ -1628,6 +2163,9 @@ function renderDrawer() {
     if (open) {
       body.append(item('+', 'New chat', () => newSession(p.id), { sub: true }));
       for (const s of sessionsOf(p.id).slice(0, 12)) body.append(item(Engine.isRunning(s.id) ? '◌' : '✦', s.name, () => UI.go({ screen: 'chat', id: s.id }), { sub: true, active: v.screen === 'chat' && v.id === s.id }));
+      body.append(item('◩', 'Image studio', () => UI.go({ screen: 'studio', id: p.id }), { sub: true, active: v.screen === 'studio' && v.id === p.id, meta: generationJobs(p.id).some(j => j.status === 'running') ? 'running' : '' }));
+      body.append(item('▦', 'Gallery', () => UI.go({ screen: 'gallery', id: p.id }), { sub: true, active: v.screen === 'gallery' && v.id === p.id }));
+      body.append(item('☻', 'Bible', () => UI.go({ screen: 'biblelist', id: p.id }), { sub: true, active: v.screen === 'biblelist' && v.id === p.id }));
       body.append(item('▸', 'Files', () => UI.go({ screen: 'files', id: p.id }), { sub: true, active: v.screen === 'files' && v.id === p.id }));
       body.append(item('◆', 'Project settings', () => UI.go({ screen: 'project', id: p.id }), { sub: true, active: v.screen === 'project' && v.id === p.id }));
     }
@@ -1635,7 +2173,9 @@ function renderDrawer() {
   body.append(item('+', 'New project', newProjectFlow));
   body.append(h('div', { class: 'dr-sec' }, 'Workspace'));
   body.append(item('▤', 'All files', () => UI.go({ screen: 'files', id: 'root' }), { active: v.screen === 'files' && v.id === 'root' }));
-  body.append(item('▣', 'Library (profiles)', () => UI.go({ screen: 'files', id: 'library' }), { active: v.screen === 'files' && v.id === 'library' }));
+  body.append(item('▦', 'Gallery (all projects)', () => UI.go({ screen: 'gallery', id: 'root' }), { active: v.screen === 'gallery' && v.id === 'root' }));
+  body.append(item('▣', 'Library', () => UI.go({ screen: 'files', id: 'library' }), { active: v.screen === 'files' && v.id === 'library' }));
+  body.append(item('☻', 'Library bible', () => UI.go({ screen: 'biblelist', id: 'library' }), { sub: true, active: v.screen === 'biblelist' && v.id === 'library' }));
   body.append(item('⌫', 'Trash', () => UI.go({ screen: 'files', id: 'trash' }), { active: v.screen === 'files' && v.id === 'trash', meta: FS.children('trash').length ? String(FS.children('trash').length) : '' }));
   body.append(item('◌', 'Jobs', () => UI.go({ screen: 'jobs' }), { active: v.screen === 'jobs', meta: running ? running + ' running' : '' }));
   body.append(item('⚙', 'Settings', () => UI.go({ screen: 'settings' }), { active: v.screen === 'settings' }));
@@ -1681,8 +2221,9 @@ function toolCard(session, m, step) {
   const openBtn = step.result?.open && FS.get(step.result.open) && !step.result.error;
   if (openBtn && (cat === 'read' && step.tool !== 'ui.open')) body.append(h('button', { class: 'small', onclick: () => openNode(step.result.open) }, 'Open ' + trunc(FS.get(step.result.open).name || P(step.result.open), 28)));
   else if (openBtn) acts.append(h('button', { class: 'small', onclick: () => openNode(step.result.open) }, 'Open ' + trunc(FS.get(step.result.open).name || P(step.result.open), 28)));
-  if (step.result?.data?.exportScope) acts.append(h('button', { class: 'small primary', onclick: async () => { try { Data.download(await Data.exportData(step.result.data.exportScope)); } catch (e) { toast(e.message, 'err'); } } }, 'Download export'));
+  if (step.result?.data?.exportScope) acts.append(h('button', { class: 'small primary', onclick: async () => { try { Data.download(await Data.exportData(step.result.data.exportScope, { images: step.result.data.exportImages !== false })); } catch (e) { toast(e.message, 'err'); } } }, 'Download export'));
   if (acts.childNodes.length) wrap.append(acts);
+  wrap.append(...stepExtras(session, step));
   if (st === 'awaiting') wrap.append(approvalBlock(session, m, step));
   return wrap;
 }
@@ -1776,9 +2317,9 @@ SCREENS.chat = {
       const keep = nearBottom(); inner.innerHTML = '';
       const path = Chat.activePath(s);
       if (!path.length) {
-        const sug = ['What can you do?', 'Create a folder called Ideas in this project', 'Write a doc called brief with a 3-line plan for a fire queen splash art', 'Remember that I like dark fantasy styles'];
+        const sug = ['What can you do?', 'Make an image of a fire queen on an obsidian throne', 'Save a character called Kael: a tall elf with silver hair, green eyes and a dark green cloak', 'Write a doc called brief with a 3-line plan for a fire queen splash art', 'Remember that I like dark fantasy styles'];
         inner.append(h('div', { class: 'card' }, h('div', { style: { marginBottom: '8px' } }, 'New chat in ', h('b', null, FS.projectOf(s.id)?.name || '')),
-          h('div', { class: 'hint' }, 'The assistant can use the app\'s tools for you: files, projects, sessions, instructions. Every tool call shows as a card you can tap to inspect. Deleting and changing instructions always ask first (you can change that in ', h('a', { href: '#', onclick: e => { e.preventDefault(); permMenu(s); } }, 'permissions'), ').'),
+          h('div', { class: 'hint' }, 'The assistant can use the app\'s tools for you: files, projects, images, prompts, the bible, instructions. Every tool call shows as a card you can tap to inspect. Deleting and changing instructions always ask first (you can change that in ', h('a', { href: '#', onclick: e => { e.preventDefault(); permMenu(s); } }, 'permissions'), ').'),
           h('div', { class: 'row wrap', style: { marginTop: '10px' } }, sug.map(t => h('button', { class: 'small', style: { whiteSpace: 'normal', textAlign: 'left', height: 'auto', padding: '6px 8px' }, onclick: () => { ta.value = t; ta.dispatchEvent(new Event('input')); ta.focus(); } }, t)))));
       }
       for (const m of path) inner.append(m.role === 'user' ? renderUserMsg(s, m) : renderAssistantMsg(s, m));
@@ -1798,7 +2339,9 @@ SCREENS.chat = {
     };
     const listener = (sid, msg) => { if (sid !== s.id) return; if (!msg) full = true; else pending.add(msg.id); if (!raf) raf = requestAnimationFrame(flush); if (!msg || msg.status !== 'running') UI.refreshChrome(); };
     Engine.listeners.add(listener);
-    UI.cleanup = () => { Engine.listeners.delete(listener); chatView = null; };
+    const jobLis = j => { if (!j) return; for (const m of Chat.activePath(s)) if (m.steps?.some(st => st.jobId === j.id)) { pending.add(m.id); if (!raf) raf = requestAnimationFrame(flush); } };
+    Jobs.listeners.add(jobLis);
+    UI.cleanup = () => { Engine.listeners.delete(listener); Jobs.listeners.delete(jobLis); chatView = null; };
     chatView = { renderAll };
     const autosize = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, window.innerHeight * 0.4) + 'px'; };
     ta.addEventListener('input', autosize);
@@ -1927,7 +2470,7 @@ SCREENS.profile = {
     const ts = new Set(p.data.toolsets || []);
     const boxes = h('div', { class: 'list' }, ALL_TOOLSETS.map(t => h('label', { class: 'li', style: { cursor: 'pointer' } },
       h('input', { type: 'checkbox', checked: ts.has(t.id) || t.id === 'fs', disabled: t.id === 'fs', onchange: async e => { if (e.target.checked) ts.add(t.id); else ts.delete(t.id); await FS.update(p.id, { data: { toolsets: [...ts] } }); } }),
-      h('span', { class: 'grow' }, t.label, ' ', h('span', { class: 'dim' }, `(${t.id})`)), t.phase > 1 ? h('span', { class: 'meta' }, 'coming later') : h('span', { class: 'meta' }, [...TOOLS.values()].filter(x => x.toolset === t.id).length + ' tools'))));
+      h('span', { class: 'grow' }, t.label, ' ', h('span', { class: 'dim' }, `(${t.id})`)), t.phase > BUILT_PHASE ? h('span', { class: 'meta' }, 'coming later') : h('span', { class: 'meta' }, [...TOOLS.values()].filter(x => x.toolset === t.id).length + ' tools'))));
     screenWrap(main, field('Name', name), field('Description', desc),
       h('div', { class: 'row' }, h('div', { class: 'label grow' }, 'Instructions'), instr.st), instr.ta,
       field('Toolsets', boxes, 'Only the tools from checked toolsets are offered to the assistant (fewer tools = smaller context).'),
@@ -1944,6 +2487,9 @@ function nodeMeta(n) {
   if (n.type === 'doc') return `${(n.data.text || '').length} chars · ${fmtAgo(n.updated)}`;
   if (n.type === 'session') return `chat · ${fmtAgo(n.data.lastActive || n.updated)}`;
   if (n.type === 'profile') return n.data.description || 'profile';
+  if (n.type === 'image') return `${n.data.w || '?'}×${n.data.h || '?'}${n.data.rating ? ' · ' + '★'.repeat(n.data.rating) : ''} · ${fmtAgo(n.created)}`;
+  if (n.type === 'prompt') return trunc(n.data.prompt || '(empty)', 80);
+  if (BIBLE_KINDS.includes(n.type)) return `${n.type} · ${trunc(Bible.text(n) || '(empty)', 70)}`;
   return fmtAgo(n.updated);
 }
 async function itemMenu(n) {
@@ -1973,7 +2519,10 @@ async function newItemMenu(folder) {
   if (folder.id !== 'root' && folder.id !== 'trash') {
     items.push({ icon: '▸', label: 'New folder', onClick: async () => { const t = await Modal.prompt({ title: 'New folder', label: 'Name' }); if (t && t.trim()) { await FS.create({ parentId: folder.id, type: 'folder', name: t.trim() }); UI.render(); } } });
     items.push({ icon: '≡', label: 'New document', onClick: async () => { const t = await Modal.prompt({ title: 'New document', label: 'Name' }); if (t && t.trim()) { const d = await FS.create({ parentId: folder.id, type: 'doc', name: t.trim(), data: { text: '' } }); openNode(d.id); } } });
-    const proj = FS.projectOf(folder.id); if (proj) items.push({ icon: '✦', label: 'New chat', onClick: () => newSession(proj.id) });
+    items.push({ icon: '❝', label: 'New prompt recipe', onClick: async () => { const t = await Modal.prompt({ title: 'New prompt recipe', label: 'Name' }); if (t && t.trim()) { const target = folder.type === 'project' ? await Projects.folder(folder.id, 'prompts') : folder; const d = await FS.create({ parentId: target.id, type: 'prompt', name: t.trim(), data: { prompt: '', negative: '', notes: '' } }); openNode(d.id); } } });
+    items.push({ icon: '☻', label: 'New bible entry…', onClick: () => Modal.menu('New bible entry', BIBLE_KINDS.map(k => ({ icon: TYPE_ICON[k], label: TYPE_LABEL[k], onClick: () => newBibleFlow(FS.projectOf(folder.id)?.id, k, !FS.projectOf(folder.id)) }))) });
+    items.push({ icon: '⤒', label: 'Upload images', onClick: () => uploadFlow(folder.id) });
+    const proj = FS.projectOf(folder.id); if (proj) items.push({ icon: '✦', label: 'New chat', onClick: () => newSession(proj.id) }, { icon: '◩', label: 'Image studio', onClick: () => UI.go({ screen: 'studio', id: proj.id }) });
   }
   if (items.length) Modal.menu('New', items);
 }
@@ -2004,6 +2553,7 @@ SCREENS.files = {
     tb.append(h('button', { onclick: () => { sel.on = !sel.on; sel.ids.clear(); UI.render(); } }, sel.on ? 'Done' : 'Select'));
     if (folder.type === 'project') tb.append(h('button', { onclick: () => newSession(folder.id) }, 'New chat'), h('button', { onclick: () => UI.go({ screen: 'project', id: folder.id }) }, 'Settings'));
     if (folder.id !== 'trash') tb.append(h('button', { onclick: () => askAssistant(proj?.id, UI.contextFor()) }, 'Ask assistant'));
+    if (folder.id !== 'trash' && Images.inFolder(folder.id, true).length) tb.append(h('button', { onclick: () => UI.go({ screen: 'gallery', id: folder.id }) }, 'Gallery view'));
     const kids = FS.children(folder.id);
     const list = h('div', { class: 'list' });
     if (!kids.length) list.append(h('div', { class: 'empty' }, folder.id === 'trash' ? 'Trash is empty.' : 'Empty folder.'));
@@ -2011,7 +2561,10 @@ SCREENS.files = {
       const row = h('div', { class: 'li' + (sel.ids.has(n.id) ? ' sel' : '') });
       const toggle = () => { if (sel.ids.has(n.id)) sel.ids.delete(n.id); else sel.ids.add(n.id); row.classList.toggle('sel'); drawBar(); UI.lastContext = SCREENS.files.context(v); };
       if (sel.on) row.append(h('input', { type: 'checkbox', checked: sel.ids.has(n.id), onclick: e => { e.stopPropagation(); toggle(); } }));
-      row.append(h('span', { class: 'ic ' + (n.type === 'project' ? 'accent' : n.type === 'session' ? 'yellow' : 'dim') }, TYPE_ICON[n.type] || '·'),
+      let icon;
+      if (n.type === 'image') { icon = h('img', { class: 'lthumb', alt: '' }); setImgSrc(icon, n.data.blobId); }
+      else icon = h('span', { class: 'ic ' + (n.type === 'project' ? 'accent' : n.type === 'session' ? 'yellow' : 'dim') }, TYPE_ICON[n.type] || '·');
+      row.append(icon,
         h('div', { class: 'grow' }, h('div', { class: 'ellipsis' }, n.name), h('div', { class: 'meta ellipsis' }, n.trash ? `from ${n.trash.fromPath} · ${fmtAgo(n.trash.at)}` : nodeMeta(n)),
           n.tags?.length ? h('div', null, n.tags.map(t => h('span', { class: 'tag' }, t))) : null),
         h('button', { class: 'ghost icon', onclick: e => { e.stopPropagation(); itemMenu(n); } }, '⋯'));
@@ -2070,10 +2623,12 @@ SCREENS.settings = {
     const grants = h('div');
     const drawGrants = () => { grants.innerHTML = ''; if (!GRANTS.length) { grants.append(h('div', { class: 'hint' }, 'None yet.')); return; } grants.append(h('div', { class: 'list' }, GRANTS.map(g => h('div', { class: 'li' }, h('span', { class: 'grow' }, Perm.describeGrant(g)), h('button', { class: 'small', onclick: async () => { GRANTS = GRANTS.filter(x => x !== g); await saveGrants(); drawGrants(); } }, 'Remove'))))); };
     drawGrants();
+    const numSet = (key, min, max, step = 1) => { const el = h('input', { type: 'number', min, max, step, value: SETTINGS[key], onchange: async () => { SETTINGS[key] = clamp(Number(el.value) || DEFAULT_SETTINGS[key], min, max); el.value = SETTINGS[key]; await saveSettings(); } }); return el; };
+    const withImages = h('input', { type: 'checkbox', checked: true });
     const scopeSel = h('select', null, h('option', { value: 'all' }, 'Everything'), h('option', { value: 'library' }, 'Library (profiles)'), FS.projects().map(p => h('option', { value: p.id }, 'Project: ' + p.name)));
     const exportBtns = h('div', { class: 'row wrap', style: { marginTop: '6px' } },
-      h('button', { class: 'primary', onclick: async () => { try { Data.download(await Data.exportData(scopeSel.value)); } catch (e) { toast(e.message, 'err'); } } }, 'Download'),
-      navigator.share ? h('button', { onclick: async () => { try { if (!await Data.share(await Data.exportData(scopeSel.value))) toast('Sharing files is not supported here; use Download.', 'err'); } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'err'); } } }, 'Share…') : null);
+      h('button', { class: 'primary', onclick: async () => { try { toast('Preparing export…'); Data.download(await Data.exportData(scopeSel.value, { images: withImages.checked })); } catch (e) { toast(e.message, 'err'); } } }, 'Download'),
+      navigator.share ? h('button', { onclick: async () => { try { if (!await Data.share(await Data.exportData(scopeSel.value, { images: withImages.checked }))) toast('Sharing files is not supported here; use Download.', 'err'); } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'err'); } } }, 'Share…') : null);
     const fileIn = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' } });
     fileIn.onchange = async () => {
       const f = fileIn.files[0]; fileIn.value = ''; if (!f) return;
@@ -2081,7 +2636,7 @@ SCREENS.settings = {
       const pv = Data.preview(d);
       let m; const run = async mode => { m.close(); if (mode === 'replace' && !await Modal.confirm({ title: 'Replace everything?', body: 'All current projects, chats and settings will be deleted and replaced by the file\'s contents.', okLabel: 'Replace', danger: true })) return; try { const msg = await Data.apply(d, mode); toast(msg); UI.stack = []; UI.go({ screen: 'files', id: 'root' }, { replace: true }); } catch (e) { toast(e.message, 'err'); } };
       m = Modal.open({ title: 'Import ' + f.name, body: h('div', null,
-        h('table', { class: 'kv' }, h('tr', null, h('td', null, 'Exported'), h('td', null, pv.exportedAt ? new Date(pv.exportedAt).toLocaleString() : '?')), h('tr', null, h('td', null, 'Contents'), h('td', null, Object.entries(pv.byType).map(([k, n]) => `${n} ${k}`).join(', ') || 'nothing')), h('tr', null, h('td', null, 'Messages'), h('td', null, String(pv.messages))), h('tr', null, h('td', null, 'Already here'), h('td', null, pv.clash ? `${pv.clash} item(s) — merge keeps both copies` : 'none'))),
+        h('table', { class: 'kv' }, h('tr', null, h('td', null, 'Exported'), h('td', null, pv.exportedAt ? new Date(pv.exportedAt).toLocaleString() : '?')), h('tr', null, h('td', null, 'Contents'), h('td', null, Object.entries(pv.byType).map(([k, n]) => `${n} ${k}`).join(', ') || 'nothing')), h('tr', null, h('td', null, 'Messages'), h('td', null, String(pv.messages))), h('tr', null, h('td', null, 'Images'), h('td', null, String(pv.images))), h('tr', null, h('td', null, 'Already here'), h('td', null, pv.clash ? `${pv.clash} item(s) — merge keeps both copies` : 'none'))),
         h('div', { class: 'hint', style: { marginTop: '8px' } }, 'Merge adds the file\'s items next to yours (renaming on name clashes). Replace deletes everything first.')),
         foot: [h('button', { onclick: () => m.close() }, 'Cancel'), pv.scope === 'all' ? h('button', { class: 'danger', onclick: () => run('replace') }, 'Replace all') : null, h('button', { class: 'primary', onclick: () => run('merge') }, 'Merge')] });
     };
@@ -2093,12 +2648,18 @@ SCREENS.settings = {
       h('div', { class: 'label' }, 'Assistant'),
       field('Context budget (tokens)', budget, `Perchance recommends up to ${TOK.ideal} tokens. Older messages are summarised to stay under this.`),
       field('Max tool calls per reply', steps, 'The assistant pauses with a Continue button when it reaches this.'),
-      h('div', { class: 'label' }, 'Export'), scopeSel, exportBtns,
+      h('div', { class: 'label' }, 'Images'),
+      field('Images per generation (default)', numSet('imgCount', 1, 8)),
+      field('Guidance (default)', numSet('imgGuidance', 1, 30, 0.5)),
+      field('Resolution (default)', (() => { const sel = h('select', { onchange: async () => { SETTINGS.imgResolution = sel.value; await saveSettings(); } }, RESOLUTIONS.map(r => h('option', { value: r, selected: SETTINGS.imgResolution === r }, r))); return sel; })()),
+      field('Keep generation batches', numSet('keepBatches', 1, 500), 'Older batches in each project\'s generations/ folder are deleted automatically. Saved copies are never deleted.'),
+      field('Images generated at the same time', numSet('imgParallel', 1, 4)),
+      h('div', { class: 'label' }, 'Export'), scopeSel, h('label', { class: 'row', style: { marginTop: '6px' } }, withImages, h('span', null, 'Include images (bigger file)')), exportBtns,
       h('div', { class: 'label' }, 'Import'), h('button', { onclick: () => fileIn.click() }, 'Choose file…'), fileIn,
       h('div', { class: 'label' }, 'Storage'), storage,
       h('div', { class: 'label' }, 'Danger zone'),
       h('button', { class: 'danger', onclick: async () => { const t = await Modal.prompt({ title: 'Erase everything?', label: 'This deletes all projects, chats, profiles and settings in this browser. Type ERASE to confirm.' }); if (t === 'ERASE') { await Data.wipe(); location.reload(); } } }, 'Erase all data'),
-      h('div', { class: 'hint', style: { marginTop: '16px' } }, `AI text plugin: ${LLM.available() ? 'available' : 'NOT available'} · token counter: ${TOK.real ? 'plugin' : 'estimate'}`));
+      h('div', { class: 'hint', style: { marginTop: '16px' } }, `AI text plugin: ${LLM.available() ? 'available' : 'NOT available'} · image plugin: ${T2I.available() ? 'available' : 'NOT available'} · token counter: ${TOK.real ? 'plugin' : 'estimate'}`));
   },
 };
 
@@ -2155,6 +2716,418 @@ SCREENS.diagnostics = {
     draw();
   },
 };
+
+// ════════════════════════════════════════════════════════════════════════════
+// Phase 2 screens — image studio, gallery, image viewer, recipes, bible
+// ════════════════════════════════════════════════════════════════════════════
+const userCtx = projectId => ({ session: null, projectId: projectId || null, actor: 'user' });
+async function busy(btn, label, fn) {
+  const old = btn.textContent; btn.disabled = true; btn.textContent = label;
+  try { await fn(); } catch (e) { console.error(e); toast(e.message || String(e), 'err'); } finally { btn.disabled = false; btn.textContent = old; }
+}
+function setImgSrc(img, blobId, kind = 'thumb') {
+  const c = Blobs.cached(blobId, kind); if (c) { img.src = c; return; }
+  Blobs.url(blobId, kind).then(u => { if (u) img.src = u; else img.alt = 'missing'; });
+}
+function openImage(id, list) { UI.imageList = list && list.includes(id) ? [...list] : null; UI.go({ screen: 'image', id }); }
+function thumbEl(id, { list, onClick, selected } = {}) {
+  const n = FS.get(id);
+  if (!n || n.type !== 'image') return h('div', { class: 'thumb missing' }, 'deleted');
+  const img = h('img', { alt: n.name }); setImgSrc(img, n.data.blobId);
+  return h('div', { class: 'thumb' + (selected ? ' sel' : ''), onclick: onClick || (() => openImage(id, list)) }, img,
+    n.data.rating ? h('span', { class: 'badge' }, '★' + n.data.rating) : null, selected != null ? h('span', { class: 'ck' }) : null);
+}
+function imageGrid(ids, { small, pending = 0 } = {}) {
+  const g = h('div', { class: 'grid' + (small ? ' small' : '') }, ids.map(id => thumbEl(id, { list: ids })));
+  for (let i = 0; i < pending; i++) g.append(h('div', { class: 'thumb pending' }, h('span', { class: 'spin' })));
+  return g;
+}
+function anyProjectId(prefer) {
+  if (prefer && FS.get(prefer)?.type === 'project' && !FS.inTrash(prefer)) return prefer;
+  const fromStack = [UI.view, ...UI.stack.slice().reverse()].map(v => v?.id && FS.projectOf(v.id)).find(Boolean);
+  return fromStack?.id || FS.projects()[0]?.id || null;
+}
+function studioDraft(p) {
+  const d = { prompt: '', negative: '', seed: '', guidance: SETTINGS.imgGuidance, resolution: SETTINGS.imgResolution, count: SETTINGS.imgCount, styles: [], ...(p.data.studio || {}) };
+  d.styles = (d.styles || []).filter(nm => Bible.find(nm, p.id)?.type === 'style');
+  return d;
+}
+async function openStudio(projectId, patch, { generate } = {}) {
+  const pid = anyProjectId(projectId); if (!pid) return toast('Create a project first.', 'err');
+  const p = FS.get(pid);
+  if (patch) await FS.update(pid, { data: { studio: { ...studioDraft(p), ...patch } } });
+  UI.go({ screen: 'studio', id: pid, autoGenerate: !!generate });
+}
+function recipeToDraft(d) {
+  const out = { prompt: d.template || d.prompt || '', negative: d.negative || '' };
+  if (d.seed != null && d.seed !== '') out.seed = d.seed;
+  if (d.guidance) out.guidance = d.guidance;
+  if (d.resolution) out.resolution = d.resolution;
+  return out;
+}
+function checkModal(prompt, negative, projectId) {
+  const c = PromptKit.check(prompt, negative, projectId);
+  Modal.open({ title: 'Prompt check', body: h('div', null,
+    h('div', { class: 'hint' }, `About ${c.tokens} of 512 tokens (estimate).`),
+    c.issues.map(([k, t]) => h('div', { class: 'issue ' + k }, (k === 'ok' ? '✓ ' : k === 'err' ? '✗ ' : '! ') + t)),
+    c.used.length ? h('div', null, h('div', { class: 'label' }, 'Prompt sent to the model (bible entries expanded)'), h('div', { class: 'mono-pre hint' }, c.expanded)) : null) });
+}
+function bibleInsertMenu(projectId, onPick) {
+  const es = Bible.entries(projectId);
+  if (!es.length) { toast('No bible entries yet. Add characters, styles, places or variables in Bible.'); return; }
+  Modal.menu('Insert a bible reference', es.map(n => ({ icon: TYPE_ICON[n.type], label: `[${n.name}] — ${trunc(Bible.text(n), 50)}`, onClick: () => onPick(n) })));
+}
+function insertAtCursor(ta, text) {
+  const s = ta.selectionStart ?? ta.value.length, e = ta.selectionEnd ?? s;
+  ta.value = ta.value.slice(0, s) + text + ta.value.slice(e); ta.selectionStart = ta.selectionEnd = s + text.length;
+  ta.dispatchEvent(new Event('input')); ta.focus();
+}
+function recipesOf(projectId) {
+  const pool = [...(projectId ? FS.descendants(projectId) : []), ...FS.descendants('lib-prompts')];
+  return pool.filter(n => n.type === 'prompt' && !FS.inTrash(n.id)).sort((a, b) => b.updated - a.updated);
+}
+async function savePromptFlow(projectId, data) {
+  const name = await Modal.prompt({ title: 'Save prompt recipe', label: 'Name', value: shortName(data.prompt) });
+  if (!name || !name.trim()) return null;
+  try {
+    const res = await TOOLS.get('prompt.save').run({ name: name.trim(), prompt: data.prompt, negative: data.negative || undefined, seed: data.seed === '' || data.seed == null ? undefined : Number(data.seed), guidance: data.guidance, resolution: data.resolution }, userCtx(projectId));
+    toast(res.summary); return res.open;
+  } catch (e) { toast(e.message, 'err'); return null; }
+}
+const COUNTS = [1, 2, 3, 4, 6, 8];
+
+// ── image studio ────────────────────────────────────────────────────────────
+SCREENS.studio = {
+  title(v) { return { t1: 'Image studio', t2: FS.get(v.id).name }; },
+  context(v) {
+    const p = FS.get(v.id); const d = studioDraft(p); const lb = Images.lastBatch(p.id);
+    return `Image studio of ${P(p.id)}; prompt draft: "${trunc(d.prompt, 400)}"${d.negative ? '; has a negative prompt' : ''}; ${d.count}× ${d.resolution}, guidance ${d.guidance}, seed ${d.seed === '' || d.seed == null ? 'random' : d.seed}${d.styles.length ? '; styles: ' + d.styles.join(', ') : ''}${lb ? '; last batch: ' + P(lb.id) : ''}`;
+  },
+  more(v) { return [{ icon: '▦', label: 'Gallery', onClick: () => UI.go({ screen: 'gallery', id: v.id }) }, { icon: '☻', label: 'Bible', onClick: () => UI.go({ screen: 'biblelist', id: v.id }) }, { icon: '▸', label: 'Generations folder', onClick: async () => openNode((await Projects.folder(v.id, 'generations')).id) }]; },
+  render(v, main) {
+    const p = FS.get(v.id); const d = studioDraft(p);
+    const save = debounce(async () => { await FS.update(p.id, { data: { studio: { ...d } } }); UI.lastContext = SCREENS.studio.context(v); }, 500);
+    // idea → prompt
+    const idea = h('textarea', { rows: 2, placeholder: 'Rough idea, e.g. "Kael in a misty forest at dawn, painterly"' });
+    const composeBtn = h('button', null, 'Write prompt');
+    // prompt
+    const pta = h('textarea', { rows: 7, value: d.prompt, placeholder: 'Prompt… write [Name] to use a bible entry' });
+    const meter = h('span', { class: 'dim', style: { fontSize: '11px' } });
+    const updMeter = () => { meter.textContent = `~${t5Tokens(Bible.expand(pta.value, p.id).text)}/512 tokens`; };
+    pta.addEventListener('input', () => { d.prompt = pta.value; updMeter(); save(); });
+    let undo = null;
+    const undoBtn = h('button', { class: 'small', style: { display: 'none' }, onclick: () => { if (undo == null) return; pta.value = undo; undo = null; undoBtn.style.display = 'none'; pta.dispatchEvent(new Event('input')); } }, 'Undo');
+    const setPrompt = t => { undo = pta.value; undoBtn.style.display = ''; pta.value = t; pta.dispatchEvent(new Event('input')); };
+    composeBtn.onclick = () => { if (!idea.value.trim()) return toast('Write an idea first.', 'err'); busy(composeBtn, 'Writing…', async () => setPrompt(await PromptKit.compose(idea.value.trim(), { projectId: p.id }))); };
+    const refineBtn = h('button', { class: 'small' }, 'Refine…');
+    refineBtn.onclick = async () => { if (!pta.value.trim()) return toast('The prompt is empty.', 'err'); const fb = await Modal.prompt({ title: 'Refine prompt', label: 'What should change?', placeholder: 'e.g. darker, closer framing, add rain' }); if (fb && fb.trim()) busy(refineBtn, 'Refining…', async () => setPrompt(await PromptKit.refine(pta.value, fb.trim()))); };
+    const tools = h('div', { class: 'row wrap', style: { marginTop: '6px' } },
+      h('button', { class: 'small', onclick: () => bibleInsertMenu(p.id, n => insertAtCursor(pta, `[${n.name}]`)) }, '+ [ref]'),
+      refineBtn,
+      h('button', { class: 'small', onclick: () => checkModal(pta.value, d.negative, p.id) }, 'Check'),
+      h('button', { class: 'small', onclick: () => Modal.menu('Recipes', [
+        { icon: '⤓', label: 'Save as recipe…', onClick: () => savePromptFlow(p.id, d) },
+        ...recipesOf(p.id).slice(0, 30).map(r => ({ icon: '❝', label: `Load: ${r.name}${FS.projectOf(r.id) ? '' : ' (library)'}`, onClick: () => { Object.assign(d, recipeToDraft(r.data)); save.flush(); UI.render(); } })),
+      ]) }, 'Recipes'),
+      h('button', { class: 'small', onclick: () => copyText(pta.value) }, 'Copy'), undoBtn, h('span', { class: 'spacer' }), meter);
+    // styles
+    const styleRow = h('div', { class: 'row wrap', style: { marginTop: '8px' } });
+    const drawStyles = () => {
+      styleRow.innerHTML = ''; const styles = Bible.entries(p.id, 'style');
+      styleRow.append(h('span', { class: 'dim', style: { fontSize: '11px' } }, 'Styles:'));
+      for (const st of styles) { const on = d.styles.includes(st.name); styleRow.append(h('span', { class: 'chip' + (on ? ' on' : ''), style: { minHeight: '30px', cursor: 'pointer' }, onclick: () => { d.styles = on ? d.styles.filter(x => x !== st.name) : [...d.styles, st.name]; save(); drawStyles(); } }, (on ? '✓ ' : '') + st.name)); }
+      styleRow.append(h('span', { class: 'chip', style: { minHeight: '30px', cursor: 'pointer' }, onclick: () => newBibleFlow(p.id, 'style') }, '+ style'));
+    };
+    drawStyles();
+    // settings
+    const neg = h('textarea', { rows: 3, value: d.negative, placeholder: 'Negative prompt (keep empty, or long: 70+ tokens)' });
+    neg.addEventListener('input', () => { d.negative = neg.value; save(); });
+    const seed = h('input', { type: 'number', value: d.seed ?? '', placeholder: 'random', style: { width: '9em' } });
+    seed.addEventListener('input', () => { d.seed = seed.value === '' ? '' : Number(seed.value); save(); });
+    const guid = h('input', { type: 'number', min: 1, max: 30, step: 0.5, value: d.guidance, style: { width: '6em' } });
+    guid.addEventListener('change', () => { d.guidance = clamp(Number(guid.value) || 7, 1, 30); guid.value = d.guidance; save(); });
+    const lastSeed = () => { const lb = Images.lastBatch(p.id); const n = lb && Images.inFolder(lb.id)[0]; return n?.data?.seed; };
+    const setBox = h('details', { class: 'box' }, h('summary', null, `Settings · ${d.count}× ${d.resolution} · guidance ${d.guidance} · seed ${d.seed === '' || d.seed == null ? 'random' : d.seed}`),
+      h('div', { class: 'in' },
+        h('div', { class: 'label' }, 'Count'), seg(COUNTS.map(c => [c, String(c)]), d.count, val => { d.count = val; save(); }),
+        h('div', { class: 'label' }, 'Resolution'), seg(RESOLUTIONS.map(r => [r, r.replace('x', '×')]), d.resolution, val => { d.resolution = val; save(); }),
+        h('div', { class: 'label' }, 'Seed'), h('div', { class: 'row wrap' }, seed, h('button', { class: 'small', onclick: () => { seed.value = ''; seed.dispatchEvent(new Event('input')); } }, 'Random'),
+          h('button', { class: 'small', onclick: () => { const s = lastSeed(); if (s == null) return toast('No previous seed.'); seed.value = s; seed.dispatchEvent(new Event('input')); } }, 'Last seed')),
+        h('div', { class: 'hint' }, 'A fixed seed with the same prompt gives a similar image. With a count above 1, seeds go up by one per image.'),
+        h('div', { class: 'label' }, 'Guidance'), h('div', { class: 'row' }, guid, h('span', { class: 'hint' }, '3–5 more natural, 7+ follows the prompt more strictly')),
+        h('div', { class: 'label' }, 'Negative prompt'), neg,
+        h('div', { class: 'row wrap', style: { marginTop: '6px' } }, h('button', { class: 'small', onclick: () => { neg.value = STANDARD_NEGATIVE; neg.dispatchEvent(new Event('input')); } }, 'Standard negative'), h('button', { class: 'small', onclick: () => { neg.value = ''; neg.dispatchEvent(new Event('input')); } }, 'Clear'))));
+    if (sessionStorage.getItem('studio-settings-open') === '1') setBox.open = true;
+    setBox.addEventListener('toggle', () => sessionStorage.setItem('studio-settings-open', setBox.open ? '1' : '0'));
+    // generate + results
+    const genBtn = h('button', { class: 'primary', style: { flex: 1, minHeight: '44px' } }, 'Generate');
+    const results = h('div', { style: { marginTop: '12px' } });
+    const running = () => generationJobs(p.id).find(j => j.status === 'running');
+    const doGenerate = () => {
+      const r = running(); if (r) { Jobs.cancel(r.id); return; }
+      save.flush();
+      try { startGeneration({ ...d, projectId: p.id }); } catch (e) { toast(e.message, 'err'); }
+    };
+    genBtn.onclick = doGenerate;
+    const drawResults = () => {
+      const job = generationJobs(p.id)[0]; const run = job && job.status === 'running';
+      genBtn.textContent = run ? 'Stop' : `Generate ${d.count}`; genBtn.className = run ? 'danger' : 'primary';
+      results.innerHTML = '';
+      if (run) {
+        const items = (job.state.items || []).map(x => x.id).filter(id => FS.get(id));
+        results.append(h('div', { class: 'progress' }, h('div', { style: { width: (job.progress.total ? job.progress.done / job.progress.total * 100 : 3) + '%' } })),
+          h('div', { class: 'hint' }, job.progress.label || 'generating…'), imageGrid(items, { pending: Math.max(0, job.args.count - items.length) }));
+        return;
+      }
+      if (job && job.status === 'error' && Date.now() - job.updated < 10 * 60e3) results.append(h('div', { class: 'red hint' }, job.error));
+      if (job && job.status === 'interrupted') results.append(h('div', { class: 'row wrap' }, h('span', { class: 'yellow hint' }, 'The last generation was interrupted.'), h('button', { class: 'small', onclick: () => Jobs.resume(job.id) }, 'Resume')));
+      const lb = Images.lastBatch(p.id);
+      if (!lb) { results.append(h('div', { class: 'hint' }, 'Generated images appear here and are kept in this project\'s generations/ folder (the last ' + SETTINGS.keepBatches + ' batches). Save the ones you like.')); return; }
+      const ids = Images.inFolder(lb.id).map(n => n.id);
+      results.append(h('div', { class: 'row', style: { marginBottom: '6px' } }, h('span', { class: 'dim grow ellipsis', style: { fontSize: '12px' } }, 'Last batch · ' + lb.name),
+        h('button', { class: 'small', onclick: () => openNode(lb.id) }, 'Folder')), imageGrid(ids),
+        h('div', { class: 'row wrap', style: { marginTop: '6px' } },
+          h('button', { class: 'small', onclick: async () => { try { const { dest, out } = await saveImagesTo(Images.inFolder(lb.id), null, userCtx(p.id)); toast(`Saved ${out.length} to ${P(dest.id)}`); } catch (e) { toast(e.message, 'err'); } } }, 'Save all to images/'),
+          h('button', { class: 'small', onclick: () => UI.go({ screen: 'gallery', id: lb.id }) }, 'Select…'),
+          h('button', { class: 'small', onclick: () => UI.go({ screen: 'gallery', id: p.id, gen: true }) }, 'All generations')));
+    };
+    const lis = j => { if (!j || (j.kind === 'generate' && j.args?.projectId === p.id)) drawResults(); };
+    Jobs.listeners.add(lis);
+    UI.cleanup = () => { Jobs.listeners.delete(lis); save.flush(); };
+    updMeter(); drawResults();
+    screenWrap(main,
+      h('details', { class: 'box', open: !d.prompt }, h('summary', null, 'Idea → prompt (AI writes it)'), h('div', { class: 'in' }, idea, h('div', { class: 'row', style: { marginTop: '6px' } }, composeBtn, h('span', { class: 'hint' }, 'Bible entries named in the idea are used.')))),
+      h('div', { class: 'label' }, 'Prompt'), pta, tools, styleRow, setBox,
+      h('div', { class: 'row', style: { marginTop: '6px' } }, genBtn, h('button', { style: { minHeight: '44px' }, onclick: () => askAssistant(p.id, SCREENS.studio.context(v)) }, 'Ask assistant')),
+      results);
+    if (v.autoGenerate) { v.autoGenerate = false; setTimeout(doGenerate, 50); }
+  },
+};
+
+// ── gallery ─────────────────────────────────────────────────────────────────
+function galleryImages(v) {
+  const f = FS.get(v.id);
+  let all = Images.inFolder(f.id, true).filter(n => f.id === 'trash' || !FS.inTrash(n.id));
+  const inGen = f.name === 'generations' || FS.ancestors(f.id).some(a => a.name === 'generations');
+  if (!v.gen && !inGen) all = all.filter(n => !Images.isGenerated(n));
+  return { f, all, inGen };
+}
+async function uploadFlow(folderId) {
+  const input = h('input', { type: 'file', accept: 'image/*', multiple: true, style: { display: 'none' } });
+  document.body.append(input);
+  input.onchange = async () => {
+    const files = [...input.files]; input.remove(); if (!files.length) return;
+    let f = FS.get(folderId);
+    if (!f || f.id === 'root' || f.id === 'trash' || f.id === 'library') { const to = await Modal.pickFolder('Upload into'); if (!to) return; f = FS.get(to); }
+    else if (f.type === 'project') f = await Projects.folder(f.id, 'images');
+    toast(`Adding ${files.length} image(s)…`);
+    try { const out = await Images.upload(f.id, files); toast(`Added ${out.length} image(s) to ${P(f.id)}`); UI.render(); } catch (e) { toast(e.message, 'err'); }
+  };
+  input.click();
+}
+SCREENS.gallery = {
+  title(v) { const n = FS.get(v.id); return { t1: 'Gallery', t2: n.id === 'root' ? 'All projects' : P(n.id) }; },
+  context(v) {
+    const sel = [...UI.select.ids].filter(i => FS.get(i)).map(i => P(i));
+    return `Gallery of ${P(v.id)}${v.tag ? ' filtered by #' + v.tag : ''}` + (sel.length ? `; selected images (${sel.length}): ${sel.slice(0, 12).join(', ')}${sel.length > 12 ? ', …' : ''}` : '');
+  },
+  more(v) { const proj = FS.projectOf(v.id); return [{ icon: '⤒', label: 'Upload images', onClick: () => uploadFlow(v.id) }, proj && { icon: '◩', label: 'Image studio', onClick: () => UI.go({ screen: 'studio', id: proj.id }) }, { icon: '▸', label: 'Open as folder', onClick: () => UI.go({ screen: 'files', id: v.id }) }].filter(Boolean); },
+  render(v, main) {
+    const { f, all, inGen } = galleryImages(v); const sel = UI.select; v.sort = v.sort || 'new';
+    const proj = FS.projectOf(f.id);
+    const tagCount = new Map(); all.forEach(n => (n.tags || []).forEach(t => tagCount.set(t, (tagCount.get(t) || 0) + 1)));
+    let list = all.filter(n => (!v.tag || (n.tags || []).includes(v.tag)) && (n.data.rating || 0) >= (v.min || 0));
+    list.sort(v.sort === 'rating' ? (a, b) => (b.data.rating || 0) - (a.data.rating || 0) || b.created - a.created : (a, b) => b.created - a.created);
+    const ids = list.map(n => n.id);
+    const rer = () => UI.render();
+    const tb = h('div', { class: 'toolbar' },
+      h('button', { onclick: async () => { const to = await Modal.pickFolder('Show images in'); if (to) UI.go({ screen: 'gallery', id: to }, { replace: true }); } }, '▸ ' + trunc(f.id === 'root' ? 'All' : f.name, 18)),
+      h('button', { onclick: () => uploadFlow(f.id) }, 'Upload'),
+      h('button', { onclick: () => { sel.on = !sel.on; sel.ids.clear(); rer(); } }, sel.on ? 'Done' : 'Select'),
+      proj ? h('button', { onclick: () => UI.go({ screen: 'studio', id: proj.id }) }, 'Studio') : null);
+    const filters = h('div', { class: 'row wrap', style: { marginBottom: '8px' } },
+      seg([['new', 'Newest'], ['rating', 'Rating']], v.sort, val => { v.sort = val; rer(); }),
+      seg([[0, 'All'], [3, '3★+'], [5, '5★']], v.min || 0, val => { v.min = val; rer(); }),
+      !inGen ? h('span', { class: 'chip' + (v.gen ? ' on' : ''), style: { minHeight: '30px', cursor: 'pointer' }, onclick: () => { v.gen = !v.gen; rer(); } }, (v.gen ? '✓ ' : '') + 'generations') : null);
+    const tags = [...tagCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20);
+    const tagRow = tags.length ? h('div', { class: 'row wrap', style: { marginBottom: '8px' } }, tags.map(([t, c]) => h('span', { class: 'chip' + (v.tag === t ? ' on' : ''), style: { minHeight: '28px', cursor: 'pointer' }, onclick: () => { v.tag = v.tag === t ? null : t; rer(); } }, `#${t} ${c}`))) : null;
+    const grid = h('div', { class: 'grid' });
+    const bar = h('div', { class: 'bottom-bar', style: { display: 'none' } });
+    const drawBar = () => {
+      bar.innerHTML = ''; bar.style.display = sel.on ? 'flex' : 'none'; if (!sel.on) return;
+      const chosen = [...sel.ids].map(i => FS.get(i)).filter(Boolean); const n = chosen.length;
+      const done = msg => { if (msg) toast(msg); sel.ids.clear(); rer(); };
+      bar.append(h('span', { class: 'dim', style: { alignSelf: 'center', marginRight: '4px' } }, `${n} selected`),
+        h('button', { onclick: () => { if (sel.ids.size === ids.length) sel.ids.clear(); else ids.forEach(i => sel.ids.add(i)); rer(); } }, sel.ids.size === ids.length && ids.length ? 'None' : 'All'),
+        h('button', { disabled: !n, onclick: async () => { try { const { dest, out } = await saveImagesTo(chosen, null, userCtx(proj?.id || FS.projectOf(chosen[0].id)?.id)); done(`Saved ${out.length} to ${P(dest.id)}`); } catch (e) { toast(e.message, 'err'); } } }, 'Save'),
+        h('button', { disabled: !n, onclick: async () => { const to = await Modal.pickFolder(`Move ${n} image(s) to`); if (!to) return; for (const x of chosen) { try { await FS.move(x.id, to); } catch (e) { toast(e.message, 'err'); } } done('Moved'); } }, 'Move'),
+        h('button', { disabled: !n, onclick: async () => { const t = await Modal.prompt({ title: 'Add tags', label: 'Comma-separated tags' }); if (!t) return; for (const x of chosen) await FS.update(x.id, { tags: [...(x.tags || []), ...t.split(',')] }); done('Tagged'); } }, 'Tag'),
+        h('button', { disabled: !n, onclick: () => Modal.menu('Rate', [5, 4, 3, 2, 1, 0].map(r => ({ icon: '★', label: r ? '★'.repeat(r) : 'No rating', onClick: async () => { for (const x of chosen) await FS.update(x.id, { data: { rating: r } }); done('Rated'); } }))) }, 'Rate'),
+        h('button', { disabled: !n, onclick: () => askAssistant(proj?.id || FS.projectOf(chosen[0]?.id)?.id, SCREENS.gallery.context(v)) }, 'Ask assistant'),
+        h('button', { class: 'danger', disabled: !n, onclick: async () => { let ok = 0; for (const x of chosen) { try { await FS.trash(x.id); ok++; } catch (e) { toast(e.message, 'err'); } } done(`${ok} moved to Trash`); } }, 'Delete'));
+    };
+    for (const n of list) {
+      const el = thumbEl(n.id, { list: ids, selected: sel.on ? sel.ids.has(n.id) : undefined, onClick: sel.on ? () => { if (sel.ids.has(n.id)) sel.ids.delete(n.id); else sel.ids.add(n.id); el.classList.toggle('sel'); drawBar(); UI.lastContext = SCREENS.gallery.context(v); } : null });
+      grid.append(el);
+    }
+    drawBar();
+    const empty = !list.length ? h('div', { class: 'empty' }, all.length ? 'No images match the filters.' : (inGen || v.gen ? 'No images here yet.' : 'No saved images here yet. Generate some in the Image studio, or upload.')) : null;
+    screenWrap(main, tb, filters, tagRow, h('div', { class: 'hint', style: { margin: '0 0 6px' } }, `${list.length} image${list.length === 1 ? '' : 's'}`), grid, empty, bar);
+  },
+};
+
+// ── image viewer ────────────────────────────────────────────────────────────
+function stars(value, onChange) {
+  const el = h('div', { class: 'stars' });
+  const draw = val => { el.innerHTML = ''; for (let i = 1; i <= 5; i++) el.append(h('button', { class: i <= val ? 'on' : '', 'aria-label': i + ' stars', onclick: () => { const nv = val === i ? 0 : i; draw(nv); onChange(nv); } }, i <= val ? '★' : '☆')); };
+  draw(value || 0); return el;
+}
+SCREENS.image = {
+  title(v) { const n = FS.get(v.id); return { t1: n.name, t2: P(n.parentId) }; },
+  context(v) { const n = FS.get(v.id); return `Image ${P(n.id)} (open in the viewer)${n.data.prompt ? '; prompt: "' + trunc(n.data.prompt, 200) + '"' : ''}`; },
+  more(v) { const n = FS.get(v.id); return [{ icon: '⤓', label: 'Download', onClick: () => Images.download(n).catch(e => toast(e.message, 'err')) }, { icon: '⋯', label: 'File actions…', onClick: () => itemMenu(n) }]; },
+  render(v, main) {
+    const n = FS.get(v.id); const d = n.data; const proj = FS.projectOf(n.id);
+    if (FS.inTrash(n.id)) { screenWrap(main, h('div', { class: 'card' }, 'This image is in Trash.', h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { onclick: () => itemMenu(n) }, 'Restore…')))); return; }
+    const list = UI.imageList && UI.imageList.includes(n.id) ? UI.imageList.filter(id => FS.get(id)?.type === 'image') : Images.inFolder(n.parentId).map(x => x.id);
+    const i = list.indexOf(n.id);
+    const go = k => { const t = list[i + k]; if (t) { UI.view = { screen: 'image', id: t }; UI.render(); } };
+    const img = h('img', { class: 'viewer-img', alt: n.name }); setImgSrc(img, d.blobId, 'thumb'); setImgSrc(img, d.blobId, 'full');
+    let sx = null; img.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+    img.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 60) go(dx < 0 ? 1 : -1); });
+    const nav = h('div', { class: 'row', style: { margin: '6px 0' } },
+      h('button', { disabled: i <= 0, onclick: () => go(-1) }, '‹ Prev'), h('span', { class: 'grow', style: { textAlign: 'center' } }, list.length > 1 ? `${i + 1} / ${list.length}` : ''), h('button', { disabled: i < 0 || i >= list.length - 1, onclick: () => go(1) }, 'Next ›'));
+    const tags = h('input', { type: 'text', value: (n.tags || []).join(', '), placeholder: 'tags, comma separated', onchange: async () => { await FS.update(n.id, { tags: tags.value.split(',') }); } });
+    const notes = autosaveTextarea(d.notes || '', async t => { await FS.update(n.id, { data: { notes: t } }); }, 2, 'Notes…');
+    const gen = Images.isGenerated(n);
+    const acts = h('div', { class: 'row wrap', style: { marginTop: '8px' } },
+      gen ? h('button', { class: 'primary', onclick: async () => { try { const { dest } = await saveImagesTo([n], null, userCtx(proj?.id)); toast('Saved to ' + P(dest.id)); } catch (e) { toast(e.message, 'err'); } } }, 'Save to images/') : null,
+      h('button', { onclick: async () => { const to = await Modal.pickFolder('Save a copy to'); if (to) { try { const { dest } = await saveImagesTo([n], to, userCtx(proj?.id)); toast('Saved to ' + P(dest.id)); } catch (e) { toast(e.message, 'err'); } } } }, 'Copy to…'),
+      d.prompt ? h('button', { onclick: () => openStudio(proj?.id, recipeToDraft(d)) }, 'Reuse prompt') : null,
+      d.prompt ? h('button', { onclick: () => openStudio(proj?.id, { ...recipeToDraft(d), seed: '', count: 4 }, { generate: true }) }, 'Variations') : null,
+      h('button', { onclick: () => Images.download(n).catch(e => toast(e.message, 'err')) }, 'Download'),
+      h('button', { onclick: () => askAssistant(proj?.id, SCREENS.image.context(v)) }, 'Ask assistant'),
+      h('button', { class: 'danger', onclick: async () => { const next = list[i + 1] || list[i - 1]; await FS.trash(n.id); toast('Moved to Trash'); if (next) { UI.view = { screen: 'image', id: next }; UI.render(); } else UI.back(); } }, 'Delete'));
+    const info = h('details', { class: 'box' }, h('summary', null, d.prompt ? 'Prompt & settings' : 'Details'), h('div', { class: 'in' },
+      d.prompt ? h('div', { class: 'mono-pre', style: { fontSize: '12px', lineHeight: 1.45 } }, d.prompt) : h('div', { class: 'hint' }, d.source === 'upload' ? 'Uploaded image' + (d.originalName ? ` (${d.originalName})` : '') : 'No prompt stored.'),
+      d.prompt ? h('div', { class: 'row', style: { marginTop: '6px' } }, h('button', { class: 'small', onclick: () => copyText(d.prompt) }, 'Copy prompt'), h('button', { class: 'small', onclick: () => savePromptFlow(proj?.id, recipeToDraft(d)) }, 'Save as recipe')) : null,
+      h('table', { class: 'kv', style: { marginTop: '8px' } },
+        d.template && d.template !== d.prompt ? h('tr', null, h('td', null, 'Written as'), h('td', null, d.template)) : null,
+        d.negative ? h('tr', null, h('td', null, 'Negative'), h('td', null, trunc(d.negative, 300))) : null,
+        d.seed != null ? h('tr', null, h('td', null, 'Seed'), h('td', null, String(d.seed))) : null,
+        d.guidance ? h('tr', null, h('td', null, 'Guidance'), h('td', null, String(d.guidance))) : null,
+        h('tr', null, h('td', null, 'Size'), h('td', null, `${d.w || '?'}×${d.h || '?'} · ${fmtBytes(d.bytes || 0)}`)),
+        h('tr', null, h('td', null, 'Created'), h('td', null, new Date(n.created).toLocaleString())))));
+    screenWrap(main, img, nav,
+      h('div', { class: 'row' }, stars(d.rating, async r => { await FS.update(n.id, { data: { rating: r } }); }), h('span', { class: 'spacer' }), notes.st),
+      h('div', { style: { marginTop: '6px' } }, tags), h('div', { style: { marginTop: '6px' } }, notes.ta), acts, info);
+  },
+};
+
+// ── prompt recipe editor ────────────────────────────────────────────────────
+SCREENS.prompt = {
+  title(v) { const n = FS.get(v.id); return { t1: n.name, t2: 'Prompt recipe · ' + P(n.parentId) }; },
+  context(v) { const n = FS.get(v.id); return `Prompt recipe ${P(n.id)} (open in the editor): "${trunc(n.data.prompt, 300)}"`; },
+  more(v) { const n = FS.get(v.id); return [{ icon: '⋯', label: 'File actions…', onClick: () => itemMenu(n) }]; },
+  render(v, main) {
+    const n = FS.get(v.id); const proj = FS.projectOf(n.id);
+    if (FS.inTrash(n.id)) { screenWrap(main, h('div', { class: 'card' }, 'This recipe is in Trash.', h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { onclick: () => itemMenu(n) }, 'Restore…')))); return; }
+    const name = h('input', { type: 'text', value: n.name, onchange: async () => { await FS.update(n.id, { name: name.value }); name.value = n.name; UI.refreshChrome(); } });
+    const pr = autosaveTextarea(n.data.prompt || '', async t => { await FS.update(n.id, { data: { prompt: t } }); }, 8, 'Prompt… [Name] inserts a bible entry');
+    const ng = autosaveTextarea(n.data.negative || '', async t => { await FS.update(n.id, { data: { negative: t } }); }, 3, 'Negative prompt (optional)');
+    const nt = autosaveTextarea(n.data.notes || '', async t => { await FS.update(n.id, { data: { notes: t } }); }, 2, 'Notes');
+    const seedIn = h('input', { type: 'number', value: n.data.seed ?? '', placeholder: 'random', onchange: async () => { await FS.update(n.id, { data: { seed: seedIn.value === '' ? null : Number(seedIn.value) } }); } });
+    const guid = h('input', { type: 'number', min: 1, max: 30, step: 0.5, value: n.data.guidance ?? '', placeholder: String(SETTINGS.imgGuidance), onchange: async () => { await FS.update(n.id, { data: { guidance: guid.value === '' ? null : clamp(Number(guid.value), 1, 30) } }); } });
+    const res = h('select', { onchange: async () => { await FS.update(n.id, { data: { resolution: res.value || null } }); } }, h('option', { value: '' }, 'default'), RESOLUTIONS.map(r => h('option', { value: r, selected: n.data.resolution === r }, r)));
+    const tags = h('input', { type: 'text', value: (n.tags || []).join(', '), placeholder: 'tags', onchange: async () => { await FS.update(n.id, { tags: tags.value.split(',') }); } });
+    const cur = () => ({ ...FS.get(n.id).data, prompt: pr.ta.value, negative: ng.ta.value });
+    screenWrap(main, field('Name', name),
+      h('div', { class: 'row' }, h('div', { class: 'label grow' }, 'Prompt'), pr.st), pr.ta,
+      h('div', { class: 'row wrap', style: { marginTop: '6px' } }, h('button', { class: 'small', onclick: () => bibleInsertMenu(proj?.id, b => insertAtCursor(pr.ta, `[${b.name}]`)) }, '+ [ref]'), h('button', { class: 'small', onclick: () => checkModal(pr.ta.value, ng.ta.value, proj?.id) }, 'Check'), h('button', { class: 'small', onclick: () => copyText(pr.ta.value) }, 'Copy')),
+      h('div', { class: 'label' }, 'Negative prompt'), ng.ta,
+      h('div', { class: 'row', style: { gap: '6px' } }, h('div', { class: 'grow' }, field('Seed', seedIn)), h('div', { class: 'grow' }, field('Guidance', guid)), h('div', { class: 'grow' }, field('Resolution', res))),
+      field('Tags', tags), h('div', { class: 'label' }, 'Notes'), nt.ta,
+      h('div', { class: 'row wrap', style: { marginTop: '10px' } },
+        h('button', { class: 'primary', onclick: () => openStudio(proj?.id, recipeToDraft(cur()), { generate: true }) }, 'Generate'),
+        h('button', { onclick: () => openStudio(proj?.id, recipeToDraft(cur())) }, 'Open in studio'),
+        h('button', { onclick: () => askAssistant(proj?.id || anyProjectId(), SCREENS.prompt.context(v)) }, 'Ask assistant'),
+        h('button', { onclick: () => itemMenu(n) }, '⋯ More')));
+  },
+};
+
+// ── bible ───────────────────────────────────────────────────────────────────
+async function newBibleFlow(projectId, kind, library) {
+  const name = await Modal.prompt({ title: `New ${kind}${library ? ' (Library)' : ''}`, label: 'Name', placeholder: kind === 'variable' ? 'e.g. HERO_OUTFIT' : kind === 'character' ? 'e.g. Kael' : '' });
+  if (!name || !name.trim()) return;
+  try { const { node } = await Bible.save(library ? null : projectId, { kind, name: name.trim(), library }); openNode(node.id); } catch (e) { toast(e.message, 'err'); }
+}
+SCREENS.biblelist = {
+  title(v) { return { t1: 'Bible', t2: v.id === 'library' ? 'Library (shared)' : FS.get(v.id).name }; },
+  context(v) { return `Bible of ${v.id === 'library' ? 'the Library' : P(v.id)}`; },
+  render(v, main) {
+    const pid = v.id === 'library' ? null : v.id;
+    const parts = [h('div', { class: 'hint', style: { marginTop: 0 } }, 'Characters, styles, places and variables. Write [Name] in a prompt to insert an entry\'s text. ' + (pid ? 'Library entries are shared by all projects; a project entry with the same name wins.' : 'These are shared by all projects.'))];
+    for (const kind of BIBLE_KINDS) {
+      const es = Bible.entries(pid, kind);
+      parts.push(h('div', { class: 'row', style: { marginTop: '12px' } }, h('div', { class: 'label grow', style: { margin: 0 } }, TYPE_LABEL[kind] + 's'),
+        h('button', { class: 'small', onclick: () => pid ? Modal.menu(`New ${kind}`, [{ icon: '◆', label: 'In this project', onClick: () => newBibleFlow(pid, kind) }, { icon: '▣', label: 'In the Library (all projects)', onClick: () => newBibleFlow(pid, kind, true) }]) : newBibleFlow(null, kind, true) }, '+ New')));
+      parts.push(es.length ? h('div', { class: 'list', style: { marginTop: '6px' } }, es.map(n => h('div', { class: 'li', onclick: () => openNode(n.id) },
+        h('span', { class: 'ic dim' }, TYPE_ICON[n.type]),
+        h('div', { class: 'grow' }, h('div', { class: 'ellipsis' }, `[${n.name}]`, Bible.scope(n) === 'library' && pid ? h('span', { class: 'dim' }, ' · library') : null), h('div', { class: 'meta ellipsis' }, Bible.text(n) || '(empty)'))))) : h('div', { class: 'hint' }, 'None yet.'));
+    }
+    if (pid) parts.push(h('div', { class: 'row wrap', style: { marginTop: '14px' } }, h('button', { onclick: () => UI.go({ screen: 'biblelist', id: 'library' }) }, 'Library bible'), h('button', { onclick: () => askAssistant(pid, SCREENS.biblelist.context(v)) }, 'Ask assistant')));
+    screenWrap(main, parts);
+  },
+};
+SCREENS.bible = {
+  title(v) { const n = FS.get(v.id); return { t1: n.name, t2: `${TYPE_LABEL[n.type]} · ${Bible.scope(n)}` }; },
+  context(v) { const n = FS.get(v.id); return `Bible ${n.type} ${P(n.id)} (open in the editor)`; },
+  more(v) { const n = FS.get(v.id); return [{ icon: '⋯', label: 'File actions…', onClick: () => itemMenu(n) }]; },
+  render(v, main) {
+    const n = FS.get(v.id); const kind = n.type; const proj = FS.projectOf(n.id);
+    if (FS.inTrash(n.id)) { screenWrap(main, h('div', { class: 'card' }, 'This entry is in Trash.', h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { onclick: () => itemMenu(n) }, 'Restore…')))); return; }
+    const name = h('input', { type: 'text', value: n.name, onchange: async () => { await FS.update(n.id, { name: name.value }); name.value = n.name; UI.refreshChrome(); ref.textContent = `[${n.name}]`; } });
+    const ref = h('code', null, `[${n.name}]`);
+    const main1 = autosaveTextarea(n.data[BIBLE_FIELD[kind]] || '', async t => { await FS.update(n.id, { data: { [BIBLE_FIELD[kind]]: t } }); }, kind === 'variable' ? 2 : 6,
+      kind === 'character' ? 'Visible features only: build, face, hair, eyes, skin, clothing, colours, accessories…' : kind === 'style' ? 'e.g. A loose watercolour painting with soft bleeding edges and muted earth tones.' : '');
+    const pers = kind === 'character' ? autosaveTextarea(n.data.personality || '', async t => { await FS.update(n.id, { data: { personality: t } }); }, 4, 'Personality, voice, background (for writing and roleplay)') : null;
+    const notes = autosaveTextarea(n.data.notes || '', async t => { await FS.update(n.id, { data: { notes: t } }); }, 2, 'Notes');
+    screenWrap(main, field('Name', name), h('div', { class: 'hint' }, 'Use in prompts as ', ref),
+      h('div', { class: 'row' }, h('div', { class: 'label grow' }, BIBLE_FIELD_LABEL[kind]), main1.st), main1.ta,
+      kind === 'style' ? field('Position', seg([['end', 'End of prompt'], ['start', 'Start of prompt']], n.data.position || 'end', async val => { await FS.update(n.id, { data: { position: val } }); }), 'Where the text goes when this style is switched on in the Image studio.') : null,
+      pers ? h('div', null, h('div', { class: 'row' }, h('div', { class: 'label grow' }, 'Personality & voice'), pers.st), pers.ta) : null,
+      h('div', { class: 'label' }, 'Notes'), notes.ta,
+      h('div', { class: 'row wrap', style: { marginTop: '10px' } },
+        kind === 'character' ? h('button', { class: 'primary', onclick: () => openStudio(proj?.id, { prompt: `A detailed digital painting. A full-body portrait of [${n.name}] standing in a neutral studio setting with soft lighting. It's a world-class masterpiece with impeccable attention to detail.` }) }, 'Try in studio') : null,
+        h('button', { onclick: () => askAssistant(proj?.id || anyProjectId(), SCREENS.bible.context(v)) }, 'Ask assistant'),
+        h('button', { onclick: () => itemMenu(n) }, '⋯ More')));
+  },
+};
+
+// ── chat: images, prompt cards and job progress under tool cards ────────────
+function stepExtras(session, step) {
+  const out = [];
+  const job = step.jobId ? Jobs.list.get(step.jobId) : null;
+  const proj = FS.projectOf(session.id);
+  if (job && job.status === 'running') {
+    const items = (job.state.items || []).map(x => x.id).filter(id => FS.get(id));
+    out.push(h('div', { class: 'progress' }, h('div', { style: { width: (job.progress.total ? job.progress.done / job.progress.total * 100 : 3) + '%' } })),
+      h('div', { class: 'row', style: { marginBottom: '4px' } }, h('span', { class: 'hint grow' }, job.progress.label || 'working…'), h('button', { class: 'small danger', onclick: () => Jobs.cancel(job.id) }, 'Stop')),
+      imageGrid(items, { small: true, pending: Math.max(0, (job.args.count || 0) - items.length) }));
+  } else if (step.result?.data?.images?.length) {
+    out.push(imageGrid(step.result.data.images, { small: true }));
+  }
+  const pc = step.result?.data?.promptCard;
+  if (pc && !step.result.error) {
+    out.push(h('div', { class: 'pcard' }, h('pre', null, pc.prompt),
+      h('div', { class: 'row wrap' },
+        h('button', { class: 'small primary', onclick: () => openStudio(proj?.id, { prompt: pc.prompt, ...(pc.negative ? { negative: pc.negative } : {}) }, { generate: true }) }, 'Generate'),
+        h('button', { class: 'small', onclick: () => openStudio(proj?.id, { prompt: pc.prompt, ...(pc.negative ? { negative: pc.negative } : {}) }) }, 'Open in studio'),
+        h('button', { class: 'small', onclick: () => savePromptFlow(proj?.id, { prompt: pc.prompt, negative: pc.negative }) }, 'Save'),
+        h('button', { class: 'small', onclick: () => copyText(pc.prompt) }, 'Copy'))));
+  }
+  return out;
+}
 
 // ── init ────────────────────────────────────────────────────────────────────
 function profOf(session) { const p = FS.get(session?.data?.profileId); return p && !FS.inTrash(p.id) ? p : FS.get('profile-studio'); }
