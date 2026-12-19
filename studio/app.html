@@ -200,7 +200,7 @@ details.box > .in { padding: 0 10px 10px; }
 // ════════════════════════════════════════════════════════════════════════════
 // Studio — AI workspace for Perchance. Files, assistant, permissions, images, vision.
 // ════════════════════════════════════════════════════════════════════════════
-const APP_VERSION = '0.4.0';
+const APP_VERSION = '0.4.1';
 
 // ── utils ───────────────────────────────────────────────────────────────────
 const $ = (s, r = document) => r.querySelector(s);
@@ -2463,6 +2463,7 @@ function diagInstruction(c, img) {
   return [RULES, '# Available tools\n' + tools.map(toolSig).join('\n'), '# Workspace\nCurrent project: /Demo\nThis chat session: /Demo/sessions/Test\nLast image batch: /Demo/generations/2026-12-19 10.00 fire queen (4 images)\nProjects: Demo, Fire Queen',
     '# Current turn\nUser: ' + c.user + (c.vision === 'chat' ? '\n[Attached image: /Demo/uploads/test]\n(The attached image /Demo/uploads/test is shown here:)\n' + IMAGE_MARK : '') + '\nAssistant: ' + (c.prior || ''), 'Continue the assistant\'s turn now: either write ONE <call>…</call>, or write the final reply to the user.'].join('\n\n');
 }
+let DIAG_TIMEOUT = 90000;
 JOB_KINDS.diagnostics = async (job, ctx) => {
   job.state.results = job.state.results || [];
   const total = DIAG_CASES.length;
@@ -2470,12 +2471,24 @@ JOB_KINDS.diagnostics = async (job, ctx) => {
     if (ctx.cancelled()) break;
     const c = DIAG_CASES[i]; await ctx.progress(i, total, c.name);
     const t0 = Date.now(); let raw = '', err = null;
+    job.state.live = { i, name: c.name, started: t0, text: '' }; Jobs.emit(job);
+    const handle = {}; let why = null, lastEmit = 0, watch = null;
     try {
       const img = c.vision ? await diagImage() : null;
       let instr = diagInstruction(c, img);
       if (typeof instr === 'string' && instr.includes(IMAGE_MARK)) { const [x, y] = instr.split(IMAGE_MARK); instr = [x, img, y]; }
-      raw = (await LLM.run({ instruction: instr, startWith: c.rp ? 'Mira:' : '', stopSequences: c.rp ? ['\nSam:', '\nUser:'] : c.vision === 'raw' ? [] : ['</call>', '\nUser:'] })).text;
-    } catch (e) { err = e.message; }
+      const call = LLM.run({ instruction: instr, startWith: c.rp ? 'Mira:' : '', stopSequences: c.rp ? ['\nSam:', '\nUser:'] : c.vision === 'raw' ? [] : ['</call>', '\nUser:'], handle,
+        onText: t => { raw = t; job.state.live.text = t; if (Date.now() - lastEmit > 250) { lastEmit = Date.now(); Jobs.emit(job); } } });
+      // give up on one case after DIAG_TIMEOUT (or when the job is stopped), keeping what was written so far
+      const guard = new Promise((res, rej) => { watch = setInterval(() => {
+        if (!why && ctx.cancelled()) why = 'Stopped.'; else if (!why && Date.now() - t0 > DIAG_TIMEOUT) why = `Timed out after ${DIAG_TIMEOUT / 1000}s.`;
+        if (why) { try { handle.stop && handle.stop(); } catch (e) { } if (Date.now() - t0 > DIAG_TIMEOUT + 5000 || ctx.cancelled()) rej(new Error(why)); }
+      }, 500); });
+      const out = await Promise.race([call, guard]);
+      raw = out.text; if (why) err = why + (raw ? ' (partial output below)' : ' The model sent nothing back.');
+    } catch (e) { err = e.message + (e.message === why ? (raw ? ' (partial output below)' : ' The model sent nothing back.') : ''); }
+    finally { clearInterval(watch); job.state.live = null; }
+    if (why === 'Stopped.' && ctx.cancelled()) break;
     const p = parseOutput(raw);
     job.state.results.push({ name: c.name, user: c.user, raw, ms: Date.now() - t0, pass: !err && !!c.expect(p), parsed: p.call ? `${p.call.name} ${JSON.stringify(p.call.args)}` : c.vision || c.rp ? trunc(p.text, 60) : '(no call)', err });
     await ctx.save();
@@ -3368,16 +3381,29 @@ SCREENS.diagnostics = {
     const draw = () => {
       out.innerHTML = ''; const j = latest();
       if (!j) { out.append(h('div', { class: 'hint' }, 'No runs yet.')); return; }
-      const res = j.state.results || []; const pass = res.filter(r => r.pass).length;
-      out.append(h('div', { class: 'row', style: { margin: '10px 0' } }, h('b', null, `${pass} / ${res.length} passed`), h('span', { class: 'dim' }, ` · ${j.status} · ${fmtAgo(j.updated)}`),
-        j.status === 'running' ? h('span', { class: 'spin' }) : null));
+      const res = j.state.results || []; const pass = res.filter(r => r.pass).length; const total = DIAG_CASES.length;
+      const running = j.status === 'running';
+      out.append(h('div', { class: 'row', style: { margin: '10px 0' } }, h('b', null, `${pass} / ${total} passed`), h('span', { class: 'dim' }, ` · ${res.length} of ${total} run · ${j.status}${running ? '' : ' · ' + fmtAgo(j.updated)}`),
+        running ? h('span', { class: 'spin' }) : null, h('span', { class: 'spacer' }),
+        running ? h('button', { class: 'small danger', onclick: () => Jobs.cancel(j.id) }, 'Stop') : null,
+        !running && res.length < total && JOB_KINDS.diagnostics ? h('button', { class: 'small', onclick: () => Jobs.resume(j.id) }, `Run the other ${total - res.length}`) : null));
       for (const r of res) out.append(h('div', { class: 'tcard' },
         h('div', { class: 'tcard-head', onclick: e => e.currentTarget.parentNode.classList.toggle('open') }, h('span', { class: r.pass ? 'st-ok' : 'st-err' }, r.pass ? '✓' : '✗'), h('span', { class: 'nm' }, r.name), h('span', { class: 'ds' }, r.parsed), h('span', { class: 'dim' }, (r.ms / 1000).toFixed(1) + 's')),
-        h('div', { class: 'tcard-body' }, h('div', { class: 'label', style: { marginTop: 0 } }, 'User'), h('pre', null, r.user), h('div', { class: 'label' }, 'Raw model output'), h('pre', null, r.err ? 'ERROR: ' + r.err : r.raw || '(empty)'))));
+        h('div', { class: 'tcard-body' }, h('div', { class: 'label', style: { marginTop: 0 } }, 'User'), h('pre', null, r.user), h('div', { class: 'label' }, 'Raw model output'), h('pre', null, r.err ? 'ERROR: ' + r.err + (r.raw ? '\n\n' + r.raw : '') : r.raw || '(empty)'))));
+      const lv = running && j.state.live;
+      if (lv) {
+        const secs = h('span', { class: 'dim' });
+        const tick = () => { secs.textContent = Math.round((Date.now() - lv.started) / 1000) + 's'; }; tick();
+        out.append(h('div', { class: 'tcard open' },
+          h('div', { class: 'tcard-head' }, h('span', { class: 'spin' }), h('span', { class: 'nm' }, `${lv.i + 1}/${total} ${lv.name}`), h('span', { class: 'ds' }, lv.text ? 'model is writing…' : 'waiting for the model…'), secs),
+          h('div', { class: 'tcard-body' }, h('div', { class: 'label', style: { marginTop: 0 } }, 'Output so far'), h('pre', null, lv.text || '(nothing yet)'),
+            h('div', { class: 'hint' }, `Each test gives up after ${DIAG_TIMEOUT / 1000}s.`))));
+        clearInterval(draw.timer); draw.timer = setInterval(tick, 1000);
+      } else clearInterval(draw.timer);
     };
-    const lis = j => { if (!j || j.kind === 'diagnostics') draw(); }; Jobs.listeners.add(lis); UI.cleanup = () => Jobs.listeners.delete(lis);
+    const lis = j => { if (!j || j.kind === 'diagnostics') draw(); }; Jobs.listeners.add(lis); UI.cleanup = () => { Jobs.listeners.delete(lis); clearInterval(draw.timer); };
     const runBtn = h('button', { class: 'primary', onclick: () => { if (!LLM.available()) return toast('The AI text plugin is not available here.', 'err'); if (latest()?.status === 'running') return; Jobs.start('diagnostics', 'Diagnostics: tool-call test', {}); } }, 'Run test');
-    screenWrap(main, h('div', { class: 'hint' }, `Sends ${DIAG_CASES.length} short scripted requests to Perchance's AI model and checks whether it calls the right tool in the right format. Nothing in your files is changed. Takes a minute or two.`),
+    screenWrap(main, h('div', { class: 'hint' }, `Sends ${DIAG_CASES.length} short scripted requests to Perchance's AI model and checks whether it calls the right tool in the right format. Nothing in your files is changed. Takes a few minutes; the test running now shows what the model has written so far.`),
       h('div', { class: 'row', style: { marginTop: '10px' } }, runBtn), out);
     draw();
   },
