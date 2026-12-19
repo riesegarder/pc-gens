@@ -198,9 +198,9 @@ details.box > .in { padding: 0 10px 10px; }
 <script>
 'use strict';
 // ════════════════════════════════════════════════════════════════════════════
-// Studio — AI workspace for Perchance. Files, assistant, permissions, images.
+// Studio — AI workspace for Perchance. Files, assistant, permissions, images, vision.
 // ════════════════════════════════════════════════════════════════════════════
-const APP_VERSION = '0.2.0';
+const APP_VERSION = '0.3.0';
 
 // ── utils ───────────────────────────────────────────────────────────────────
 const $ = (s, r = document) => r.querySelector(s);
@@ -582,7 +582,7 @@ async function ensureSystem() {
 }
 
 // ── default profiles ────────────────────────────────────────────────────────
-const BUILT_PHASE = 2;
+const BUILT_PHASE = 3;
 const ALL_TOOLSETS = [
   { id: 'fs', label: 'Files', phase: 1 }, { id: 'workspace', label: 'Workspace', phase: 1 }, { id: 'system', label: 'System', phase: 1 },
   { id: 'bible', label: 'Bible', phase: 2 }, { id: 'prompt', label: 'Prompt', phase: 2 }, { id: 'image', label: 'Image', phase: 2 },
@@ -1605,6 +1605,164 @@ defTool({ name: 'gallery.list', toolset: 'gallery', category: 'read', summary: '
     return { summary: `${ns.length} image${ns.length === 1 ? '' : 's'} in ${where}:\n` + ns.slice(0, 30).map(n => `- ${P(n.id)}${n.data.rating ? ' ' + n.data.rating + '★' : ''}${n.tags?.length ? ' #' + n.tags.join(' #') : ''} — ${trunc(n.data.template || n.data.prompt || n.data.originalName || '', 80)}`).join('\n') + (ns.length > 30 ? `\n…and ${ns.length - 30} more` : ''), data: { images: ns.slice(0, 24).map(n => n.id) } };
   } });
 
+// ════════════════════════════════════════════════════════════════════════════
+// Phase 3 — vision (one image per AI call)
+// ════════════════════════════════════════════════════════════════════════════
+async function reencode(blob, max = 1536, type = 'image/jpeg', q = 0.9) {
+  const bmp = await decodeImage(blob);
+  const w = bmp.width || bmp.naturalWidth, hh = bmp.height || bmp.naturalHeight;
+  const s = Math.min(1, max / Math.max(w, hh));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(hh * s));
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+  return canvasBlob(c, type, q);
+}
+// a Blob the text plugin accepts: png/jpeg/webp, kept small
+async function visionBlob(n) {
+  const r = await Blobs.get(n.data.blobId); if (!r) throw new Error(`The image data of ${P(n.id)} is missing.`);
+  const b = r.blob;
+  if (/^image\/(png|jpeg|webp)$/.test(b.type) && b.size < 4e6 && Math.max(n.data.w || 0, n.data.h || 0) <= 2048 && (n.data.w || 0) > 0) return b;
+  try { return await reencode(b); } catch (e) { throw new Error(`${P(n.id)} could not be read as an image (${b.type || 'unknown type'}).`); }
+}
+function tagVocabulary(projectId, max = 40) {
+  const pool = projectId ? FS.descendants(projectId) : [...FS.nodes.values()];
+  const count = new Map(); for (const n of pool) if (n.type === 'image' && !FS.inTrash(n.id)) for (const t of n.tags || []) count.set(t, (count.get(t) || 0) + 1);
+  return [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, max).map(x => x[0]);
+}
+const parseTags = t => [...new Set(String(t || '').replace(/^(tags?\s*:)/i, '').split(/[,\n;]+/).map(x => x.replace(/^[\s\-*#\d.)]+/, '').replace(/["'.]+$/g, '').trim().toLowerCase()).filter(x => x && x.length <= 30 && x.split(' ').length <= 3))].slice(0, 10);
+const Vision = {
+  async ask(n, before, after = '', opts = {}) {
+    const blob = await visionBlob(n);
+    const r = await LLM.run({ instruction: [before, blob, after], ...opts });
+    if (r.stopReason === 'error') throw new Error('The AI could not read the image. Try again.');
+    return String(r.text || '').trim();
+  },
+  async describe(n, question) {
+    const t = await this.ask(n, 'Look at this image:\n', `\n\n${question ? 'Answer this about the image: ' + question : 'Describe it in detail: subject, composition, colours, lighting, art style, mood, and any text in it.'}\nAnswer concisely in plain text.`);
+    if (!t) throw new Error('The AI returned an empty description.'); return t;
+  },
+  async toPrompt(n) {
+    const t = cleanPromptOutput(await this.ask(n, `${CHROMA_GUIDE}\n\nHere is an image:\n`, '\n\nWrite ONE image prompt that would recreate this image as closely as possible: medium/style, subject and every visible feature, pose, setting, lighting, colours, framing. Output only the prompt: no title, no quotes, no explanation.'));
+    if (!t) throw new Error('The AI returned an empty prompt.'); return t;
+  },
+  async critique(n, intent) {
+    const target = intent || n.data.template || n.data.prompt;
+    if (!target) throw new Error(`${P(n.id)} has no prompt; say what it should show (intent).`);
+    const raw = await this.ask(n, 'Here is a generated image:\n', `\n\nIt should show: "${target}"\n\nCompare the image with that. Reply in exactly this format:\nSCORE: (1-5, how well it matches)\nGOOD: (one line)\nPROBLEMS:\n- (each mismatch or flaw: missing or wrong elements, anatomy, composition, style)\nFIXED PROMPT: (a rewritten prompt that would fix the problems, following these rules)\n${CHROMA_GUIDE}`);
+    const score = Number((raw.match(/SCORE:\s*([1-5])/i) || [])[1]) || null;
+    const good = ((raw.match(/GOOD:\s*(.+)/i) || [])[1] || '').trim();
+    const probBlock = (raw.split(/PROBLEMS:/i)[1] || '').split(/FIXED PROMPT:/i)[0];
+    const problems = probBlock.split('\n').map(l => l.replace(/^[\s\-*•]+/, '').trim()).filter(Boolean);
+    const fixed = cleanPromptOutput((raw.split(/FIXED PROMPT:/i)[1] || '').trim());
+    return { score, good, problems, fixed, raw };
+  },
+  async tags(n, vocab) {
+    const t = await this.ask(n, 'Here is an image:\n', `\n\nList 3 to 8 short lowercase tags (1-2 words each) for it: subject, setting, art style, mood, main colours.${vocab.length ? ' Reuse these existing tags whenever they fit: ' + vocab.join(', ') + '.' : ''}\nOutput only the tags, separated by commas.`);
+    const tags = parseTags(t); if (!tags.length) throw new Error('No tags in the reply.'); return tags;
+  },
+  async rate(n, intent) {
+    const target = intent || n.data.template || n.data.prompt || '';
+    const t = await this.ask(n, 'Here is an image:\n', `\n\n${target ? `It should show: "${target}"\nRate how well it matches that, and its quality (anatomy, composition, artifacts).` : 'Rate its overall quality (anatomy, composition, detail, artifacts).'}\nReply as "SCORE: n" with n from 1 (bad) to 5 (excellent), then one short reason.`);
+    const score = Number((t.match(/SCORE:\s*([1-5])/i) || t.match(/\b([1-5])\s*(\/\s*5|stars?)/i) || t.match(/\b([1-5])\b/) || [])[1]);
+    if (!score) throw new Error('No score in the reply.');
+    return { score, reason: trunc(t.replace(/SCORE:\s*[1-5]\s*(\/\s*5)?/i, '').trim(), 160) };
+  },
+};
+// background job: tag or rate many images, one AI call each
+JOB_KINDS.vision_batch = async (job, ctx) => {
+  const a = job.args, st = job.state;
+  st.i = st.i || 0; st.out = st.out || {}; st.errors = st.errors || [];
+  if (!st.vocab0) st.vocab0 = tagVocabulary(a.projectId, 200);
+  for (; st.i < a.ids.length; st.i++) {
+    if (ctx.cancelled()) break;
+    const n = FS.get(a.ids[st.i]); await ctx.progress(st.i, a.ids.length, n ? n.name : '(deleted)');
+    if (!n || n.type !== 'image' || FS.inTrash(n.id)) continue;
+    let err = null;
+    for (let t = 0; t < 2; t++) {
+      try {
+        if (a.mode === 'tag') {
+          const tags = await Vision.tags(n, tagVocabulary(a.projectId, 40));
+          await FS.update(n.id, { tags: a.overwrite ? tags : [...(n.tags || []), ...tags] }); st.out[n.id] = tags;
+        } else {
+          const r = await Vision.rate(n, a.intent); await FS.update(n.id, { data: { rating: r.score } }); st.out[n.id] = r;
+        }
+        err = null; break;
+      } catch (e) { err = e; if (ctx.cancelled()) break; await sleep(1000); }
+    }
+    if (err) st.errors.push(`${n.name}: ${err.message}`);
+    await ctx.save();
+  }
+  await ctx.progress(st.i, a.ids.length, ctx.cancelled() ? 'stopped' : 'done');
+  const done = Object.keys(st.out).length;
+  let summary;
+  if (a.mode === 'tag') {
+    const cnt = new Map(); Object.values(st.out).forEach(ts => ts.forEach(t => cnt.set(t, (cnt.get(t) || 0) + 1)));
+    const old = new Set(st.vocab0); const fresh = [...cnt.keys()].filter(t => !old.has(t));
+    summary = `Tagged ${done} of ${a.ids.length} image${a.ids.length === 1 ? '' : 's'}${a.where ? ' in ' + a.where : ''}. Most common: ${[...cnt.entries()].sort((x, y) => y[1] - x[1]).slice(0, 12).map(([t, c]) => `${t} (${c})`).join(', ') || '-'}.${fresh.length ? ` New tags: ${fresh.slice(0, 20).join(', ')}.` : ''}`;
+  } else {
+    const by = [5, 4, 3, 2, 1].map(s => [s, Object.values(st.out).filter(r => r.score === s).length]).filter(x => x[1]);
+    const best = Object.entries(st.out).filter(([, r]) => r.score >= 4).map(([id]) => FS.get(id)?.name).filter(Boolean);
+    summary = `Rated ${done} of ${a.ids.length} image${a.ids.length === 1 ? '' : 's'}${a.intent ? ` against "${trunc(a.intent, 80)}"` : ''}: ${by.map(([s, c]) => `${s}★ ×${c}`).join(', ') || '-'}.${best.length ? ` Best: ${best.slice(0, 10).join(', ')}.` : ''}`;
+  }
+  if (st.errors.length) summary += ` ${st.errors.length} failed (${trunc(st.errors[0], 100)}).`;
+  if (ctx.cancelled()) summary += ' Stopped early.';
+  return { summary, ids: Object.keys(st.out) };
+};
+function startVisionBatch(mode, nodes, { projectId, intent, overwrite, where } = {}, extra = {}) {
+  const ids = nodes.filter(n => n.type === 'image').map(n => n.id);
+  if (!ids.length) throw new Error('No images to process.');
+  const title = `${mode === 'tag' ? 'Auto-tag' : 'Rate'} ${ids.length} image${ids.length === 1 ? '' : 's'}${where ? ' in ' + where.split('/').pop() : ''}`;
+  return Jobs.start('vision_batch', title, { mode, ids, projectId: projectId || FS.projectOf(ids[0])?.id || null, intent: intent || '', overwrite: !!overwrite, where: where || '' }, extra);
+}
+async function runVisionBatch(mode, nodes, opts, ctx) {
+  const { job, done } = startVisionBatch(mode, nodes, opts, { sessionId: ctx.session?.id || null });
+  ctx.onJob && ctx.onJob(job.id);
+  const j = await done;
+  if (j.status === 'error') throw new Error(j.error || 'The job failed.');
+  return { summary: j.result?.summary || 'Done.', data: { images: (j.result?.ids || []).slice(0, 24) } };
+}
+function oneImage(ref, ctx) {
+  const ns = imageRefs([ref], ctx);
+  if (ns.length > 1) throw new Error(`That is ${ns.length} images; these tools look at one image per call. Pick one: ${ns.slice(0, 8).map(n => P(n.id)).join(', ')}${ns.length > 8 ? ', …' : ''}. For many images use gallery.auto_tag or gallery.rate.`);
+  return ns[0];
+}
+function folderImages(ref, ctx) {
+  const f = ref ? resolveCtx(ref, ctx, { type: 'folder' }) : ctxProject(ctx);
+  if (!f) throw new Error('No folder given.');
+  const inGen = FS.ancestors(f.id).concat([f]).some(x => x.name === 'generations');
+  return { f, nodes: Images.inFolder(f.id, true).filter(n => !FS.inTrash(n.id) && (inGen || !Images.isGenerated(n))) };
+}
+
+// ── vision tools ────────────────────────────────────────────────────────────
+defTool({ name: 'vision.describe', toolset: 'vision', category: 'generate', summary: 'Look at ONE image and describe it, or answer a question about it.',
+  args: [{ n: 'image', t: 'string', req: true }, { n: 'question', t: 'string' }], describe: a => a.image + (a.question ? ': ' + trunc(a.question, 40) : ''),
+  async run(a, ctx) { const n = oneImage(a.image, ctx); return { summary: `${P(n.id)}:\n${await Vision.describe(n, a.question)}`, data: { images: [n.id] } }; } });
+defTool({ name: 'vision.to_prompt', toolset: 'vision', category: 'generate', summary: 'Write an image prompt that would recreate ONE image (works for uploads too).',
+  args: [{ n: 'image', t: 'string', req: true }], describe: a => a.image,
+  async run(a, ctx) { const n = oneImage(a.image, ctx); const prompt = await Vision.toPrompt(n); return { summary: `Prompt for ${P(n.id)}:\n${prompt}`, data: { images: [n.id], promptCard: { prompt } } }; } });
+defTool({ name: 'vision.critique', toolset: 'vision', category: 'generate', summary: 'Compare ONE generated image with its prompt (or an intent): score, problems, and a fixed prompt.',
+  args: [{ n: 'image', t: 'string', req: true }, { n: 'intent', t: 'string' }], describe: a => a.image,
+  async run(a, ctx) {
+    const n = oneImage(a.image, ctx); const c = await Vision.critique(n, a.intent);
+    return { summary: `${P(n.id)} — score ${c.score ?? '?'}/5.${c.good ? ' Good: ' + c.good : ''}\nProblems:\n${c.problems.map(p => '- ' + p).join('\n') || '- none listed'}${c.fixed ? '\nFixed prompt:\n' + c.fixed : ''}`,
+      data: { images: [n.id], ...(c.fixed ? { promptCard: { prompt: c.fixed, negative: n.data.negative || '' } } : {}) } };
+  } });
+defTool({ name: 'vision.tag', toolset: 'vision', category: 'write', summary: 'Look at images and add descriptive tags (reuses the project\'s existing tags). Runs as a job.',
+  args: [{ n: 'images', t: 'array', req: true }, { n: 'overwrite', t: 'boolean' }], describe: a => a.images.join(', '),
+  async run(a, ctx) { const ns = imageRefs(a.images, ctx); return runVisionBatch('tag', ns, { projectId: ctx.projectId, overwrite: a.overwrite }, ctx); } });
+defTool({ name: 'gallery.auto_tag', toolset: 'vision', category: 'write', summary: 'Tag every image in a folder by looking at each one (job). Skips generations/ unless the folder is inside it.',
+  args: [{ n: 'folder', t: 'string', req: true }, { n: 'overwrite', t: 'boolean' }], describe: a => a.folder,
+  async run(a, ctx) {
+    const { f, nodes } = folderImages(a.folder, ctx);
+    if (!nodes.length) return { summary: `No images in ${P(f.id)}.` };
+    return runVisionBatch('tag', nodes, { projectId: FS.projectOf(f.id)?.id || ctx.projectId, overwrite: a.overwrite, where: P(f.id) }, ctx);
+  } });
+defTool({ name: 'gallery.rate', toolset: 'vision', category: 'write', summary: 'Rate images 1-5 against an intent (default: each image\'s own prompt) by looking at each one (job). Give a folder or images.',
+  args: [{ n: 'images', t: 'array', req: true }, { n: 'intent', t: 'string' }], describe: a => a.images.join(', ') + (a.intent ? ' vs "' + trunc(a.intent, 30) + '"' : ''),
+  async run(a, ctx) {
+    const ns = imageRefs(a.images, ctx).filter(n => !FS.inTrash(n.id));
+    return runVisionBatch('rate', ns, { projectId: ctx.projectId, intent: a.intent, where: a.images.length === 1 ? String(a.images[0]) : '' }, ctx);
+  } });
+
 // ── built-in rules ──────────────────────────────────────────────────────────
 const RULES = `You are the assistant inside "Studio", a creative workspace app for art, image prompts, writing, characters and comics. The user is on a phone: keep replies short and clear. Use simple markdown (bold, lists) only when it helps.
 
@@ -1626,7 +1784,12 @@ Rules:
 - To make an image from an idea, call prompt.compose first, then image.generate with the prompt it returns. If the user gives an exact prompt, generate it directly.
 - Bible entries (characters, styles, places, variables) are referenced in prompts as [Name]; they are expanded automatically. bible.list shows them.
 - "last" means the most recent generation batch, e.g. {"images": ["last"]}.
-- The user sees generated images in the chat; don't describe them as if you could see them.
+- The user sees generated images in the chat. You cannot see them unless you use a vision tool.
+
+# Vision
+- An image the user attaches to their current message is shown to you right after it: look at it and answer directly.
+- To look at any other image, call vision.describe, vision.critique or vision.to_prompt (one image per call).
+- For many images use gallery.auto_tag or gallery.rate: they look at every image in a background job.
 
 # Example
 User: what's in my Dragon project?
@@ -1664,8 +1827,10 @@ function renderStepsForModel(steps, compact) {
   }
   return out.join('\n');
 }
+const IMAGE_MARK = '\u0000IMAGE\u0000';
+function attachLine(m) { const ps = (m.images || []).map(id => FS.get(id) ? P(id) : '(deleted image)'); return ps.length ? `\n[Attached image${ps.length > 1 ? 's' : ''}: ${ps.join(', ')}]` : ''; }
 function renderMsgForModel(m, compact) {
-  if (m.role === 'user') return `User: ${m.text}${m.context ? `\n[Attached context: ${compact ? trunc(m.context, 300) : m.context}]` : ''}`;
+  if (m.role === 'user') return `User: ${m.text}${m.context ? `\n[Attached context: ${compact ? trunc(m.context, 300) : m.context}]` : ''}${attachLine(m)}`;
   const body = renderStepsForModel(m.steps, compact);
   return body ? `Assistant: ${body}` : '';
 }
@@ -1700,7 +1865,8 @@ async function buildContext(session, amsg, { onActivity } = {}) {
   const current = history.length && history[history.length - 1].role === 'user' ? history.pop() : null;
   const pinned = history.filter(m => m.pinned);
   parts.pinned = pinned.length ? '# Pinned messages\n' + pinned.map(m => renderMsgForModel(m, true)).join('\n') : '';
-  parts.turn = '# Current turn\n' + (current ? renderMsgForModel(current, false) : '') + '\nAssistant: ' + renderStepsForModel(amsg.steps.filter(s => !s.live), false);
+  const firstImg = current?.images?.map(id => FS.get(id)).find(n => n && n.type === 'image');
+  parts.turn = '# Current turn\n' + (current ? renderMsgForModel(current, false) : '') + (firstImg ? `\n(The attached image ${P(firstImg.id)} is shown here:)\n${IMAGE_MARK}` : '') + '\nAssistant: ' + renderStepsForModel(amsg.steps.filter(s => !s.live), false);
   parts.closing = 'Continue the assistant\'s turn now: either write ONE <call>…</call>, or write the final reply to the user.';
   const fixedTokens = () => tokens([parts.rules, parts.tools, parts.instructions, parts.workspace, parts.pinned, parts.turn, parts.closing].join('\n\n'));
 
@@ -1739,7 +1905,7 @@ async function buildContext(session, amsg, { onActivity } = {}) {
   const instruction = order.map(k => parts[k]).filter(Boolean).join('\n\n');
   const stats = {}; for (const k of order) stats[k] = parts[k] ? tokens(parts[k]) : 0;
   stats.total = tokens(instruction); stats.budget = budget; stats.droppedForSummary = f.firstIncluded;
-  return { instruction, stats };
+  return { instruction, stats, image: firstImg || null };
 }
 async function summarise(prev, msgs) {
   const convo = msgs.map(m => renderMsgForModel(m, true)).filter(Boolean).join('\n');
@@ -1761,10 +1927,10 @@ const Engine = {
     for (const [id, l] of Jobs.live) if (Jobs.list.get(id)?.sessionId === sessionId) l.rt.cancelled = true;
     for (const [id, res] of APPROVALS) if (r.waiting === id) res({ decision: 'stopped' });
   },
-  async send(session, text, context) {
+  async send(session, text, context, images) {
     await Chat.load(session.id);
     const parent = Chat.activePath(session).slice(-1)[0];
-    const u = { id: uid('m_'), sessionId: session.id, parentId: parent ? parent.id : null, role: 'user', created: Date.now(), text, context: context || null };
+    const u = { id: uid('m_'), sessionId: session.id, parentId: parent ? parent.id : null, role: 'user', created: Date.now(), text, context: context || null, images: images?.length ? [...images] : undefined };
     await Chat.put(u); await Chat.setActive(session, u);
     return this.startAssistant(session, u);
   },
@@ -1776,7 +1942,7 @@ const Engine = {
   },
   async regenerate(session, amsg) { const u = Chat.msgs(session.id).get(amsg.parentId); if (!u) return; return this.startAssistant(session, u); },
   async editUser(session, umsg, text) {
-    const u = { id: uid('m_'), sessionId: session.id, parentId: umsg.parentId || null, role: 'user', created: Date.now(), text, context: umsg.context };
+    const u = { id: uid('m_'), sessionId: session.id, parentId: umsg.parentId || null, role: 'user', created: Date.now(), text, context: umsg.context, images: umsg.images };
     await Chat.put(u); await Chat.setActive(session, u);
     return this.startAssistant(session, u);
   },
@@ -1794,7 +1960,13 @@ const Engine = {
         const last = amsg.steps[amsg.steps.length - 1];
         if (last && last.type === 'call' && !last.result) { await this.execCall(session, amsg, last, run, save); continue; }
         if (calls - startCalls >= (SETTINGS.stepLimit || 15)) { amsg.status = 'paused'; amsg.pause = `Reached the limit of ${SETTINGS.stepLimit} tool calls for one go.`; break; }
-        const { instruction, stats } = await buildContext(session, amsg, { onActivity: t => { amsg.activity = t; this.emit(session.id, amsg); } });
+        const built = await buildContext(session, amsg, { onActivity: t => { amsg.activity = t; this.emit(session.id, amsg); } });
+        const { stats } = built; let instruction = built.instruction;
+        if (instruction.includes(IMAGE_MARK)) {
+          const [before, after] = instruction.split(IMAGE_MARK);
+          try { instruction = [before, await visionBlob(built.image), after]; }
+          catch (e) { instruction = before + `(The image could not be loaded: ${e.message})` + after; }
+        }
         UI.ctxStats.set(session.id, stats);
         if (run.stopped) { amsg.status = 'stopped'; break; }
         const live = { type: 'text', text: '', live: true }; amsg.steps.push(live); amsg.activity = 'Thinking…'; this.emit(session.id, amsg);
@@ -1858,7 +2030,7 @@ const Engine = {
     try {
       const res = await tool.run(args, ctx);
       step.result = { summary: trunc(res.summary, 6000), open: res.open || null, data: res.data || null }; step.status = 'ok';
-    } catch (e) { console.error(e); step.status = 'error'; step.result = { summary: 'Error: ' + (e.message || e), error: true }; }
+    } catch (e) { console.warn(tool.name, e); step.status = 'error'; step.result = { summary: 'Error: ' + (e.message || e), error: true }; }
     await save();
   },
   answer(stepId, decision) { const r = APPROVALS.get(stepId); if (r) r(decision); },
@@ -1985,11 +2157,20 @@ const DIAG_CASES = [
   { name: 'Generate after compose', user: 'Make me an image of a fire queen on an obsidian throne.', prior: '<call>prompt.compose {"idea": "a fire queen on an obsidian throne"}</call>\n<result tool="prompt.compose">Prompt:\nA detailed digital painting. A regal queen with flowing red hair and a crown of flames sits on a jagged obsidian throne. It\'s a world-class masterpiece.</result>', expect: p => findTool(p.call?.name)?.name === 'image.generate' && /queen/i.test(JSON.stringify(p.call.args || '')) },
   { name: 'Save a character', user: 'Save a character called Kael: a tall elf with silver hair and green eyes.', expect: p => findTool(p.call?.name)?.name === 'bible.save' && /kael/i.test(JSON.stringify(p.call.args || '')) },
   { name: 'Tag the last batch', user: 'Rate the last batch 4 stars.', expect: p => findTool(p.call?.name)?.name === 'image.update' && /last/i.test(JSON.stringify(p.call.args || '')) },
+  { name: 'Tag a folder', user: 'Can you tag the images in the throne room folder?', expect: p => ['gallery.auto_tag', 'vision.tag'].includes(findTool(p.call?.name)?.name) && /throne/i.test(JSON.stringify(p.call.args || '')) },
+  { name: 'Vision: read an image', vision: 'raw', user: 'Describe this test image in one sentence. Mention its main colour and any text in it.', expect: p => /red/i.test(p.text) || /hello/i.test(p.text) },
+  { name: 'Vision: attachment in chat', vision: 'chat', user: 'What colour is the background of this picture, and what word is written on it?', expect: p => !p.call && (/red/i.test(p.text) || /hello/i.test(p.text)) },
 ];
-function diagInstruction(c) {
+async function diagImage() {
+  const c = document.createElement('canvas'); c.width = 384; c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#d01818'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#ffffff'; g.font = 'bold 72px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('HELLO', c.width / 2, c.height / 2);
+  return canvasBlob(c, 'image/png');
+}
+function diagInstruction(c, img) {
+  if (c.vision === 'raw') return [c.user + '\n\n', img, '\n'];
   const tools = [...TOOLS.values()].filter(t => ALL_TOOLSETS.some(x => x.id === t.toolset && x.phase <= BUILT_PHASE));
   return [RULES, '# Available tools\n' + tools.map(toolSig).join('\n'), '# Workspace\nCurrent project: /Demo\nThis chat session: /Demo/sessions/Test\nLast image batch: /Demo/generations/2026-12-19 10.00 fire queen (4 images)\nProjects: Demo, Fire Queen',
-    '# Current turn\nUser: ' + c.user + '\nAssistant: ' + (c.prior || ''), 'Continue the assistant\'s turn now: either write ONE <call>…</call>, or write the final reply to the user.'].join('\n\n');
+    '# Current turn\nUser: ' + c.user + (c.vision === 'chat' ? '\n[Attached image: /Demo/uploads/test]\n(The attached image /Demo/uploads/test is shown here:)\n' + IMAGE_MARK : '') + '\nAssistant: ' + (c.prior || ''), 'Continue the assistant\'s turn now: either write ONE <call>…</call>, or write the final reply to the user.'].join('\n\n');
 }
 JOB_KINDS.diagnostics = async (job, ctx) => {
   job.state.results = job.state.results || [];
@@ -1998,9 +2179,14 @@ JOB_KINDS.diagnostics = async (job, ctx) => {
     if (ctx.cancelled()) break;
     const c = DIAG_CASES[i]; await ctx.progress(i, total, c.name);
     const t0 = Date.now(); let raw = '', err = null;
-    try { raw = (await LLM.run({ instruction: diagInstruction(c), stopSequences: ['</call>', '\nUser:'] })).text; } catch (e) { err = e.message; }
+    try {
+      const img = c.vision ? await diagImage() : null;
+      let instr = diagInstruction(c, img);
+      if (typeof instr === 'string' && instr.includes(IMAGE_MARK)) { const [x, y] = instr.split(IMAGE_MARK); instr = [x, img, y]; }
+      raw = (await LLM.run({ instruction: instr, stopSequences: c.vision === 'raw' ? [] : ['</call>', '\nUser:'] })).text;
+    } catch (e) { err = e.message; }
     const p = parseOutput(raw);
-    job.state.results.push({ name: c.name, user: c.user, raw, ms: Date.now() - t0, pass: !err && !!c.expect(p), parsed: p.call ? `${p.call.name} ${JSON.stringify(p.call.args)}` : '(no call)', err });
+    job.state.results.push({ name: c.name, user: c.user, raw, ms: Date.now() - t0, pass: !err && !!c.expect(p), parsed: p.call ? `${p.call.name} ${JSON.stringify(p.call.args)}` : c.vision ? trunc(p.text, 60) : '(no call)', err });
     await ctx.save();
   }
   await ctx.progress(job.state.results.length, total, 'done');
@@ -2139,12 +2325,14 @@ async function newProjectFlow() {
 function sessionsOf(projectId) {
   return FS.descendants(projectId).filter(n => n.type === 'session').sort((a, b) => (b.data.lastActive || b.updated) - (a.data.lastActive || a.updated));
 }
-async function askAssistant(projectId, context) {
+async function askAssistant(projectId, context, images) {
   const proj = projectId ? FS.get(projectId) : null;
   let s = null;
   if (proj) { const cur = UI.stack.slice().reverse().find(v => v.screen === 'chat' && FS.projectOf(v.id)?.id === proj.id); s = cur ? FS.get(cur.id) : sessionsOf(proj.id)[0]; if (!s) s = await Sessions.create(proj.id); }
   else { const last = FS.get(SETTINGS.lastSessionId); s = last && !FS.inTrash(last.id) ? last : null; if (!s) { const p = FS.projects()[0] || await Projects.create('Sandbox'); s = sessionsOf(p.id)[0] || await Sessions.create(p.id); } }
-  UI.pendingContext = context || null; UI.go({ screen: 'chat', id: s.id });
+  UI.pendingContext = context || null;
+  if (images?.length) { UI.pendingImages = UI.pendingImages || new Map(); UI.pendingImages.set(s.id, images.slice(0, 4)); }
+  UI.go({ screen: 'chat', id: s.id });
 }
 
 // ── drawer ──────────────────────────────────────────────────────────────────
@@ -2245,6 +2433,7 @@ function renderUserMsg(session, m) {
   return h('div', { class: 'msg user', 'data-id': m.id },
     h('div', { class: 'bubble', onclick: menu }, m.pinned ? h('span', { class: 'yellow' }, '★ ') : null, m.text),
     m.context ? h('div', { class: 'chip', style: { marginTop: '4px', maxWidth: '88%' } }, h('span', { class: 'ellipsis' }, '⧉ ' + m.context)) : null,
+    m.images?.length ? h('div', { style: { width: Math.min(m.images.length, 3) * 82 + 'px', maxWidth: '88%', marginTop: '4px' } }, imageGrid(m.images, { small: true })) : null,
     h('div', { class: 'msg-foot' }, branchSwitch(session, m)));
 }
 function renderAssistantMsg(session, m) {
@@ -2291,8 +2480,16 @@ SCREENS.chat = {
     const layer = h('div', { id: 'layerbar' });
     const ta = h('textarea', { rows: 1, placeholder: 'Message the assistant…' });
     const sendBtn = h('button', { class: 'primary send' }, 'Send');
+    const clipBtn = h('button', { class: 'icon', style: { minHeight: '40px' }, 'aria-label': 'Attach image' }, '📎');
+    UI.pendingImages = UI.pendingImages || new Map();
+    const pend = () => (UI.pendingImages.get(s.id) || []).filter(id => FS.get(id)?.type === 'image');
+    const setPend = ids => { UI.pendingImages.set(s.id, [...new Set(ids)].slice(0, 4)); renderAttach(); };
+    clipBtn.onclick = () => Modal.menu('Attach an image', [
+      { icon: '⤒', label: 'From this device…', onClick: () => pickDeviceImages(FS.projectOf(s.id)?.id, ids => setPend([...pend(), ...ids])) },
+      { icon: '▦', label: 'From your files…', onClick: () => pickImagesModal(FS.projectOf(s.id)?.id, ids => setPend([...pend(), ...ids])) },
+    ]);
     const attach = h('div', { class: 'attach' }); const meter = h('div', { class: 'meter' });
-    const composer = h('div', { id: 'composer' }, h('div', { style: { maxWidth: '760px', margin: '0 auto' } }, meter, attach), h('div', { class: 'inrow' }, ta, sendBtn));
+    const composer = h('div', { id: 'composer' }, h('div', { style: { maxWidth: '760px', margin: '0 auto' } }, meter, attach), h('div', { class: 'inrow' }, clipBtn, ta, sendBtn));
     main.append(h('div', { id: 'chat' }, layer, msgs, composer));
     const nearBottom = () => msgs.scrollTop + msgs.clientHeight >= msgs.scrollHeight - 90;
     const toBottom = () => { msgs.scrollTop = msgs.scrollHeight; };
@@ -2311,6 +2508,9 @@ SCREENS.chat = {
     const renderAttach = () => {
       attach.innerHTML = '';
       if (UI.pendingContext) attach.append(h('span', { class: 'chip on', style: { maxWidth: '100%' } }, h('span', { class: 'ellipsis' }, '⧉ ' + UI.pendingContext), h('button', { class: 'ghost small', style: { minHeight: '22px' }, onclick: () => { UI.pendingContext = null; renderAttach(); } }, '✕')));
+      for (const id of pend()) { const im = h('img', { class: 'lthumb', alt: '' }); setImgSrc(im, FS.get(id).data.blobId);
+        attach.append(h('span', { class: 'chip on', style: { padding: '2px 2px 2px 2px' } }, im, h('button', { class: 'ghost small', style: { minHeight: '22px' }, 'aria-label': 'Remove', onclick: () => setPend(pend().filter(x => x !== id)) }, '✕'))); }
+      if (pend().length > 1) attach.append(h('span', { class: 'hint' }, 'The assistant sees the first image directly; the others by name (it can look at them with its vision tools).'));
     };
     const updateSend = () => { const run = Engine.isRunning(s.id); sendBtn.textContent = run ? 'Stop' : 'Send'; sendBtn.className = (run ? 'danger' : 'primary') + ' send'; };
     const renderAll = () => {
@@ -2349,10 +2549,11 @@ SCREENS.chat = {
     ta.addEventListener('input', () => sessionStorage.setItem(draftKey, ta.value));
     const send = () => {
       if (Engine.isRunning(s.id)) { Engine.stop(s.id); return; }
-      const t = ta.value.trim(); if (!t) return;
+      const imgs = pend();
+      const t = ta.value.trim() || (imgs.length ? 'What do you see in this image?' : ''); if (!t) return;
       if (!LLM.available()) { toast('The AI text plugin is not available here.', 'err'); return; }
-      const ctx = UI.pendingContext; UI.pendingContext = null; ta.value = ''; sessionStorage.removeItem(draftKey); autosize(); renderAttach();
-      Engine.send(s, t, ctx); setTimeout(toBottom, 50);
+      const ctx = UI.pendingContext; UI.pendingContext = null; UI.pendingImages.delete(s.id); ta.value = ''; sessionStorage.removeItem(draftKey); autosize(); renderAttach();
+      Engine.send(s, t, ctx, imgs); setTimeout(toBottom, 50);
     };
     sendBtn.onclick = send;
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
@@ -2680,6 +2881,7 @@ SCREENS.jobs = {
           h('div', { class: 'progress' }, h('div', { style: { width: pct + '%' } })),
           h('div', { class: 'hint' }, `${j.progress.total ? j.progress.done + ' / ' + j.progress.total + ' · ' : ''}${j.progress.label || ''} · ${fmtAgo(j.updated)}`),
           j.error ? h('div', { class: 'red hint' }, j.error) : null,
+          j.result?.summary && j.status !== 'running' ? h('div', { class: 'hint mono-pre' }, trunc(j.result.summary, 600)) : null,
           h('div', { class: 'row', style: { marginTop: '6px' } },
             j.status === 'running' ? h('button', { class: 'small danger', onclick: () => Jobs.cancel(j.id) }, 'Stop') : null,
             ['interrupted', 'error', 'cancelled'].includes(j.status) && JOB_KINDS[j.kind] ? h('button', { class: 'small', onclick: () => Jobs.resume(j.id) }, 'Resume') : null,
@@ -2940,7 +3142,10 @@ SCREENS.gallery = {
     list.sort(v.sort === 'rating' ? (a, b) => (b.data.rating || 0) - (a.data.rating || 0) || b.created - a.created : (a, b) => b.created - a.created);
     const ids = list.map(n => n.id);
     const rer = () => UI.render();
+    const glis = j => { if (j && j.kind === 'vision_batch' && j.status !== 'running' && UI.view === v && !sel.on) UI.render(); };
+    Jobs.listeners.add(glis); UI.cleanup = () => Jobs.listeners.delete(glis);
     const tb = h('div', { class: 'toolbar' },
+      list.length ? h('button', { onclick: () => batchMenu(list, null, P(f.id)) }, 'AI…') : null,
       h('button', { onclick: async () => { const to = await Modal.pickFolder('Show images in'); if (to) UI.go({ screen: 'gallery', id: to }, { replace: true }); } }, '▸ ' + trunc(f.id === 'root' ? 'All' : f.name, 18)),
       h('button', { onclick: () => uploadFlow(f.id) }, 'Upload'),
       h('button', { onclick: () => { sel.on = !sel.on; sel.ids.clear(); rer(); } }, sel.on ? 'Done' : 'Select'),
@@ -2963,7 +3168,8 @@ SCREENS.gallery = {
         h('button', { disabled: !n, onclick: async () => { const to = await Modal.pickFolder(`Move ${n} image(s) to`); if (!to) return; for (const x of chosen) { try { await FS.move(x.id, to); } catch (e) { toast(e.message, 'err'); } } done('Moved'); } }, 'Move'),
         h('button', { disabled: !n, onclick: async () => { const t = await Modal.prompt({ title: 'Add tags', label: 'Comma-separated tags' }); if (!t) return; for (const x of chosen) await FS.update(x.id, { tags: [...(x.tags || []), ...t.split(',')] }); done('Tagged'); } }, 'Tag'),
         h('button', { disabled: !n, onclick: () => Modal.menu('Rate', [5, 4, 3, 2, 1, 0].map(r => ({ icon: '★', label: r ? '★'.repeat(r) : 'No rating', onClick: async () => { for (const x of chosen) await FS.update(x.id, { data: { rating: r } }); done('Rated'); } }))) }, 'Rate'),
-        h('button', { disabled: !n, onclick: () => askAssistant(proj?.id || FS.projectOf(chosen[0]?.id)?.id, SCREENS.gallery.context(v)) }, 'Ask assistant'),
+        h('button', { disabled: !n, onclick: () => askAssistant(proj?.id || FS.projectOf(chosen[0]?.id)?.id, SCREENS.gallery.context(v), chosen.slice(0, 4).map(x => x.id)) }, 'Ask assistant'),
+        h('button', { disabled: !n, onclick: () => batchMenu(chosen, done) }, 'AI…'),
         h('button', { class: 'danger', disabled: !n, onclick: async () => { let ok = 0; for (const x of chosen) { try { await FS.trash(x.id); ok++; } catch (e) { toast(e.message, 'err'); } } done(`${ok} moved to Trash`); } }, 'Delete'));
     };
     for (const n of list) {
@@ -3006,7 +3212,8 @@ SCREENS.image = {
       d.prompt ? h('button', { onclick: () => openStudio(proj?.id, recipeToDraft(d)) }, 'Reuse prompt') : null,
       d.prompt ? h('button', { onclick: () => openStudio(proj?.id, { ...recipeToDraft(d), seed: '', count: 4 }, { generate: true }) }, 'Variations') : null,
       h('button', { onclick: () => Images.download(n).catch(e => toast(e.message, 'err')) }, 'Download'),
-      h('button', { onclick: () => askAssistant(proj?.id, SCREENS.image.context(v)) }, 'Ask assistant'),
+      h('button', { onclick: () => askAssistant(proj?.id, SCREENS.image.context(v), [n.id]) }, 'Ask assistant'),
+      h('button', { onclick: () => visionMenu(n) }, 'AI…'),
       h('button', { class: 'danger', onclick: async () => { const next = list[i + 1] || list[i - 1]; await FS.trash(n.id); toast('Moved to Trash'); if (next) { UI.view = { screen: 'image', id: next }; UI.render(); } else UI.back(); } }, 'Delete'));
     const info = h('details', { class: 'box' }, h('summary', null, d.prompt ? 'Prompt & settings' : 'Details'), h('div', { class: 'in' },
       d.prompt ? h('div', { class: 'mono-pre', style: { fontSize: '12px', lineHeight: 1.45 } }, d.prompt) : h('div', { class: 'hint' }, d.source === 'upload' ? 'Uploaded image' + (d.originalName ? ` (${d.originalName})` : '') : 'No prompt stored.'),
@@ -3127,6 +3334,68 @@ function stepExtras(session, step) {
         h('button', { class: 'small', onclick: () => copyText(pc.prompt) }, 'Copy'))));
   }
   return out;
+}
+
+// ── Phase 3 UI helpers: picking images, vision actions ──────────────────────
+function pickDeviceImages(projectId, cb) {
+  const pid = anyProjectId(projectId); if (!pid) return toast('Create a project first.', 'err');
+  const input = h('input', { type: 'file', accept: 'image/*', multiple: true, style: { display: 'none' } });
+  document.body.append(input);
+  input.onchange = async () => {
+    const files = [...input.files]; input.remove(); if (!files.length) return;
+    try { const f = await Projects.folder(pid, 'uploads'); const out = await Images.upload(f.id, files); if (!out.length) return toast('Those files are not images.', 'err'); cb(out.map(n => n.id)); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+  input.click();
+}
+function pickImagesModal(projectId, cb) {
+  const pid = anyProjectId(projectId);
+  const pool = (pid ? FS.descendants(pid) : [...FS.nodes.values()]).filter(n => n.type === 'image' && !FS.inTrash(n.id));
+  pool.sort((a, b) => (Images.isGenerated(a) - Images.isGenerated(b)) || b.created - a.created);
+  const chosen = new Set(); let m;
+  const grid = h('div', { class: 'grid small' }, pool.slice(0, 150).map(n => {
+    const el = thumbEl(n.id, { selected: false, onClick: () => { if (chosen.has(n.id)) chosen.delete(n.id); else chosen.add(n.id); el.classList.toggle('sel'); btn.textContent = `Attach ${chosen.size || ''}`.trim(); } });
+    return el;
+  }));
+  const btn = h('button', { class: 'primary', onclick: () => { m.close(); if (chosen.size) cb([...chosen]); } }, 'Attach');
+  m = Modal.open({ title: 'Pick images', wide: true, body: pool.length ? h('div', null, h('div', { class: 'hint', style: { marginTop: 0 } }, 'Saved images first, then generations.'), grid) : h('div', { class: 'empty' }, 'No images in this project yet.'),
+    foot: [h('button', { onclick: () => m.close() }, 'Cancel'), btn] });
+}
+function resultModal(title, n, work) {
+  const body = h('div', null, h('div', { class: 'status-line' }, h('span', { class: 'spin' }), 'Looking at the image…'));
+  const m = Modal.open({ title, body });
+  work().then(res => {
+    body.innerHTML = '';
+    body.append(h('div', { class: 'mono-pre', style: { lineHeight: 1.45, fontSize: '12px' } }, res.summary), ...stepExtras({ id: n.id }, { result: { ...res, data: { ...(res.data || {}), images: null } } }));
+  }).catch(e => { body.innerHTML = ''; body.append(h('div', { class: 'red' }, e.message || String(e))); });
+  return m;
+}
+function visionMenu(n) {
+  const pid = FS.projectOf(n.id)?.id || anyProjectId(); const ctx = userCtx(pid);
+  if (!LLM.available()) return toast('The AI text plugin is not available here.', 'err');
+  const run = (title, tool, args) => resultModal(title, n, () => TOOLS.get(tool).run({ image: n.id, ...args }, ctx));
+  Modal.menu('AI on this image', [
+    { icon: '◎', label: 'Describe it', onClick: () => run('Description', 'vision.describe', {}) },
+    { icon: '?', label: 'Ask a question about it…', onClick: async () => { const q = await Modal.prompt({ title: 'Ask about this image', placeholder: 'e.g. what is she holding?' }); if (q && q.trim()) run('Answer', 'vision.describe', { question: q.trim() }); } },
+    { icon: '❝', label: 'Write a prompt that recreates it', onClick: () => run('Prompt from image', 'vision.to_prompt', {}) },
+    { icon: '✓', label: n.data.prompt ? 'Critique against its prompt' : 'Critique against an intent…', onClick: async () => { let intent; if (!n.data.prompt) { intent = await Modal.prompt({ title: 'What should it show?', multiline: true }); if (!intent) return; } run('Critique', 'vision.critique', intent ? { intent } : {}); } },
+    { icon: '#', label: 'Auto-tag', onClick: () => resultModal('Auto-tag', n, () => runVisionBatch('tag', [n], { projectId: pid }, ctx)) },
+    { icon: '★', label: 'Rate it', onClick: () => resultModal('Rating', n, () => runVisionBatch('rate', [n], { projectId: pid }, ctx)) },
+  ]);
+}
+function batchMenu(nodes, done, where) {
+  const imgs = nodes.filter(n => n.type === 'image'); if (!imgs.length) return;
+  if (!LLM.available()) return toast('The AI text plugin is not available here.', 'err');
+  const go = (mode, opts = {}) => {
+    try { startVisionBatch(mode, imgs, { projectId: FS.projectOf(imgs[0].id)?.id, where, ...opts }); toast(`${mode === 'tag' ? 'Tagging' : 'Rating'} ${imgs.length} image(s) in the background: see Jobs.`); done && done(); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+  Modal.menu(`AI on ${imgs.length} image${imgs.length === 1 ? '' : 's'}`, [
+    { icon: '#', label: 'Auto-tag (look at each image)', onClick: () => go('tag') },
+    { icon: '★', label: 'Rate against their own prompts', onClick: () => go('rate') },
+    { icon: '★', label: 'Rate against an intent…', onClick: async () => { const t = await Modal.prompt({ title: 'Rate against', label: 'What should the images show?', multiline: true }); if (t && t.trim()) go('rate', { intent: t.trim() }); } },
+    { icon: '◌', label: 'Open Jobs', onClick: () => UI.go({ screen: 'jobs' }) },
+  ]);
 }
 
 // ── init ────────────────────────────────────────────────────────────────────
