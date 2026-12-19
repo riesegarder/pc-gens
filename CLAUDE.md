@@ -27,9 +27,10 @@ Public repo of Perchance generators that load live from GitHub. The user works *
 
 ## Plugin reference
 
-Full docs and older examples live in the private repo `riesegarder/pc` (`docs/md/`, `refs/`, `src/`). Read them when that repo is attached to the session:
+Plugin docs are in `docs/` (Perchance's own documentation; `docs/md/` is the cleaned-up version, `docs/raw/` the original text). Read the relevant ones before writing plugin code:
 - `docs/md/ai-text-plugin.md`, `docs/md/ai-text-plugin-best-practices.md`
 - `docs/md/text-to-image-plugin.md`, `docs/md/text-to-image-plugin-best-practices.md`
+- `docs/md/perchance-tutorial.md`, `docs/raw/comments-plugin.txt`, `docs/raw/ai-text-system-prompt.txt`
 
 Quick shapes (see `prompt-refiner/app.html` for a working image example):
 

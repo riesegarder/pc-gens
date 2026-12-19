@@ -1,0 +1,293 @@
+💬 Comments Plugin 💬
+New: I've just added the ability to ban users. The new bannedUsers list is explained in the "Moderation" section, below.
+
+New: You can now add slash commands to your chat. Here's an example.
+
+New: You can now add custom emojis to your chat. Here's an example.
+
+This plugin allows you to embed a comments/feedback section on your generator's page. Just paste this in your Perchance code panel:
+
+commentsPlugin = {import:comments-plugin} 
+and then write this in your HTML (bottom-right) panel:
+
+[commentsPlugin()]
+and it'll output this:
+
+
+Feel free to test it out by adding a comment above!
+
+You can specify some options by writing this in your Perchance code panel:
+
+commentOptions
+	width = 300
+	height = 350
+	commentPlaceholderText = Add a friendly comment.
+	submitButtonText = submit comment
+and then write this in your HTML panel:
+
+[commentsPlugin(commentOptions)]
+Here's a simple example generator that uses this plugin.
+
+You can set the width to 100% to make it take up the width of the screen (or container):
+
+commentOptions
+	width = 100%
+	...
+You can also hide the comments so there's just the textarea and the button. In the example below we do that, and also set the height to 80 pixels:
+
+commentOptions
+	hideComments = true
+	height = 80
+	... 
+
+But each time you want to view the comments you need to open up the edit panel and change hideComments to false. This might be worth it if you just want to use this as a feedback widget and you need your generator to be family-friendly/PG and can't risk having internet trolls getting past your banned-words list.
+
+
+
+If you'd like to display the most recent comments at the top:
+
+commentOptions
+	newestCommentsAtTop = true
+	... 
+
+Multiple "Channels"
+If you want multiple different comment boxes in a single generator, use the channel option:
+
+generalChatOptions
+	channel = general-chat
+  ...
+  
+feedbackOptions
+	channel = feedback
+  ...
+Channel names can only contain lower-case letters, numbers and hyphens.
+
+Use channelLabel = blah to override how the channel name is displayed to users that have enabled notifications (with gear icon) without changing the actual channel itself. There are no restrictions on the characters you can use in channelLabel - e.g. you can use emojis.
+
+Here are two different comments boxes - notice that each comment box on this page has different comments - they all have a different channel.
+
+
+
+Here's a simple example of multiple comments boxes in a single generator.
+
+Note: By default comments areas aren't "updated"/randomized when the user clicks the "randomize" button. Instead the comments area will "stay there". If you actually want to display a random channel each time the user clicks a button, or you e.g. want to put a different comments box in each "room" within your goto-plugin adventure, then you need to add replacedDuringUpdate=true like in this example generator. That ensures that the old comments section is "deleted" and replaced by a fresh one every time the page is updated/randomized.
+
+You can hide dates like this:
+
+commentOptions
+	hideDates = true
+	... 
+
+ Custom Emojis
+You can add custom emojis (including animated gif/png/webp) to your chat like this:
+
+commentOptions
+  customEmojis
+    cat_jam = https://user.uploads.dev/file/a43d0b52d94c91dddb00cf157dd8c989.webp
+    crythumbsup = https://user.uploads.dev/file/14c78e8fbd9767e69a6b86d26817bacb.png 
+    surprise = ( ˶°ㅁ°) !!   // can also use text (e.g. kaomojis, copypasta) instead of url
+    kekw (tags:lol,lmao) = https://user.uploads.dev/file/ac26ce88558188d32dc08b2529a29a31.png
+    HUH = 45f7c9e776b916ec90f39949c06af5f5.webp // if it ends in .webp, you don't need to add the https://... stuff at the start
+Then just write :catjam: in your comment to show that emoji. Here's an example generator that uses the above code. Some notes:
+
+If you want a huge list 80k+ emojis, and to also add some of your own ones, then you can use {import:huge-emoji-list} like so:
+
+commentOptions
+  customEmojis
+    @import = {import:huge-emoji-list} // this line includes a huge list of emojis scraped from the internet
+    cat_jam = https://user.uploads.dev/file/a43d0b52d94c91dddb00cf157dd8c989.webp
+    crythumbsup = https://user.uploads.dev/file/14c78e8fbd9767e69a6b86d26817bacb.png 
+    ... // add more of your own custom ones here
+The emojis must be uploaded to perchance.org/upload - other URLs are not supported.
+The emoji code/trigger words must only contain letters, numbers and underscores. You can use both lower case and upper case letters.
+If you want tens of thousands of emojis, see this example which shows that you can set customEmojis to the URL of a text file that you've uploaded to perchance.org/upload. This is the only way to use more than about 10k emojis. If you want to include all the emoji lines from a big text file but also add some more lines on top of that using the normal method, then see this example which demonstrates the @import = <url> syntax. Note that only one @import URL is allowed in your customEmojis list.
+Notice above that I've added 'lol' and 'lmao' as tags for the :kekw: emoji, so for example when you type ":lm" in the message box it will suggest the :kekw: emoji.
+You can find a bunch of emojis on sites like emoji.gg - just visit a page like this, click 128px, then right click on the image and download it, and then upload to perchance.org/upload
+I'd recommend keeping the image size under 128x128 pixels.
+If a message only contains a single emoji, and nothing else, the emoji will be displayed a bit bigger than normal. The current multiplier is 1.8, but that may be tweaked a little. You can specify your own multiplier with loneCustomEmojiSizeMultiplier = 3 (under commentOptions) to make a 'lone' emoji 3x the size of a normal one.
+Animated gif files are horrendously inefficient compared to animated webp images (webp is a modern format which also support transparency + animations). A webp version of a gif can literally be a tenth of the size, and significantly less laggy on mobile devices for many images/animations showing at once. So if you expect to have lots of emojis in your chat, I'd really recommend using an online tool to convert your gifs to webp - just google "gif to webp converter".
+You can set a default size, and then a multiplier on top of that default size for each individual emoji. In this example, :crythumbsup: will produce an emoji that is 2x larger than normal (due to customEmojiSize), and catjam will be 4x larger than normal (due to starting at customEmojiSize, but then being specified as 2x larger than that).
+
+commentOptions
+  customEmojiSize = 2  // this doubles the default custom emoji size
+  customEmojis
+    crythumbsup = https://user.uploads.dev/file/14c78e8fbd9767e69a6b86d26817bacb.png
+    catjam (size:2) = https://user.uploads.dev/file/a43d0b52d94c91dddb00cf157dd8c989.webp
+    // this ↑↑↑↑↑↑ makes :catjam: 2x bigger than your default (so 4x bigger in total)
+You can add tags and size together like this:
+
+commentOptions
+  customEmojis
+    catjam (tags:cat,dance) (size:2) = https://user.uploads.dev/file/a43d0b52d94c91dddb00cf157dd8c989.webp
+Slash Commands
+You can add custom slash commands to the chat like this:
+
+commentOptions
+  slashCommands
+    emoji
+      output = {import:emoji}   // when the user types '/emoji' it'll output a random emoji
+    addemoji
+      output = [this.input] {import:emoji}   // when the user types '/addemoji blahblah' it'll output 'blahblah <emoji>'
+    allcaps
+      output = [this.input.upperCase]   // the message '/allcaps hello' will output 'HELLO'
+Here's an example generator that uses the above code.
+
+Visual Style
+By default the color scheme (dark mode vs light mode) will follow whatever the user's system mode is set to. You can override it like this:
+
+commentOptions
+	forceColorScheme = dark   // or 'light'
+	...
+If you know CSS, you can set a custom style on the container:
+
+commentOptions
+	containerStyle = width:50%; height:200px; border:1px solid blue;   // etc.
+	...
+If you want to change the style of the messages, input box, background, etc. you can do so like this:
+
+commentOptions
+	messageBubbleStyle = background:pink; border:2px dotted red; color:black;
+  messageFeedStyle = background-image:url(https://user.uploads.dev/file/856ec8cf14a408f8fa94f57840443b32.jpg); background-size:cover;
+  inputAreaStyle = background:#fff391; // get hex color codes here: google.com/search?q=hex+color+picker
+	submitButtonStyle = background:#00b6ff; border:none;
+  ...
+
+Note: Instead of specifying colors like color:black; or background:white; or border:2px dotted red;, you should ideally specify two different colors: one for dark mode users, and one for light mode users. That's pretty easy to do - wherever you have a color like white, just swap it for light-dark(white,black) and now light mode users will see white, and dark mode users will see black. For example: background:light-dark(white,black); or border:2px dotted light-dark(lightpink, pink);. You can test that it's working by switching your device between dark/night and light/day mode in your OS settings.
+
+You can also add settingsButtonStyle, fullscreenButtonStyle, submitButtonSuccessText, hideSettingsButton, hideFullscreenButton.
+
+If you'd like to change the fonts, you need to include the name of one or more (comma-separated) fonts from Google Fonts in the loadFonts property, and then use the font-family style, like so:
+
+commentOptions
+	loadFonts = Pacifico,DotGothic16,Syne Mono
+	submitButtonStyle = font-family:Pacifico; color:red;
+  messageBubbleStyle = font-family:DotGothic16;
+  inputAreaStyle = font-family:Syne Mono; color:orange;
+  ...
+
+If you'd like to completely change how the comments are displayed (e.g. change message background images based on keywords in the message, or scatter messages all over the page, or pretty much anything else you can dream up), read the onComment/onLoad section on this page.
+
+Moderation
+You can highlight your "admin" comments and delete other comments by adding this line:
+
+commentOptions
+	adminPasswordHash = REPLACE THIS TEXT WITH YOUR HASH (see below)
+	... 
+Important: Make sure you write [commentsPlugin(commentOptions)] wherever you want your comments to be. You need to have commentOptions inside the brackets like that, otherwise the plugin won't "know about" the adminPasswordHash that you specified in your commentOptions.
+
+The "hash" is kind of like an "encrypted" version of your password. You can generate a password and its associated hash by clicking the "generate" button below. It's okay for other people to see your hash, but obviously make sure you don't put your password anywhere in your generator's code, since other people can see it by just clicking the edit button on your generator. Keep your password hidden - e.g. send yourself an email, or put it in your notes app.
+
+click 👉 generate password and hash 👈 click
+
+Your admin password: 
+ copy
+
+(keep this private, you MUST NOT put it in your perchance lists editor)
+
+Your admin password hash: 
+ copy
+
+(this is public - it's completely fine if other people see this)
+
+Now, to make an admin comment, just click on your comments plugin embed, then press Ctrl+L (or Cmd+L on Mac). The "L" stands for "login". It'll show you an input to add your password. Then you'll see a little crown emoji and all comments that you make after that will be marked as admin comments.
+
+Here's an example generator with the password as "RelayBaskPleadDanceFrailProbeSnowy" - you can login as the admin and make a comment on it. (Obviously don't tell people your password like I just did...)
+
+You can change your password at any time by using this page to generate a new hash, and then replacing the old hash with the newly generated one. But note that if you do that, you old admin comments won't be "highlighted" anymore, and you'll have to re-delete comments that you previously deleted. You've essentially created a new "admin" account for your comments section, so the old admin's actions aren't counted as coming from an admin anymore.
+
+By default the your "admin flair" will show up as 👑 MOD and the delete button on each comment (that only you can see) will be a trash emoji. But you can change both of these:
+
+commentOptions
+	adminFlair = 💎OWNER💎
+  deleteButtonIcon = ❌
+	... 
+Banning Users
+New: As an admin, you can now click the red flag on a user's message to ban them. You can still use the old bannedUsers approach, as described below.
+
+You can ban users, which will mean that no one can see their messages. To do this, click their user ID token, and copy the "full" user ID into bannedUsers list like so:
+
+commentOptions
+	bannedUsers
+    91d6bc29a13cbc687e74
+    cbc687e74bc291d39a16
+  ...
+The messages of banned users will dissappear immediately for you, but other users will need to refresh the page for changes to take effect.
+
+Note that a user's ID is based on their IP address, so you're actually banning a particular IP address. This is usually fine, but sometimes it can result in banning several people - e.g. if a school has a single IP address for all students, then everyone using that school's wifi will have the same user ID. You may want to have a separate comments area with no bannedUsers list for people that are requesting to be unbanned due to e.g. being at the same school as someone else who was previously banned.
+
+If you have multiple comments areas, rather than copy-pasting the same bannedUsers list to each one, you could have a separate bannedUsers list that you reference from each comment options list, like this:
+
+commentOptions1
+	bannedUsers = [edgelords]
+  ...
+
+commentOptions2
+	bannedUsers = [edgelords]
+  ...
+  
+edgelords
+  91d6bc29a13cbc687e74
+  cbc687e74bc291d39a16
+Banning Words/Phrases
+Words that are commonly used as racial/homophobic/transphobic/slut-shaming/etc. slurs are banned by default, but general profanity isn't banned, so you can also ban certain words or phrases by adding a comma-separated words or phrases using the bannedWords option like this:
+
+commentOptions
+	bannedWords = your,list,of,words,or phrases,to,ban
+	... 
+You can use regex patterns in your bannedWords list. Just wrap the pattern in slashes like this: /your.*pattern/. If you want to use commas within your regex, you need to specify one ban rule per line, like this:
+
+commentOptions
+	bannedWords
+    /your.*pattern, that has, commas/i
+    blah
+    a phrase
+	... 
+Rate-limiting Comments
+You can limit the number of comments per minute/hour/etc. like this:
+
+commentOptions
+  rateLimits = 1 per minute
+You can put as many rules as you want, separated by commas. If someone hits *any* of the limits you specify here, their comment will be blocked/hidden.
+
+commentOptions
+  rateLimits = 1 per minute, 3 per 10 minutes
+Here's an example that uses the above code.
+
+onComment/onLoad
+You can access the comment stream in your code using the onComment and onLoad functions. Here's an example where we always display the most recent comment in bold above the chatbox:
+
+commentOptions
+  onLoad(comments) => // when the page loads, it gives us the initial list of comments 
+    mostRecentCommentEl.textContent = comments.at(-1).message; // we get the last item in `comments` with .at(-1) and then grab its `message` property, and we use that as the textContent of the `mostRecentCommentEl`
+  onComment(comment) => // every time someone adds a new comment, this function will get called with the data of that comment
+    mostRecentCommentEl.textContent = comment.message; // a new comment has arrived, so we update the `mostRecentCommentEl` with the comment's message text
+Note that mostRecentCommentEl is the id of a HTML element that we're display the most recent comment in.
+
+And here's an example, where we create a completely custom chat feed with extra features like making the background image of a chat message depend on the content, or whether the user is an admin, and so on.
+
+You can take it a lot further than those two examples. You could even create a multiplayer game of tic-tac-toe or chess that people play via the comments, for example.
+
+There's also the onInputTextChange option which, if set in your options as a function (like onComment and onLoad), will be executed every time the text in the input box changes (e.g. via user typing their comment, or pasting some text).
+
+And if you add a beforeSubmit option (which must be a function, like onComment and onLoad), then it will be executed just before a comment is submitted. If beforeSubmit returns null then submission is cancelled. If it returns nothing (i.e. doesn't have a return statement, or has return undefined, or has return;), the submission will continue as normal. If it returns some text (i.e. called a "string" in programming lingo), then that's the text that will actually get submitted (i.e. it replaces what the user wrote). You could use it to, for example, create a more advanced version of the "slash commands" feature, by checking what the user wrote in the text box via com.inputText (explained below) and then alterling it based on more complex rules than what slash commands allow. Here's a simple example that uses beforeSubmit.
+
+Submitting Comments Via Code, and Getting/Setting Text Box Input
+You can submit comments on behalf of the user, or set/get the input text box contents. Here's an example with a bunch of buttons that allow you to submit comments without actually typing into the comments plugin input box, or clicking the submit button.
+
+Basically, instead of writing [commentsPlugin(options)] to initialize the comments plugin, you need to write [com = commentsPlugin(options)]. Note that 'com' is just a variable name - you can call it anything. Then you can write [com.submit("cool")] to submit a comment, or [com.inputText] to get the current text that's typed into the comments input box, or write [com.inputText="cool"] to change the current comments input box text to "cool". See the example linked above for more info.
+
+There's also com.setNicknameForNextComment('abc123') and com.setAvatarUrlForNextComment('https://user.uploads.dev/file/[...].jpg'), both of which, as the names suggest, only apply for the next comment that the user makes, or that you programmatically submit on their behalf. So to 'simulate' a permanent change, you'd need to run the function before every comment that is submitted.
+
+Misc
+If you created the comments box like [com = commentsPlugin(options)], then you can use com.banUser('MW22-8e5123…') and com.unbanUser('MW22-8e5123…') to ban/unban users live/dynamically.
+If you put +u:alice|bob at the end of a channel name, then only the users with username 'alice' and 'bob' will be able to comment on that channel. You could add +u:yourusernamehere to the end of a special channel that you use as an admin notice board, or personal blog, for example. Here's an example showing how to only allow specific users to comment, based on their username. Here's an example of "live-moderator-commands" based on that feature.
+Usually when you comment on different channels within the same generator/page, you'll have the same user ID. If you want user IDs to be different for different channels, then you can add +ids:channel at the end of the channel name like feedback+ids:channel, then the user ids/tags will be unique to that channel, rather than being shared with all other channels on your page. Here's an example generator that uses this feature.
+You can combine the username and ID-scoping rules by adding a comma between them like this: chat+ids:channel,u:alice|bob. Note that if you change the order then it's a separate channel. So chat+ids:channel,u:alice|bob is a different channel to chat+u:alice|bob,ids:channel. And username order changes the channel too, so chat+u:bob|alice,ids:channel is a different channel again.
+
+
+Notes:
+
+Here's a simple example of a generator that uses this plugin.
+You can hide all comments that occurred before a specific date with hideCommentsBeforeDate = 28 August 2019. Make sure you don't add "th" after the number. I.e. write "28" and not "28th".
+Please note that if you embed this in your generator, anyone on the internet can comment, and so you may get trolls and terrible people posting bad comments.
+Check out more plugins at perchance.org/plugins
