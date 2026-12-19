@@ -208,7 +208,7 @@ details.box > .in { padding: 0 10px 10px; }
 // ════════════════════════════════════════════════════════════════════════════
 // Studio — AI workspace for Perchance. Files, assistant, permissions, images, vision.
 // ════════════════════════════════════════════════════════════════════════════
-const APP_VERSION = '0.5.3';
+const APP_VERSION = '0.5.4';
 
 // ── utils ───────────────────────────────────────────────────────────────────
 const $ = (s, r = document) => r.querySelector(s);
@@ -2867,7 +2867,9 @@ function diagInstruction(c, img, prior = c.prior || '') {
   return [RULES, '# Available tools\n' + tools.map(toolSig).join('\n'), '# Workspace\nCurrent project: /Demo\nThis chat session: /Demo/sessions/Test\nLast image batch: /Demo/generations/2026-12-19 10.00 fire queen (4 images)\nProjects: Demo, Fire Queen',
     '# Current turn\nUser: ' + c.user + (c.vision === 'chat' ? '\n[Attached image: /Demo/uploads/test]\n(The attached image /Demo/uploads/test is shown here:)\n' + IMAGE_MARK : '') + '\nAssistant: ' + prior, 'Continue the assistant\'s turn now: either write ONE <call>…</call>, or write the final reply to the user.'].join('\n\n');
 }
-let DIAG_TIMEOUT = 150000;
+// a test gives up when the model sends nothing new for DIAG_IDLE (requests can wait in Perchance's queue first),
+// or after DIAG_TIMEOUT in all
+let DIAG_IDLE = 90000, DIAG_TIMEOUT = 300000;
 JOB_KINDS.diagnostics = async (job, ctx) => {
   job.state.results = (job.state.results || []).filter(Boolean);
   const total = DIAG_CASES.length, order = n => DIAG_CASES.findIndex(c => c.name === n);
@@ -2878,19 +2880,19 @@ JOB_KINDS.diagnostics = async (job, ctx) => {
   job.state.lives = {}; job.state.live = null;
   const runCase = async i => {
     const c = DIAG_CASES[i];
-    const t0 = Date.now(); let raw = '', err = null, retries = 0, why = null, p = null, prior = c.prior || '';
+    const t0 = Date.now(); let raw = '', err = null, retries = 0, why = null, whyAt = 0, p = null, prior = c.prior || '';
     const steps = []; // look-ups answered with made-up results before the final step
     const multi = !c.plan && !c.rp && c.vision !== 'raw';
     const live = job.state.lives[i] = { i, name: c.name, started: t0, text: '' }; Jobs.emit(job);
     // one model request, with the per-case timeout (counted from the case's start) and the Stop button
     const askOnce = async instr => {
-      const handle = {}; let lastEmit = 0, watch = null; raw = '';
+      const handle = {}; let lastEmit = 0, watch = null, lastNew = Date.now(); raw = '';
       try {
         const call = LLM.run({ instruction: instr, onRetry: n => { raw = ''; live.text = ''; live.retries = retries + n; Jobs.emit(job); }, startWith: c.rp ? 'Mira:' : c.plan ? Comics.planStart : '', stopSequences: c.rp ? ['\nSam:', '\nUser:'] : c.vision === 'raw' || c.plan ? [] : ['</call>', '\nUser:'], handle,
-          onText: t => { raw = t; live.text = t; if (Date.now() - lastEmit > 250) { lastEmit = Date.now(); Jobs.emit(job); } } });
+          onText: t => { if (t !== raw) lastNew = Date.now(); raw = t; live.text = t; if (Date.now() - lastEmit > 250) { lastEmit = Date.now(); Jobs.emit(job); } } });
         const guard = new Promise((res, rej) => { watch = setInterval(() => {
-          if (!why && ctx.cancelled()) why = 'Stopped.'; else if (!why && Date.now() - t0 > DIAG_TIMEOUT) why = `Timed out after ${DIAG_TIMEOUT / 1000}s.`;
-          if (why) { try { handle.stop && handle.stop(); } catch (e) { } if (Date.now() - t0 > DIAG_TIMEOUT + 5000 || ctx.cancelled()) rej(new Error(why)); }
+          if (!why && ctx.cancelled()) why = 'Stopped.'; else if (!why && Date.now() - lastNew > DIAG_IDLE) { why = `Nothing new from the model for ${DIAG_IDLE / 1000}s.`; whyAt = Date.now(); } else if (!why && Date.now() - t0 > DIAG_TIMEOUT) { why = `Timed out after ${DIAG_TIMEOUT / 1000}s.`; whyAt = Date.now(); }
+          if (why) { try { handle.stop && handle.stop(); } catch (e) { } if ((whyAt && Date.now() - whyAt > 5000) || ctx.cancelled()) rej(new Error(why)); }
         }, 500); });
         const out = await Promise.race([call, guard]);
         raw = out.text; retries += out.attempts - 1;
@@ -2907,7 +2909,14 @@ JOB_KINDS.diagnostics = async (job, ctx) => {
         if (typeof instr === 'string' && instr.includes(IMAGE_MARK)) { const [x, y] = instr.split(IMAGE_MARK); instr = [x, img, y]; }
         err = await askOnce(instr);
         p = c.plan ? { text: raw } : parseOutput(raw);
-        if (err || !multi || step >= DIAG_MAX_STEPS || !p.call || c.expect(p)) break;
+        if (err || !multi || step >= DIAG_MAX_STEPS || !p.call) break;
+        if (p.callError || p.call.args === null) { // a real chat answers with the error and lets the model fix its call
+          const t = findTool(p.call.name);
+          steps.push({ call: `${p.call.name} (bad arguments: ${trunc(p.call.raw || '', 160)})`, raw });
+          prior += `${prior ? '\n' : ''}<call>${p.call.raw || p.call.name}</call>\n<result tool="${p.call.name}">Error: ${p.callError || 'Invalid arguments.'}${t ? ' Usage: ' + toolSig(t) : ''}</result>\n`;
+          live.text = ''; live.step = step + 1; Jobs.emit(job); continue;
+        }
+        if (c.expect(p)) break;
         const tool = findTool(p.call.name)?.name, fake = DIAG_LOOKUPS[tool];
         if (!fake) break;
         const args = p.call.args && typeof p.call.args === 'object' ? p.call.args : {};
@@ -2920,8 +2929,8 @@ JOB_KINDS.diagnostics = async (job, ctx) => {
     if (why === 'Stopped.' && ctx.cancelled()) return null;
     p = p || (c.plan ? { text: raw } : parseOutput(raw));
     const last = p.call ? `${p.call.name} ${JSON.stringify(p.call.args)}` : c.plan ? (() => { const pg = Comics.parsePlan(p.text); return pg ? `${pg.length} page(s), ${pg.reduce((a, x) => a + x.panels.length, 0)} panels` : trunc(p.text, 60); })() : c.vision || c.rp || steps.length ? trunc(p.text, 60) || '(empty)' : '(no call)';
-    return { name: c.name, user: c.user, raw, retries, ms: Date.now() - t0, pass: !err && !!c.expect(p), steps: steps.map(s => s.call),
-      parsed: steps.length ? steps.map(s => s.call.split(' ')[0]).join(' → ') + ' → ' + last : last, err };
+    return { name: c.name, user: c.user, raw, retries, ms: Date.now() - t0, pass: !err && !(p.call && (p.callError || p.call.args === null)) && !!c.expect(p), steps: steps.map(s => s.call),
+      parsed: steps.length ? steps.map(s => s.call.split(' ')[0] + (/\(bad arguments/.test(s.call) ? ' ✗args' : '')).join(' → ') + ' → ' + last : last, err };
   };
   let next = 0;
   const worker = async k => {
@@ -3831,9 +3840,9 @@ function diagReport(j) {
   const lines = [`Studio diagnostics · v${APP_VERSION} · ${new Date(j.updated || Date.now()).toLocaleString()}`, `${pass} / ${total} passed · ${res.length} of ${total} run · ${j.status}`, ''];
   for (const r of res) {
     lines.push(`${r.pass ? '✓' : '✗'} ${r.name} | ${r.parsed} | ${(r.ms / 1000).toFixed(1)}s${r.retries ? ` | ${r.retries} retries` : ''}`);
+    if (r.steps?.length) lines.push(`  Earlier steps: ${r.steps.join(' ; ')}`);
     if (r.pass) continue;
     lines.push(`  User: ${r.user}`);
-    if (r.steps?.length) lines.push(`  Looked up first: ${r.steps.join(' ; ')}`);
     if (r.err) lines.push(`  Error: ${r.err}`);
     lines.push('  Output:', (r.raw ? trunc(r.raw, 2000) : '(empty)').replace(/^/gm, '    '));
   }
@@ -3858,7 +3867,7 @@ SCREENS.diagnostics = {
         res.length && !running ? h('button', { class: 'small', onclick: () => copyText(diagReport(j), 'Copied the results') }, 'Copy results') : null));
       for (const r of res) out.append(h('div', { class: 'tcard' },
         h('div', { class: 'tcard-head', onclick: e => e.currentTarget.parentNode.classList.toggle('open') }, h('span', { class: r.pass ? 'st-ok' : 'st-err' }, r.pass ? '✓' : '✗'), h('span', { class: 'nm' }, r.name), h('span', { class: 'ds' }, r.parsed), h('span', { class: 'dim' }, (r.retries ? `↻${r.retries} ` : '') + (r.ms / 1000).toFixed(1) + 's')),
-        h('div', { class: 'tcard-body' }, h('div', { class: 'label', style: { marginTop: 0 } }, 'User'), h('pre', null, r.user), r.steps?.length ? [h('div', { class: 'label' }, 'Looked up first (answered with made-up results)'), h('pre', null, r.steps.join('\n'))] : null, h('div', { class: 'label' }, r.steps?.length ? 'Final model output' : 'Raw model output'), h('pre', null, r.err ? 'ERROR: ' + r.err + (r.raw ? '\n\n' + r.raw : '') : r.raw || '(empty)'))));
+        h('div', { class: 'tcard-body' }, h('div', { class: 'label', style: { marginTop: 0 } }, 'User'), h('pre', null, r.user), r.steps?.length ? [h('div', { class: 'label' }, 'Earlier steps (look-ups get made-up results, bad calls get the error)'), h('pre', null, r.steps.join('\n'))] : null, h('div', { class: 'label' }, r.steps?.length ? 'Final model output' : 'Raw model output'), h('pre', null, r.err ? 'ERROR: ' + r.err + (r.raw ? '\n\n' + r.raw : '') : r.raw || '(empty)'))));
       const lives = running ? Object.values(j.state.lives || {}).sort((x, y) => x.i - y.i) : [];
       clearInterval(draw.timer);
       if (lives.length) {
@@ -3869,7 +3878,7 @@ SCREENS.diagnostics = {
             h('div', { class: 'tcard-head', onclick: e => e.currentTarget.parentNode.classList.toggle('open') }, h('span', { class: 'spin' }), h('span', { class: 'nm' }, `${lv.i + 1}/${total} ${lv.name}`), h('span', { class: 'ds' }, (lv.step ? `step ${lv.step} · ` : '') + (lv.retries ? `retry ${lv.retries} · ` : '') + (lv.text ? 'model is writing…' : 'waiting for the model…')), secs),
             h('div', { class: 'tcard-body' }, h('div', { class: 'label', style: { marginTop: 0 } }, 'Output so far'), h('pre', null, lv.text || '(nothing yet)'))));
         }
-        out.append(h('div', { class: 'hint' }, `Server errors (like "error: stale") are retried automatically, up to 2 times. If the model looks something up first, it gets a made-up result and up to ${DIAG_MAX_STEPS - 1} more steps. Each test gives up after ${DIAG_TIMEOUT / 1000}s.`));
+        out.append(h('div', { class: 'hint' }, `Server errors (like "error: stale") are retried automatically, up to 2 times. If the model looks something up first, it gets a made-up result and up to ${DIAG_MAX_STEPS - 1} more steps. A test gives up if the model sends nothing new for ${DIAG_IDLE / 1000}s, or after ${DIAG_TIMEOUT / 1000}s in all.`));
         draw.timer = setInterval(() => ticks.forEach(f => f()), 1000);
       }
     };
