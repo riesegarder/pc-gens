@@ -208,7 +208,7 @@ details.box > .in { padding: 0 10px 10px; }
 // ════════════════════════════════════════════════════════════════════════════
 // Studio — AI workspace for Perchance. Files, assistant, permissions, images, vision.
 // ════════════════════════════════════════════════════════════════════════════
-const APP_VERSION = '0.5.2';
+const APP_VERSION = '0.5.3';
 
 // ── utils ───────────────────────────────────────────────────────────────────
 const $ = (s, r = document) => r.querySelector(s);
@@ -352,7 +352,7 @@ const DB = {
 
 // ── settings & key-value ────────────────────────────────────────────────────
 const DEFAULT_SETTINGS = { defaultPermMode: 'auto', budget: 6000, stepLimit: 15, lastSessionId: null,
-  imgCount: 2, imgGuidance: 7, imgResolution: '512x768', keepBatches: 30, imgParallel: 2 };
+  imgCount: 2, imgGuidance: 7, imgResolution: '512x768', keepBatches: 30, imgParallel: 2, diagParallel: 3 };
 let SETTINGS = { ...DEFAULT_SETTINGS };
 let GRANTS = []; // [{category, scope:'session'|'project'|'global', targetId}]
 async function loadKV() {
@@ -2869,21 +2869,25 @@ function diagInstruction(c, img, prior = c.prior || '') {
 }
 let DIAG_TIMEOUT = 150000;
 JOB_KINDS.diagnostics = async (job, ctx) => {
-  job.state.results = job.state.results || [];
-  const total = DIAG_CASES.length;
-  for (let i = job.state.results.length; i < total; i++) {
-    if (ctx.cancelled()) break;
-    const c = DIAG_CASES[i]; await ctx.progress(i, total, c.name);
+  job.state.results = (job.state.results || []).filter(Boolean);
+  const total = DIAG_CASES.length, order = n => DIAG_CASES.findIndex(c => c.name === n);
+  const done = new Set(job.state.results.map(r => r.name));
+  const todo = DIAG_CASES.map((c, i) => i).filter(i => !done.has(DIAG_CASES[i].name));
+  // Perchance lets each user run a few requests at once; more than that just queue up on its server
+  const width = clamp(Number(job.args?.parallel) || SETTINGS.diagParallel || 3, 1, 4);
+  job.state.lives = {}; job.state.live = null;
+  const runCase = async i => {
+    const c = DIAG_CASES[i];
     const t0 = Date.now(); let raw = '', err = null, retries = 0, why = null, p = null, prior = c.prior || '';
     const steps = []; // look-ups answered with made-up results before the final step
     const multi = !c.plan && !c.rp && c.vision !== 'raw';
-    job.state.live = { i, name: c.name, started: t0, text: '' }; Jobs.emit(job);
+    const live = job.state.lives[i] = { i, name: c.name, started: t0, text: '' }; Jobs.emit(job);
     // one model request, with the per-case timeout (counted from the case's start) and the Stop button
     const askOnce = async instr => {
       const handle = {}; let lastEmit = 0, watch = null; raw = '';
       try {
-        const call = LLM.run({ instruction: instr, onRetry: n => { raw = ''; job.state.live.text = ''; job.state.live.retries = retries + n; Jobs.emit(job); }, startWith: c.rp ? 'Mira:' : c.plan ? Comics.planStart : '', stopSequences: c.rp ? ['\nSam:', '\nUser:'] : c.vision === 'raw' || c.plan ? [] : ['</call>', '\nUser:'], handle,
-          onText: t => { raw = t; job.state.live.text = t; if (Date.now() - lastEmit > 250) { lastEmit = Date.now(); Jobs.emit(job); } } });
+        const call = LLM.run({ instruction: instr, onRetry: n => { raw = ''; live.text = ''; live.retries = retries + n; Jobs.emit(job); }, startWith: c.rp ? 'Mira:' : c.plan ? Comics.planStart : '', stopSequences: c.rp ? ['\nSam:', '\nUser:'] : c.vision === 'raw' || c.plan ? [] : ['</call>', '\nUser:'], handle,
+          onText: t => { raw = t; live.text = t; if (Date.now() - lastEmit > 250) { lastEmit = Date.now(); Jobs.emit(job); } } });
         const guard = new Promise((res, rej) => { watch = setInterval(() => {
           if (!why && ctx.cancelled()) why = 'Stopped.'; else if (!why && Date.now() - t0 > DIAG_TIMEOUT) why = `Timed out after ${DIAG_TIMEOUT / 1000}s.`;
           if (why) { try { handle.stop && handle.stop(); } catch (e) { } if (Date.now() - t0 > DIAG_TIMEOUT + 5000 || ctx.cancelled()) rej(new Error(why)); }
@@ -2909,17 +2913,30 @@ JOB_KINDS.diagnostics = async (job, ctx) => {
         const args = p.call.args && typeof p.call.args === 'object' ? p.call.args : {};
         steps.push({ call: `${tool} ${JSON.stringify(args)}`, raw });
         prior += `${prior ? '\n' : ''}<call>${tool} ${JSON.stringify(args)}</call>\n<result tool="${tool}">${fake(args)}</result>\n`;
-        job.state.live.text = ''; job.state.live.step = step + 1; Jobs.emit(job);
+        live.text = ''; live.step = step + 1; Jobs.emit(job);
       }
     } catch (e) { err = e.message; }
-    finally { job.state.live = null; }
-    if (why === 'Stopped.' && ctx.cancelled()) break;
+    finally { delete job.state.lives[i]; }
+    if (why === 'Stopped.' && ctx.cancelled()) return null;
     p = p || (c.plan ? { text: raw } : parseOutput(raw));
     const last = p.call ? `${p.call.name} ${JSON.stringify(p.call.args)}` : c.plan ? (() => { const pg = Comics.parsePlan(p.text); return pg ? `${pg.length} page(s), ${pg.reduce((a, x) => a + x.panels.length, 0)} panels` : trunc(p.text, 60); })() : c.vision || c.rp || steps.length ? trunc(p.text, 60) || '(empty)' : '(no call)';
-    job.state.results.push({ name: c.name, user: c.user, raw, retries, ms: Date.now() - t0, pass: !err && !!c.expect(p), steps: steps.map(s => s.call),
-      parsed: steps.length ? steps.map(s => s.call.split(' ')[0]).join(' → ') + ' → ' + last : last, err });
-    await ctx.save();
-  }
+    return { name: c.name, user: c.user, raw, retries, ms: Date.now() - t0, pass: !err && !!c.expect(p), steps: steps.map(s => s.call),
+      parsed: steps.length ? steps.map(s => s.call.split(' ')[0]).join(' → ') + ' → ' + last : last, err };
+  };
+  let next = 0;
+  const worker = async k => {
+    await sleep(k * 400); // stagger the first requests a little
+    while (next < todo.length && !ctx.cancelled()) {
+      const r = await runCase(todo[next++]);
+      if (!r) break;
+      job.state.results.push(r); job.state.results.sort((a, b) => order(a.name) - order(b.name));
+      await ctx.progress(job.state.results.length, total, `${job.state.results.length} of ${total} done`);
+      await ctx.save();
+    }
+  };
+  await ctx.progress(job.state.results.length, total, `${job.state.results.length} of ${total} done`);
+  await Promise.all(Array.from({ length: Math.min(width, todo.length) }, (_, k) => worker(k)));
+  job.state.lives = {};
   await ctx.progress(job.state.results.length, total, 'done');
   const pass = job.state.results.filter(r => r.pass).length;
   return { pass, total };
@@ -3838,25 +3855,29 @@ SCREENS.diagnostics = {
         running ? h('span', { class: 'spin' }) : null, h('span', { class: 'spacer' }),
         running ? h('button', { class: 'small danger', onclick: () => Jobs.cancel(j.id) }, 'Stop') : null,
         !running && res.length < total && JOB_KINDS.diagnostics ? h('button', { class: 'small', onclick: () => Jobs.resume(j.id) }, `Run the other ${total - res.length}`) : null,
-        res.length ? h('button', { class: 'small', onclick: () => copyText(diagReport(j), 'Copied the results') }, 'Copy results') : null));
+        res.length && !running ? h('button', { class: 'small', onclick: () => copyText(diagReport(j), 'Copied the results') }, 'Copy results') : null));
       for (const r of res) out.append(h('div', { class: 'tcard' },
         h('div', { class: 'tcard-head', onclick: e => e.currentTarget.parentNode.classList.toggle('open') }, h('span', { class: r.pass ? 'st-ok' : 'st-err' }, r.pass ? '✓' : '✗'), h('span', { class: 'nm' }, r.name), h('span', { class: 'ds' }, r.parsed), h('span', { class: 'dim' }, (r.retries ? `↻${r.retries} ` : '') + (r.ms / 1000).toFixed(1) + 's')),
         h('div', { class: 'tcard-body' }, h('div', { class: 'label', style: { marginTop: 0 } }, 'User'), h('pre', null, r.user), r.steps?.length ? [h('div', { class: 'label' }, 'Looked up first (answered with made-up results)'), h('pre', null, r.steps.join('\n'))] : null, h('div', { class: 'label' }, r.steps?.length ? 'Final model output' : 'Raw model output'), h('pre', null, r.err ? 'ERROR: ' + r.err + (r.raw ? '\n\n' + r.raw : '') : r.raw || '(empty)'))));
-      const lv = running && j.state.live;
-      if (lv) {
-        const secs = h('span', { class: 'dim' });
-        const tick = () => { secs.textContent = Math.round((Date.now() - lv.started) / 1000) + 's'; }; tick();
-        out.append(h('div', { class: 'tcard open' },
-          h('div', { class: 'tcard-head' }, h('span', { class: 'spin' }), h('span', { class: 'nm' }, `${lv.i + 1}/${total} ${lv.name}`), h('span', { class: 'ds' }, (lv.step ? `step ${lv.step} · ` : '') + (lv.retries ? `retry ${lv.retries} · ` : '') + (lv.text ? 'model is writing…' : 'waiting for the model…')), secs),
-          h('div', { class: 'tcard-body' }, h('div', { class: 'label', style: { marginTop: 0 } }, 'Output so far'), h('pre', null, lv.text || '(nothing yet)'),
-            h('div', { class: 'hint' }, `Server errors (like "error: stale") are retried automatically, up to 2 times. If the model looks something up first, it gets a made-up result and up to ${DIAG_MAX_STEPS - 1} more steps. Each test gives up after ${DIAG_TIMEOUT / 1000}s.`))));
-        clearInterval(draw.timer); draw.timer = setInterval(tick, 1000);
-      } else clearInterval(draw.timer);
+      const lives = running ? Object.values(j.state.lives || {}).sort((x, y) => x.i - y.i) : [];
+      clearInterval(draw.timer);
+      if (lives.length) {
+        const ticks = [];
+        for (const lv of lives) {
+          const secs = h('span', { class: 'dim' }); const tick = () => { secs.textContent = Math.round((Date.now() - lv.started) / 1000) + 's'; }; tick(); ticks.push(tick);
+          out.append(h('div', { class: 'tcard' + (lives.length === 1 ? ' open' : '') },
+            h('div', { class: 'tcard-head', onclick: e => e.currentTarget.parentNode.classList.toggle('open') }, h('span', { class: 'spin' }), h('span', { class: 'nm' }, `${lv.i + 1}/${total} ${lv.name}`), h('span', { class: 'ds' }, (lv.step ? `step ${lv.step} · ` : '') + (lv.retries ? `retry ${lv.retries} · ` : '') + (lv.text ? 'model is writing…' : 'waiting for the model…')), secs),
+            h('div', { class: 'tcard-body' }, h('div', { class: 'label', style: { marginTop: 0 } }, 'Output so far'), h('pre', null, lv.text || '(nothing yet)'))));
+        }
+        out.append(h('div', { class: 'hint' }, `Server errors (like "error: stale") are retried automatically, up to 2 times. If the model looks something up first, it gets a made-up result and up to ${DIAG_MAX_STEPS - 1} more steps. Each test gives up after ${DIAG_TIMEOUT / 1000}s.`));
+        draw.timer = setInterval(() => ticks.forEach(f => f()), 1000);
+      }
     };
     const lis = j => { if (!j || j.kind === 'diagnostics') draw(); }; Jobs.listeners.add(lis); UI.cleanup = () => { Jobs.listeners.delete(lis); clearInterval(draw.timer); };
-    const runBtn = h('button', { class: 'primary', onclick: () => { if (!LLM.available()) return toast('The AI text plugin is not available here.', 'err'); if (latest()?.status === 'running') return; Jobs.start('diagnostics', 'Diagnostics: tool-call test', {}); } }, 'Run test');
-    screenWrap(main, h('div', { class: 'hint' }, `Sends ${DIAG_CASES.length} short scripted requests to Perchance's AI model and checks whether it calls the right tool in the right format. Nothing in your files is changed. Takes a few minutes; the test running now shows what the model has written so far.`),
-      h('div', { class: 'row', style: { marginTop: '10px' } }, runBtn), out);
+    const runBtn = h('button', { class: 'primary', onclick: () => { if (!LLM.available()) return toast('The AI text plugin is not available here.', 'err'); if (latest()?.status === 'running') return; Jobs.start('diagnostics', 'Diagnostics: tool-call test', { parallel: SETTINGS.diagParallel }); } }, 'Run test');
+    const par = h('select', { style: { width: 'auto' }, onchange: async () => { SETTINGS.diagParallel = Number(par.value); await saveSettings(); } }, [1, 2, 3, 4].map(n => h('option', { value: n, selected: n === (SETTINGS.diagParallel || 3) }, n === 1 ? '1 at a time' : `${n} at once`)));
+    screenWrap(main, h('div', { class: 'hint' }, `Sends ${DIAG_CASES.length} short scripted requests to Perchance's AI model and checks whether it calls the right tool in the right format. Nothing in your files is changed. Runs a few tests at once (Perchance queues anything past a few); each running test shows what the model has written so far.`),
+      h('div', { class: 'row', style: { marginTop: '10px' } }, runBtn, par), out);
     draw();
   },
 };
