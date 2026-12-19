@@ -1,0 +1,2176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Studio</title>
+<link rel="icon" href="https://code.visualstudio.com/favicon.ico">
+<style>
+:root {
+  --bg: #1e1e1e; --bg2: #252526; --bg3: #2d2d30; --bg4: #3c3c3c; --border: #3c3c3c;
+  --fg: #d4d4d4; --dim: #858585; --accent: #569cd6; --accent-bg: #0e639c; --accent-hover: #1177bb;
+  --green: #4ec9b0; --yellow: #dcdcaa; --red: #f48771; --orange: #ce9178; --purple: #c586c0;
+  --font: 'Cascadia Code', Consolas, 'Courier New', monospace; --r: 3px;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 13px; }
+#app { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); overflow: hidden; }
+button { font: inherit; color: var(--fg); background: var(--bg4); border: 1px solid var(--border); border-radius: var(--r);
+  min-height: 36px; padding: 0 12px; cursor: pointer; white-space: nowrap; }
+button:active { filter: brightness(1.25); }
+button.primary { background: var(--accent-bg); border-color: var(--accent-bg); color: #fff; }
+button.danger { color: var(--red); }
+button.ghost { background: transparent; border-color: transparent; }
+button.small { min-height: 30px; padding: 0 8px; font-size: 12px; }
+button.icon { min-width: 40px; padding: 0 8px; font-size: 16px; }
+button:disabled { opacity: .4; cursor: default; }
+input, textarea, select { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 8px; width: 100%; }
+input:focus, textarea:focus, select:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+textarea { resize: vertical; line-height: 1.45; }
+input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent-bg); }
+@media (pointer: coarse) { input, textarea, select { font-size: 16px; } }
+a { color: var(--accent); }
+.dim { color: var(--dim); } .accent { color: var(--accent); } .green { color: var(--green); }
+.yellow { color: var(--yellow); } .red { color: var(--red); }
+.row { display: flex; gap: 8px; align-items: center; } .row.wrap { flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; } .spacer { flex: 1; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.label { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; margin: 14px 0 6px; }
+.hint { font-size: 12px; color: var(--dim); margin: 4px 0; line-height: 1.4; }
+.mono-pre { white-space: pre-wrap; word-break: break-word; }
+
+/* top bar */
+#topbar { display: flex; align-items: center; gap: 2px; height: 46px; padding: 0 4px; background: var(--bg2);
+  border-bottom: 1px solid var(--border); flex-shrink: 0; }
+#tb-title { flex: 1; min-width: 0; padding: 0 4px; cursor: pointer; }
+#tb-t1 { font-size: 13px; } #tb-t2 { font-size: 11px; color: var(--dim); }
+#tb-perm { font-size: 11px; color: var(--green); border: 1px solid var(--border); min-height: 28px; padding: 0 8px; }
+#tb-perm.ask { color: var(--yellow); }
+#main { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.screen { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; -webkit-overflow-scrolling: touch; }
+.screen-inner { max-width: 760px; margin: 0 auto; padding-bottom: 40px; }
+
+/* drawer */
+#drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; z-index: 50; }
+#drawer { position: fixed; top: 0; bottom: 0; left: 0; width: min(86vw, 330px); background: var(--bg2);
+  border-right: 1px solid var(--border); transform: translateX(-102%); transition: transform .18s ease; z-index: 51;
+  display: flex; flex-direction: column; }
+body.drawer-open #drawer { transform: none; } body.drawer-open #drawer-backdrop { display: block; }
+#drawer .dr-head { padding: 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+#drawer .dr-body { flex: 1; overflow-y: auto; padding: 6px 0 20px; }
+.dr-item { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; cursor: pointer; }
+.dr-item:active, .dr-item.active { background: var(--bg4); }
+.dr-item .ic { width: 18px; text-align: center; color: var(--dim); flex-shrink: 0; }
+.dr-sub { padding-left: 22px; }
+.dr-sec { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; padding: 14px 12px 4px; }
+
+/* lists */
+.list { border: 1px solid var(--border); border-radius: var(--r); background: var(--bg2); }
+.li { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.li:last-child { border-bottom: none; }
+.li:active { background: var(--bg3); }
+.li .ic { width: 20px; text-align: center; flex-shrink: 0; }
+.li .meta { font-size: 11px; color: var(--dim); }
+.li.sel { background: #094771; }
+.empty { padding: 24px 12px; text-align: center; color: var(--dim); }
+.crumbs { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; margin-bottom: 10px; font-size: 12px; }
+.crumbs span.c { color: var(--accent); cursor: pointer; padding: 6px 2px; }
+.toolbar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 2px 7px; border-radius: 10px;
+  background: var(--bg4); color: var(--fg); border: 1px solid var(--border); }
+.chip.on { border-color: var(--accent); color: var(--accent); }
+.tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 8px; background: var(--bg4); color: var(--green); margin: 0 3px 3px 0; }
+.card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r); padding: 12px; margin-bottom: 10px; }
+.bottom-bar { position: sticky; bottom: 0; background: var(--bg2); border-top: 1px solid var(--border); padding: 8px;
+  display: flex; gap: 6px; flex-wrap: wrap; margin: 12px -12px -12px; }
+
+/* chat */
+#chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#layerbar { display: flex; gap: 6px; padding: 6px 10px; overflow-x: auto; border-bottom: 1px solid var(--border); flex-shrink: 0; background: var(--bg); }
+#layerbar .chip { cursor: pointer; white-space: nowrap; min-height: 26px; }
+#msgs { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 10px 20px; -webkit-overflow-scrolling: touch; }
+#msgs-inner { max-width: 760px; margin: 0 auto; }
+.msg { margin-bottom: 14px; }
+.msg.user { display: flex; flex-direction: column; align-items: flex-end; }
+.bubble { background: var(--bg3); border: 1px solid var(--border); border-radius: 8px 8px 2px 8px; padding: 8px 11px;
+  max-width: 88%; white-space: pre-wrap; word-break: break-word; line-height: 1.45; cursor: pointer; }
+.msg.assistant .body { line-height: 1.5; word-break: break-word; }
+.md p { margin: 0 0 8px; } .md p:last-child { margin-bottom: 0; }
+.md pre { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r); padding: 8px; overflow-x: auto; white-space: pre-wrap; }
+.md code { background: var(--bg3); padding: 0 3px; border-radius: 2px; color: var(--orange); }
+.md pre code { background: none; padding: 0; color: var(--fg); }
+.md ul, .md ol { margin: 0 0 8px; padding-left: 20px; }
+.md h1, .md h2, .md h3, .md h4 { font-size: 13px; margin: 10px 0 6px; color: var(--accent); }
+.md blockquote { margin: 0 0 8px; padding-left: 8px; border-left: 2px solid var(--border); color: var(--dim); }
+.msg-foot { display: flex; align-items: center; gap: 2px; margin-top: 4px; flex-wrap: wrap; }
+.msg-foot button { min-height: 30px; font-size: 12px; padding: 0 7px; background: transparent; border-color: transparent; color: var(--dim); }
+.branch { font-size: 11px; color: var(--dim); display: inline-flex; align-items: center; }
+.status-line { font-size: 12px; color: var(--dim); margin: 4px 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.spin { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--dim); border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.tcard { border: 1px solid var(--border); border-radius: var(--r); background: var(--bg2); margin: 6px 0; font-size: 12px; }
+.tcard-head { display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 8px; cursor: pointer; }
+.tcard-head .nm { color: var(--yellow); flex-shrink: 0; }
+.tcard-head .ds { color: var(--dim); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tcard-body { border-top: 1px solid var(--border); padding: 8px; display: none; }
+.tcard.open .tcard-body { display: block; }
+.tcard-body pre { margin: 0 0 6px; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow-y: auto; background: var(--bg); padding: 6px; border-radius: var(--r); }
+.st-ok { color: var(--green); } .st-err { color: var(--red); } .st-wait { color: var(--yellow); }
+.approval { border: 1px solid var(--yellow); border-radius: var(--r); background: #2b2a1f; padding: 10px; margin: 6px 0; }
+.approval .q { margin-bottom: 8px; line-height: 1.45; }
+.approval .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.diff { font-size: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r); padding: 6px; margin: 6px 0;
+  white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow-y: auto; }
+.diff .add { color: var(--green); } .diff .del { color: var(--red); text-decoration: line-through; } .diff .same { color: var(--dim); }
+.progress { height: 4px; background: var(--bg4); border-radius: 2px; overflow: hidden; margin: 6px 0; }
+.progress > div { height: 100%; background: var(--accent); transition: width .2s; }
+#composer { flex-shrink: 0; border-top: 1px solid var(--border); background: var(--bg2); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+#composer .meter { display: flex; gap: 8px; align-items: center; font-size: 11px; color: var(--dim); padding: 0 2px 5px; }
+#composer .meter span { cursor: pointer; }
+#composer .attach { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+#composer .inrow { display: flex; gap: 6px; align-items: flex-end; max-width: 760px; margin: 0 auto; }
+#composer textarea { resize: none; min-height: 40px; max-height: 40vh; padding: 9px; }
+#composer button.send { min-height: 40px; min-width: 56px; }
+
+/* sheets / dialogs */
+#modal-root .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 80; display: flex; align-items: flex-end; justify-content: center; }
+.sheet { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px 8px 0 0; width: 100%; max-width: 560px;
+  max-height: 88dvh; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
+@media (min-width: 640px) { #modal-root .backdrop { align-items: center; } .sheet { border-radius: 6px; } }
+.sheet-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.sheet-head .t { flex: 1; font-size: 13px; }
+.sheet-body { padding: 12px; overflow-y: auto; }
+.sheet-foot { display: flex; gap: 8px; justify-content: flex-end; padding: 10px 12px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+.menu-item { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; cursor: pointer; border-radius: var(--r); }
+.menu-item:active { background: var(--bg4); }
+.menu-item.danger { color: var(--red); }
+#toast-root { position: fixed; left: 0; right: 0; bottom: 90px; display: flex; flex-direction: column; align-items: center; gap: 6px; z-index: 90; pointer-events: none; }
+.toast { background: var(--bg4); border: 1px solid var(--border); padding: 8px 12px; border-radius: var(--r); font-size: 12px; max-width: 90vw; }
+.toast.err { color: var(--red); }
+table.kv { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.kv td { padding: 5px 4px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; }
+.seg button { border: none; border-radius: 0; min-height: 32px; background: var(--bg2); }
+.seg button.on { background: var(--accent-bg); color: #fff; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <button id="tb-menu" class="ghost icon" aria-label="Menu">☰</button>
+    <div id="tb-title"><div id="tb-t1" class="ellipsis">Studio</div><div id="tb-t2" class="ellipsis"></div></div>
+    <button id="tb-perm" class="ghost" style="display:none"></button>
+    <button id="tb-more" class="ghost icon" aria-label="More">⋮</button>
+  </div>
+  <div id="main"></div>
+</div>
+<div id="drawer-backdrop"></div>
+<nav id="drawer"></nav>
+<div id="modal-root"></div>
+<div id="toast-root"></div>
+<script>
+'use strict';
+// ════════════════════════════════════════════════════════════════════════════
+// Studio — AI workspace for Perchance. Phase 1: files, assistant, permissions.
+// ════════════════════════════════════════════════════════════════════════════
+const APP_VERSION = '0.1.0';
+
+// ── utils ───────────────────────────────────────────────────────────────────
+const $ = (s, r = document) => r.querySelector(s);
+const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function debounce(fn, ms) { let t; const d = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; d.flush = (...a) => { clearTimeout(t); fn(...a); }; return d; }
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (k === 'html') el.innerHTML = v;
+    else if (k === 'value') el.value = v;
+    else if (k === 'checked') el.checked = !!v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  const add = k => { if (k == null || k === false) return; if (Array.isArray(k)) k.forEach(add); else el.append(k instanceof Node ? k : document.createTextNode(String(k))); };
+  kids.forEach(add);
+  return el;
+}
+function fmtAgo(ts) {
+  if (!ts) return '';
+  const s = (Date.now() - ts) / 1000;
+  if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + 'm ago';
+  if (s < 86400) return Math.floor(s / 3600) + 'h ago'; if (s < 86400 * 7) return Math.floor(s / 86400) + 'd ago';
+  return new Date(ts).toLocaleDateString();
+}
+function fmtBytes(n) { if (n < 1024) return n + ' B'; if (n < 1048576) return (n / 1024).toFixed(1) + ' KB'; if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB'; return (n / 1073741824).toFixed(2) + ' GB'; }
+function fmtK(n) { return n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(n); }
+function trunc(s, n) { s = String(s ?? ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+function norm(s) { return String(s ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }
+function lev(a, b) {
+  if (a === b) return 0; if (!a.length) return b.length; if (!b.length) return a.length;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+function toast(msg, kind) {
+  const el = h('div', { class: 'toast' + (kind === 'err' ? ' err' : '') }, msg);
+  $('#toast-root').append(el); setTimeout(() => el.remove(), kind === 'err' ? 5000 : 2600);
+}
+function lineDiff(a, b) {
+  const A = a ? String(a).split('\n') : [], B = b ? String(b).split('\n') : [];
+  const n = A.length, m = B.length;
+  if (n * m > 250000) return [...A.map(t => ({ t, k: 'del' })), ...B.map(t => ({ t, k: 'add' }))];
+  const L = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = []; let i = 0, j = 0;
+  while (i < n && j < m) { if (A[i] === B[j]) { out.push({ t: A[i], k: 'same' }); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) out.push({ t: A[i++], k: 'del' }); else out.push({ t: B[j++], k: 'add' }); }
+  while (i < n) out.push({ t: A[i++], k: 'del' }); while (j < m) out.push({ t: B[j++], k: 'add' });
+  return out;
+}
+function renderDiff(a, b) {
+  const el = h('div', { class: 'diff' });
+  const d = lineDiff(a, b);
+  if (!d.some(x => x.k !== 'same')) { el.append(h('span', { class: 'same' }, '(no change)')); return el; }
+  for (const x of d) el.append(h('div', { class: x.k }, (x.k === 'add' ? '+ ' : x.k === 'del' ? '- ' : '  ') + (x.t || ' ')));
+  return el;
+}
+// minimal, safe markdown → html
+function md(src) {
+  const blocks = String(src ?? '').replace(/\r/g, '').split(/\n```/);
+  let html = '';
+  const inline = t => esc(t)
+    .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+    .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1<i>$2</i>')
+    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  const para = text => {
+    let out = '', list = null;
+    const close = () => { if (list) { out += `</${list}>`; list = null; } };
+    for (const line of text.split('\n')) {
+      let m;
+      if (!line.trim()) { close(); out += '\n'; continue; }
+      if ((m = line.match(/^\s*[-*•]\s+(.*)$/))) { if (list !== 'ul') { close(); out += '<ul>'; list = 'ul'; } out += `<li>${inline(m[1])}</li>`; continue; }
+      if ((m = line.match(/^\s*\d+[.)]\s+(.*)$/))) { if (list !== 'ol') { close(); out += '<ol>'; list = 'ol'; } out += `<li>${inline(m[1])}</li>`; continue; }
+      close();
+      if ((m = line.match(/^#{1,4}\s+(.*)$/))) { out += `<h4>${inline(m[1])}</h4>`; continue; }
+      if ((m = line.match(/^>\s?(.*)$/))) { out += `<blockquote>${inline(m[1])}</blockquote>`; continue; }
+      out += `<p>${inline(line)}</p>`;
+    }
+    close(); return out;
+  };
+  blocks.forEach((b, i) => {
+    if (i === 0) { html += para(b.startsWith('```') ? b : b); return; }
+    const end = b.indexOf('\n```');
+    const nl = b.indexOf('\n');
+    if (end < 0) { html += '<pre><code>' + esc(b.slice(nl + 1)) + '</code></pre>'; return; }
+    html += '<pre><code>' + esc(b.slice(nl + 1, end)) + '</code></pre>' + para(b.slice(end + 4));
+  });
+  return html;
+}
+
+// ── IndexedDB ───────────────────────────────────────────────────────────────
+const DB = {
+  db: null,
+  open() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('studio', 1);
+      r.onupgradeneeded = () => {
+        const d = r.result;
+        d.createObjectStore('nodes', { keyPath: 'id' });
+        d.createObjectStore('messages', { keyPath: 'id' }).createIndex('session', 'sessionId');
+        d.createObjectStore('blobs', { keyPath: 'id' });
+        d.createObjectStore('jobs', { keyPath: 'id' });
+        d.createObjectStore('kv', { keyPath: 'k' });
+      };
+      r.onsuccess = () => { this.db = r.result; res(); };
+      r.onerror = () => rej(r.error);
+    });
+  },
+  _p(r) { return new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  store(s, mode = 'readonly') { return this.db.transaction(s, mode).objectStore(s); },
+  get(s, k) { return this._p(this.store(s).get(k)); },
+  all(s) { return this._p(this.store(s).getAll()); },
+  put(s, v) { return this._p(this.store(s, 'readwrite').put(v)); },
+  del(s, k) { return this._p(this.store(s, 'readwrite').delete(k)); },
+  byIndex(s, i, k) { return this._p(this.store(s).index(i).getAll(k)); },
+  clear(s) { return this._p(this.store(s, 'readwrite').clear()); },
+  putMany(s, vals) {
+    return new Promise((res, rej) => {
+      const tx = this.db.transaction(s, 'readwrite'); const st = tx.objectStore(s);
+      vals.forEach(v => st.put(v)); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
+    });
+  },
+  delMany(s, keys) {
+    return new Promise((res, rej) => {
+      const tx = this.db.transaction(s, 'readwrite'); const st = tx.objectStore(s);
+      keys.forEach(k => st.delete(k)); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
+    });
+  },
+};
+
+// ── settings & key-value ────────────────────────────────────────────────────
+const DEFAULT_SETTINGS = { defaultPermMode: 'auto', budget: 6000, stepLimit: 15, lastSessionId: null };
+let SETTINGS = { ...DEFAULT_SETTINGS };
+let GRANTS = []; // [{category, scope:'session'|'project'|'global', targetId}]
+async function loadKV() {
+  const s = await DB.get('kv', 'settings'); SETTINGS = { ...DEFAULT_SETTINGS, ...(s ? s.v : {}) };
+  const g = await DB.get('kv', 'grants'); GRANTS = g ? g.v : [];
+}
+const saveSettings = () => DB.put('kv', { k: 'settings', v: SETTINGS });
+const saveGrants = () => DB.put('kv', { k: 'grants', v: GRANTS });
+
+// ── virtual file system ─────────────────────────────────────────────────────
+// node: {id, parentId, type, name, created, updated, tags[], data{}, trash?{fromParentId, at}}
+const SYS = { root: 'root', library: 'library', trash: 'trash', profiles: 'lib-profiles', bible: 'lib-bible', prompts: 'lib-prompts' };
+const CONTAINER_TYPES = new Set(['root', 'folder', 'project', 'library', 'trash']);
+const TYPE_ICON = { root: '◇', folder: '▸', project: '◆', library: '▣', trash: '⌫', doc: '≡', session: '✦', profile: '☺' };
+const TYPE_LABEL = { folder: 'folder', project: 'project', library: 'library', trash: 'trash', doc: 'document', session: 'chat session', profile: 'profile' };
+const PROJECT_FOLDERS = ['sessions', 'docs', 'images', 'prompts', 'bible', 'comics'];
+
+const FS = {
+  nodes: new Map(), kids: new Map(),
+  async load() {
+    this.nodes.clear(); this.kids.clear();
+    for (const n of await DB.all('nodes')) this._index(n);
+  },
+  _index(n) { this.nodes.set(n.id, n); if (n.parentId) { if (!this.kids.has(n.parentId)) this.kids.set(n.parentId, new Set()); this.kids.get(n.parentId).add(n.id); } },
+  _unindexParent(n) { const s = this.kids.get(n.parentId); if (s) s.delete(n.id); },
+  get(id) { return this.nodes.get(id); },
+  isSystem(id) { return Object.values(SYS).includes(id); },
+  isContainer(n) { return n && CONTAINER_TYPES.has(n.type); },
+  children(id) { return [...(this.kids.get(id) || [])].map(i => this.nodes.get(i)).filter(Boolean).sort(FS.sorter); },
+  sorter(a, b) {
+    const ca = FS.isContainer(a) ? 0 : 1, cb = FS.isContainer(b) ? 0 : 1;
+    if (a.parentId === 'root') { const o = t => t.type === 'project' ? 0 : t.type === 'library' ? 1 : 2; if (o(a) !== o(b)) return o(a) - o(b); }
+    if (ca !== cb) return ca - cb;
+    return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+  },
+  descendants(id) { const out = []; const walk = i => { for (const c of this.children(i)) { out.push(c); walk(c.id); } }; walk(id); return out; },
+  ancestors(id) { const out = []; let n = this.get(id); while (n && n.parentId) { n = this.get(n.parentId); if (n) out.unshift(n); } return out; },
+  path(id) { const n = this.get(id); if (!n || n.id === 'root') return '/'; return '/' + [...this.ancestors(id).filter(a => a.id !== 'root'), n].map(a => a.name).join('/'); },
+  projectOf(id) { let n = this.get(id); while (n && n.parentId && n.parentId !== 'root') n = this.get(n.parentId); return n && n.type === 'project' ? n : null; },
+  inTrash(id) { return id === 'trash' || this.ancestors(id).some(a => a.id === 'trash'); },
+  projects() { return this.children('root').filter(n => n.type === 'project'); },
+  byPath(p) {
+    p = String(p || '').trim().replace(/\/+$/, ''); if (!p || p === '/') return this.get('root');
+    const parts = p.replace(/^\//, '').split('/').map(s => s.trim()).filter(Boolean);
+    let cur = this.get('root');
+    for (const part of parts) {
+      const lc = part.toLowerCase();
+      const next = this.children(cur.id).find(c => c.name.toLowerCase() === lc);
+      if (!next) return null; cur = next;
+    }
+    return cur;
+  },
+  uniqueName(parentId, name, exceptId) {
+    name = String(name || 'untitled').replace(/\//g, '-').trim() || 'untitled';
+    const taken = new Set(this.children(parentId).filter(c => c.id !== exceptId).map(c => c.name.toLowerCase()));
+    if (!taken.has(name.toLowerCase())) return name;
+    for (let i = 2; ; i++) { const cand = `${name} (${i})`; if (!taken.has(cand.toLowerCase())) return cand; }
+  },
+  async save(n) { n.updated = Date.now(); await DB.put('nodes', n); },
+  async create({ parentId, type, name, data = {}, tags = [], id }) {
+    const parent = this.get(parentId);
+    if (!parent) throw new Error('Parent folder not found.');
+    if (!this.isContainer(parent)) throw new Error(`${this.path(parentId)} is not a folder.`);
+    if (parentId === 'root' && !['project', 'library', 'trash'].includes(type)) throw new Error('Only projects can be created at the top level.');
+    if (parentId === 'trash') throw new Error('Cannot create files inside Trash.');
+    if (type === 'project' && parentId !== 'root') throw new Error('Projects can only be created at the top level.');
+    const now = Date.now();
+    const n = { id: id || uid(type.slice(0, 2) + '_'), parentId, type, name: this.uniqueName(parentId, name), created: now, updated: now, tags: [...tags], data };
+    this._index(n); await DB.put('nodes', n); return n;
+  },
+  async update(id, patch) {
+    const n = this.get(id); if (!n) throw new Error('Not found.');
+    if (patch.name != null && patch.name !== n.name) {
+      if (this.isSystem(id)) throw new Error('System folders cannot be renamed.');
+      n.name = this.uniqueName(n.parentId, patch.name, id);
+    }
+    if (patch.tags) n.tags = [...new Set(patch.tags.map(t => String(t).trim().toLowerCase()).filter(Boolean))];
+    if (patch.data) n.data = { ...n.data, ...patch.data };
+    await this.save(n); return n;
+  },
+  async move(id, newParentId) {
+    const n = this.get(id), p = this.get(newParentId);
+    if (!n || !p) throw new Error('Not found.');
+    if (this.isSystem(id)) throw new Error('System folders cannot be moved.');
+    if (!this.isContainer(p)) throw new Error(`${this.path(newParentId)} is not a folder.`);
+    if (id === newParentId || this.ancestors(newParentId).some(a => a.id === id)) throw new Error('Cannot move a folder into itself.');
+    if (newParentId === 'root' && n.type !== 'project') throw new Error('Only projects can live at the top level.');
+    if (n.type === 'project' && newParentId !== 'root' && newParentId !== 'trash') throw new Error('Projects stay at the top level.');
+    if (newParentId === 'trash') throw new Error('Use delete to move files to Trash.');
+    if (n.parentId === newParentId) return n;
+    this._unindexParent(n); n.parentId = newParentId; n.name = this.uniqueName(newParentId, n.name, id);
+    if (n.trash) delete n.trash;
+    this._index(n); await this.save(n); return n;
+  },
+  async copy(id, newParentId) {
+    const src = this.get(id); if (!src) throw new Error('Not found.');
+    if (this.isSystem(id)) throw new Error('System folders cannot be copied.');
+    if (this.ancestors(newParentId).some(a => a.id === id) || id === newParentId) throw new Error('Cannot copy a folder into itself.');
+    const dup = async (n, parentId, rename) => {
+      const data = JSON.parse(JSON.stringify(n.data || {}));
+      const c = await this.create({ parentId, type: n.type, name: rename ? n.name : n.name, data, tags: n.tags });
+      if (n.type === 'session') await Chat.copyMessages(n.id, c);
+      for (const k of this.children(n.id)) await dup(k, c.id, false);
+      return c;
+    };
+    return dup(src, newParentId, true);
+  },
+  async trash(id) {
+    const n = this.get(id); if (!n) throw new Error('Not found.');
+    if (this.isSystem(id)) throw new Error('System folders cannot be deleted.');
+    if (this.inTrash(id)) throw new Error('Already in Trash.');
+    const from = n.parentId;
+    this._unindexParent(n); n.trash = { fromParentId: from, fromPath: this.path(from), at: Date.now() };
+    n.parentId = 'trash'; n.name = this.uniqueName('trash', n.name, id);
+    this._index(n); await this.save(n); return n;
+  },
+  async restore(id) {
+    const n = this.get(id); if (!n || !n.trash) throw new Error('That item is not directly in Trash.');
+    const to = this.get(n.trash.fromParentId);
+    if (!to || this.inTrash(to.id)) throw new Error(`Its original folder (${n.trash.fromPath}) no longer exists. Move it out of Trash into another folder instead.`);
+    this._unindexParent(n); n.parentId = to.id; n.name = this.uniqueName(to.id, n.name, id); delete n.trash;
+    this._index(n); await this.save(n); return n;
+  },
+  async purge(id) {
+    const all = [this.get(id), ...this.descendants(id)].filter(Boolean);
+    for (const n of all) { if (n.type === 'session') await Chat.deleteAllMessages(n.id); }
+    for (const n of all) { this._unindexParent(n); this.nodes.delete(n.id); this.kids.delete(n.id); }
+    await DB.delMany('nodes', all.map(n => n.id));
+  },
+  async ensureFolder(parentId, name) {
+    const ex = this.children(parentId).find(c => c.name.toLowerCase() === name.toLowerCase() && this.isContainer(c));
+    return ex || this.create({ parentId, type: 'folder', name });
+  },
+  async mkdirp(path) {
+    const parts = String(path).replace(/^\//, '').split('/').map(s => s.trim()).filter(Boolean);
+    if (!parts.length) throw new Error('Empty path.');
+    let cur = this.get('root');
+    for (let i = 0; i < parts.length; i++) {
+      const ex = this.children(cur.id).find(c => c.name.toLowerCase() === parts[i].toLowerCase());
+      if (ex) { if (!this.isContainer(ex)) throw new Error(`${this.path(ex.id)} is a file, not a folder.`); cur = ex; continue; }
+      if (cur.id === 'root') cur = await Projects.create(parts[i]);
+      else cur = await this.create({ parentId: cur.id, type: 'folder', name: parts[i] });
+    }
+    return cur;
+  },
+  // Resolve a path, id, or loose name. Returns {node} | {candidates:[node]} | {error}
+  resolve(ref, { type, projectId, containersOnly } = {}) {
+    if (ref && typeof ref === 'object' && ref.id) ref = ref.id;
+    ref = String(ref ?? '').trim();
+    if (!ref) return { error: 'No path or name given.' };
+    const okType = n => {
+      if (containersOnly && !this.isContainer(n)) return false;
+      if (!type) return true;
+      if (type === 'folder') return this.isContainer(n);
+      return n.type === type;
+    };
+    if (this.nodes.has(ref) && okType(this.get(ref))) return { node: this.get(ref) };
+    const lc = ref.toLowerCase();
+    if (lc === 'trash' || lc === '/trash') return { node: this.get('trash') };
+    if (lc === 'library' || lc === '/library') return { node: this.get('library') };
+    if (ref === '/' || lc === 'root') return { node: this.get('root') };
+    if (ref.startsWith('/')) { const n = this.byPath(ref); if (n && okType(n)) return { node: n }; }
+    else if (ref.includes('/') && projectId) {
+      const n = this.byPath(this.path(projectId) + '/' + ref); if (n && okType(n)) return { node: n };
+      const n2 = this.byPath('/' + ref); if (n2 && okType(n2)) return { node: n2 };
+    }
+    const lastSeg = ref.replace(/\/+$/, '').split('/').pop();
+    const q = norm(lastSeg); if (!q) return { error: `Nothing matches "${ref}".` };
+    const words = q.split(' ');
+    const scored = [];
+    for (const n of this.nodes.values()) {
+      if (n.id === 'root' || !okType(n)) continue;
+      const nm = norm(n.name); let s = 0;
+      if (nm === q) s = 100; else if (nm.startsWith(q)) s = 80; else if (nm.includes(q)) s = 65;
+      else if (words.every(w => nm.includes(w))) s = 55;
+      else if (q.length > 3 && lev(nm, q) <= Math.max(1, Math.floor(q.length / 5))) s = 45;
+      else if (words.length > 1 && words.every(w => norm(this.path(n.id)).includes(w))) s = 40;
+      if (!s) continue;
+      if (this.inTrash(n.id)) s -= 30;
+      if (projectId && this.projectOf(n.id)?.id === projectId) s += 8;
+      scored.push({ n, s });
+    }
+    if (!scored.length) return { error: `Nothing matches "${ref}".` };
+    scored.sort((a, b) => b.s - a.s);
+    const top = scored.filter(x => x.s === scored[0].s);
+    if (top.length === 1 && (scored.length === 1 || scored[0].s >= 45)) return { node: top[0].n };
+    return { candidates: scored.slice(0, 8).map(x => x.n) };
+  },
+  // throws with a helpful message unless exactly one match
+  must(ref, opts) {
+    const r = this.resolve(ref, opts);
+    if (r.node) return r.node;
+    if (r.candidates) { const e = new Error(`"${ref}" is ambiguous. Candidates: ${r.candidates.map(c => this.path(c.id)).join(' | ')}`); e.ambiguous = true; throw e; }
+    throw new Error(r.error);
+  },
+  textOf(n) {
+    if (!n) return '';
+    if (n.type === 'doc') return n.data.text || '';
+    if (n.type === 'profile') return n.data.instructions || '';
+    if (n.type === 'project') return n.data.instructions || '';
+    if (n.type === 'session') return n.data.instructions || '';
+    return '';
+  },
+};
+
+const Projects = {
+  async create(name, instructions = '') {
+    const p = await FS.create({ parentId: 'root', type: 'project', name, data: { instructions, defaultProfileId: 'profile-studio' } });
+    return p;
+  },
+  folder(projectId, name) { return FS.ensureFolder(projectId, name); },
+};
+
+async function ensureSystem() {
+  const mk = async (id, parentId, type, name, data = {}) => { if (!FS.get(id)) { const now = Date.now(); const n = { id, parentId, type, name, created: now, updated: now, tags: [], data }; FS._index(n); await DB.put('nodes', n); } };
+  await mk('root', null, 'root', '');
+  await mk('library', 'root', 'library', 'Library');
+  await mk('lib-profiles', 'library', 'folder', 'profiles');
+  await mk('lib-bible', 'library', 'folder', 'bible');
+  await mk('lib-prompts', 'library', 'folder', 'prompts');
+  await mk('trash', 'root', 'trash', 'Trash');
+  for (const p of DEFAULT_PROFILES) if (!FS.get(p.id)) {
+    const now = Date.now();
+    const n = { id: p.id, parentId: 'lib-profiles', type: 'profile', name: p.name, created: now, updated: now, tags: [], data: { description: p.description, instructions: p.instructions, toolsets: p.toolsets } };
+    FS._index(n); await DB.put('nodes', n);
+  }
+}
+
+// ── default profiles ────────────────────────────────────────────────────────
+const ALL_TOOLSETS = [
+  { id: 'fs', label: 'Files', phase: 1 }, { id: 'workspace', label: 'Workspace', phase: 1 }, { id: 'system', label: 'System', phase: 1 },
+  { id: 'bible', label: 'Bible', phase: 2 }, { id: 'prompt', label: 'Prompt', phase: 2 }, { id: 'image', label: 'Image', phase: 2 },
+  { id: 'gallery', label: 'Gallery', phase: 2 }, { id: 'vision', label: 'Vision', phase: 3 }, { id: 'writer', label: 'Writer', phase: 4 },
+  { id: 'roleplay', label: 'Roleplay', phase: 4 }, { id: 'comic', label: 'Comic', phase: 5 },
+];
+const DEFAULT_PROFILES = [
+  { id: 'profile-studio', name: 'Studio assistant', toolsets: ALL_TOOLSETS.map(t => t.id),
+    description: 'General creative assistant with access to every tool.',
+    instructions: 'You help the user with their creative projects: concept art, splash art, image prompts, writing, characters and comics.\nWhen the user asks for something you can do with a tool, do it instead of explaining how. Ask a short question only when the request is genuinely unclear.\nKeep the user\'s files organised: put new files in the current project unless told otherwise.' },
+  { id: 'profile-prompt', name: 'Prompt writer', toolsets: ['fs', 'workspace', 'system', 'bible', 'prompt', 'image', 'gallery', 'vision'],
+    description: 'Writes and refines prompts for Perchance\'s image model.',
+    instructions: 'You specialise in prompts for Perchance\'s image model (Chroma). The user gives rough ideas; you turn them into full prompts.\nChroma prompts are natural-language sentences, not tag lists: (style/medium). (subject and visible features). (action and details). (scene, lighting, colour). (quality sentences such as "It\'s a world-class masterpiece with impeccable attention to detail.").\nDescribe characters\' visible features explicitly. Avoid ((emphasis)) brackets and the word "photorealistic" (describe realism literally, e.g. "a DSLR photograph"). Negative prompts should be empty or long (70+ tokens).' },
+  { id: 'profile-writer', name: 'Writing editor', toolsets: ['fs', 'workspace', 'system', 'bible', 'writer', 'roleplay'],
+    description: 'Helps draft, edit and critique writing.',
+    instructions: 'You help the user write and edit prose: drafts, rewrites, critique, continuity and style. Keep the user\'s voice. When editing a document, change only what was asked and summarise what you changed.' },
+  { id: 'profile-character', name: 'Character tester', toolsets: ['fs', 'workspace', 'system', 'bible', 'roleplay', 'writer'],
+    description: 'Designs characters and tests their personality and voice.',
+    instructions: 'You help design characters and test whether their personality and voice hold up. Be specific: point to exact lines that feel in or out of character and suggest concrete fixes.' },
+];
+
+// ── permissions ─────────────────────────────────────────────────────────────
+const CATEGORIES = ['read', 'generate', 'write', 'delete', 'instructions'];
+const CAT_LABEL = { read: 'Read', generate: 'Generate', write: 'Create & change', delete: 'Delete (to Trash)', instructions: 'Instructions & settings' };
+const AUTO_POLICY = { read: 'allow', generate: 'allow', write: 'allow', delete: 'ask', instructions: 'ask' };
+const ASK_POLICY = { read: 'allow', generate: 'ask', write: 'ask', delete: 'ask', instructions: 'ask' };
+const Perm = {
+  mode(session) { return session?.data?.perm?.mode || SETTINGS.defaultPermMode || 'auto'; },
+  base(category, session) {
+    const mode = this.mode(session);
+    if (mode === 'ask') return ASK_POLICY[category];
+    if (mode === 'custom') return session.data.perm?.custom?.[category] || AUTO_POLICY[category];
+    return AUTO_POLICY[category];
+  },
+  hasGrant(category, session) {
+    const proj = session ? FS.projectOf(session.id) : null;
+    return GRANTS.some(g => g.category === category && (g.scope === 'global' || (g.scope === 'session' && g.targetId === session?.id) || (g.scope === 'project' && proj && g.targetId === proj.id)));
+  },
+  policy(category, session) { const p = this.base(category, session); return p === 'ask' && this.hasGrant(category, session) ? 'allow' : p; },
+  async grant(category, scope, session) {
+    const targetId = scope === 'session' ? session.id : scope === 'project' ? FS.projectOf(session.id)?.id : null;
+    if (!GRANTS.some(g => g.category === category && g.scope === scope && g.targetId === targetId)) GRANTS.push({ category, scope, targetId, at: Date.now() });
+    await saveGrants();
+  },
+  describeGrant(g) {
+    const where = g.scope === 'global' ? 'everywhere' : g.scope === 'project' ? `project ${FS.get(g.targetId)?.name || '(deleted)'}` : `session ${FS.get(g.targetId)?.name || '(deleted)'}`;
+    return `${CAT_LABEL[g.category]} — ${where}`;
+  },
+};
+
+// ── chat messages (tree per session) ────────────────────────────────────────
+// msg: {id, sessionId, parentId|null, role:'user'|'assistant', created, text?, context?, steps?[], status?, error?, pinned?}
+const Chat = {
+  cache: new Map(),
+  async load(sessionId) {
+    if (this.cache.has(sessionId)) return this.cache.get(sessionId);
+    const m = new Map(); for (const x of await DB.byIndex('messages', 'session', sessionId)) m.set(x.id, x);
+    this.cache.set(sessionId, m); return m;
+  },
+  msgs(sessionId) { return this.cache.get(sessionId) || new Map(); },
+  async put(msg) { this.msgs(msg.sessionId).set(msg.id, msg); await DB.put('messages', msg); },
+  children(sessionId, parentId) { return [...this.msgs(sessionId).values()].filter(m => (m.parentId || null) === (parentId || null)).sort((a, b) => a.created - b.created); },
+  activePath(session) {
+    const out = []; let key = null; const ac = session.data.activeChild || {};
+    for (let guard = 0; guard < 5000; guard++) {
+      const kids = this.children(session.id, key); if (!kids.length) break;
+      const pick = kids.find(k => k.id === ac[key || 'root']) || kids[kids.length - 1];
+      out.push(pick); key = pick.id;
+    }
+    return out;
+  },
+  async setActive(session, msg) {
+    session.data.activeChild = { ...(session.data.activeChild || {}), [msg.parentId || 'root']: msg.id };
+    await FS.save(session);
+  },
+  siblings(msg) { return this.children(msg.sessionId, msg.parentId); },
+  async copyMessages(fromId, toSession) {
+    const src = await this.load(fromId); const map = new Map();
+    for (const m of src.values()) map.set(m.id, uid('m_'));
+    const out = [];
+    for (const m of src.values()) out.push({ ...JSON.parse(JSON.stringify(m)), id: map.get(m.id), sessionId: toSession.id, parentId: m.parentId ? map.get(m.parentId) : null });
+    await DB.putMany('messages', out); this.cache.delete(toSession.id);
+    const ac = {}; for (const [k, v] of Object.entries(toSession.data.activeChild || {})) ac[k === 'root' ? 'root' : map.get(k) || k] = map.get(v) || v;
+    const su = {}; for (const [k, v] of Object.entries(toSession.data.summaries || {})) if (map.get(k)) su[map.get(k)] = v;
+    toSession.data.activeChild = ac; toSession.data.summaries = su; await FS.save(toSession);
+  },
+  async deleteAllMessages(sessionId) { const m = await this.load(sessionId); await DB.delMany('messages', [...m.keys()]); this.cache.delete(sessionId); },
+  async deleteBranch(session, msgId) {
+    const m = this.msgs(session.id); const ids = [];
+    const walk = id => { ids.push(id); for (const c of this.children(session.id, id)) walk(c.id); };
+    walk(msgId);
+    const msg = m.get(msgId);
+    ids.forEach(i => m.delete(i)); await DB.delMany('messages', ids);
+    const ac = session.data.activeChild || {}; const key = msg?.parentId || 'root';
+    if (ac[key] === msgId) delete ac[key];
+    for (const i of ids) { delete ac[i]; if (session.data.summaries) delete session.data.summaries[i]; }
+    await FS.save(session);
+  },
+};
+
+// ── jobs ────────────────────────────────────────────────────────────────────
+// job: {id, kind, title, args, status:'running'|'done'|'error'|'cancelled'|'interrupted', progress:{done,total,label}, state{}, result, error, created, updated, sessionId}
+const JOB_KINDS = {};
+const Jobs = {
+  list: new Map(), live: new Map(), listeners: new Set(),
+  async load() {
+    for (const j of await DB.all('jobs')) {
+      if (j.status === 'running') { j.status = 'interrupted'; await DB.put('jobs', j); }
+      this.list.set(j.id, j);
+    }
+  },
+  emit(j) { this.listeners.forEach(f => { try { f(j); } catch (e) { console.error(e); } }); },
+  async save(j) { j.updated = Date.now(); this.list.set(j.id, j); await DB.put('jobs', j); this.emit(j); },
+  start(kind, title, args, extra = {}) {
+    const j = { id: uid('job_'), kind, title, args, status: 'running', progress: { done: 0, total: 0, label: '' }, state: {}, result: null, error: null, created: Date.now(), updated: Date.now(), ...extra };
+    this.list.set(j.id, j);
+    return { job: j, done: this._run(j) };
+  },
+  resume(id) { const j = this.list.get(id); if (!j) throw new Error('Job not found.'); if (this.live.has(id)) return this.live.get(id).done; j.status = 'running'; j.error = null; return this._run(j); },
+  _run(j) {
+    const rt = { cancelled: false };
+    const p = (async () => {
+      await this.save(j);
+      const ctx = {
+        progress: async (done, total, label) => { j.progress = { done, total, label: label || '' }; await this.save(j); },
+        cancelled: () => rt.cancelled,
+        save: () => this.save(j),
+      };
+      try {
+        const fn = JOB_KINDS[j.kind]; if (!fn) throw new Error('Unknown job kind ' + j.kind);
+        const result = await fn(j, ctx);
+        if (rt.cancelled) { j.status = 'cancelled'; j.result = result || j.result; }
+        else { j.status = 'done'; j.result = result; }
+      } catch (e) { console.error(e); j.status = rt.cancelled ? 'cancelled' : 'error'; j.error = e.message || String(e); }
+      this.live.delete(j.id); await this.save(j); return j;
+    })();
+    this.live.set(j.id, { rt, done: p });
+    return p;
+  },
+  cancel(id) { const l = this.live.get(id); if (l) { l.rt.cancelled = true; return true; } const j = this.list.get(id); if (j && j.status === 'interrupted') { j.status = 'cancelled'; this.save(j); return true; } return false; },
+  async clearFinished() { for (const j of [...this.list.values()]) if (!['running', 'interrupted'].includes(j.status)) { this.list.delete(j.id); await DB.del('jobs', j.id); } this.emit(null); },
+};
+
+// ── tool registry ───────────────────────────────────────────────────────────
+// tool: {name, toolset, category, summary, args:[{n,t,req,d}], describe(a,ctx), approval?(a,ctx)→{title, before?, after?}, run(a,ctx)→{summary, open?, data?}}
+const TOOLS = new Map();
+const defTool = t => TOOLS.set(t.name, t);
+function toolSig(t) { return `${t.name}(${t.args.map(a => a.req ? a.n : a.n + '?').join(', ')}) — ${t.summary}`; }
+function findTool(name) {
+  if (!name) return null;
+  if (TOOLS.has(name)) return TOOLS.get(name);
+  const n = String(name).toLowerCase().replace(/[\s_\-/:]+/g, '.').replace(/\.+/g, '.').replace(/^\.|\.$/g, '');
+  if (TOOLS.has(n)) return TOOLS.get(n);
+  let best = null, bd = 3;
+  for (const t of TOOLS.values()) { const d = lev(t.name, n); if (d < bd) { bd = d; best = t; } }
+  return bd <= 2 ? best : null;
+}
+function coerceArgs(tool, raw) {
+  let a = raw;
+  const names = tool.args.map(x => x.n);
+  if (a == null) a = {};
+  if (typeof a !== 'object') a = { [names[0]]: a };
+  else if (Array.isArray(a)) { const o = {}; a.forEach((v, i) => { if (names[i]) o[names[i]] = v; }); a = o; }
+  const out = {}; const unknown = [];
+  for (const [k, v] of Object.entries(a)) {
+    const kk = names.find(x => x.toLowerCase() === k.toLowerCase().replace(/-/g, '_'));
+    if (kk) out[kk] = v; else unknown.push([k, v]);
+  }
+  for (const [, v] of unknown) { const missing = tool.args.filter(x => x.req && out[x.n] === undefined); if (missing.length === 1) out[missing[0].n] = v; }
+  for (const spec of tool.args) {
+    let v = out[spec.n]; if (v === undefined || v === null || v === '') { delete out[spec.n]; continue; }
+    if (spec.t === 'string') out[spec.n] = Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v);
+    else if (spec.t === 'number') { const x = Number(v); if (isNaN(x)) throw new Error(`Argument "${spec.n}" must be a number.`); out[spec.n] = x; }
+    else if (spec.t === 'boolean') out[spec.n] = v === true || v === 'true' || v === 1 || v === 'yes';
+    else if (spec.t === 'array') out[spec.n] = Array.isArray(v) ? v.map(String) : String(v).split(/\s*[,\n]\s*/).filter(Boolean);
+  }
+  const missing = tool.args.filter(x => x.req && out[x.n] === undefined).map(x => x.n);
+  if (missing.length) throw new Error(`Missing required argument${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}. Usage: ${toolSig(tool)}`);
+  return out;
+}
+function enabledTools(session) {
+  const prof = session ? profOf(session) : null;
+  const sets = new Set(prof?.data?.toolsets || ['fs', 'workspace', 'system']);
+  sets.add('fs'); // file tools are always available
+  return [...TOOLS.values()].filter(t => sets.has(t.toolset));
+}
+
+// helpers shared by tools
+const P = id => FS.path(id);
+function ctxProject(ctx) { return ctx.projectId ? FS.get(ctx.projectId) : null; }
+function absPath(ref, ctx) {
+  ref = String(ref || '').trim();
+  if (ref.startsWith('/')) return ref;
+  const proj = ctxProject(ctx);
+  return proj ? P(proj.id) + '/' + ref : '/' + ref;
+}
+function resolveCtx(ref, ctx, opts = {}) { return FS.must(ref, { projectId: ctx.projectId, ...opts }); }
+function countLabel(n) { const k = FS.children(n.id).length; return `${k} item${k === 1 ? '' : 's'}`; }
+function nodeLine(n, indent = '') {
+  if (FS.isContainer(n)) return `${indent}${n.name}/ (${countLabel(n)})`;
+  const extra = n.type === 'doc' ? `, ${(n.data.text || '').length} chars` : '';
+  return `${indent}${n.name} [${n.type}${extra}]${n.tags?.length ? ' #' + n.tags.join(' #') : ''}`;
+}
+function listing(n, recursive, max = 80) {
+  const lines = []; let more = 0;
+  const walk = (id, depth) => {
+    for (const c of FS.children(id)) {
+      if (lines.length >= max) { more++; continue; }
+      lines.push(nodeLine(c, '  '.repeat(depth + 1)));
+      if (recursive && FS.isContainer(c) && depth < 3) walk(c.id, depth + 1);
+    }
+  };
+  walk(n.id, 0);
+  return `${P(n.id)} (${TYPE_LABEL[n.type] || n.type}, ${countLabel(n)})\n` + (lines.length ? lines.join('\n') : '  (empty)') + (more ? `\n  …and ${more} more` : '');
+}
+function splitPath(p) { p = p.replace(/\/+$/, ''); const i = p.lastIndexOf('/'); return { dir: i <= 0 ? '/' : p.slice(0, i), name: p.slice(i + 1) }; }
+async function newFilePath(ref, ctx, defaultFolder) {
+  ref = String(ref || '').trim(); if (!ref) throw new Error('No path given.');
+  if (!ref.includes('/')) {
+    const proj = ctxProject(ctx); if (!proj) throw new Error('No current project: give a full path like /Project/docs/name.');
+    const folder = await Projects.folder(proj.id, defaultFolder); return { parent: folder, name: ref };
+  }
+  const { dir, name } = splitPath(absPath(ref, ctx));
+  if (!name) throw new Error('The path must end with a file name.');
+  const parent = FS.byPath(dir) || await FS.mkdirp(dir);
+  if (!FS.isContainer(parent)) throw new Error(`${dir} is not a folder.`);
+  return { parent, name };
+}
+const many = (refs, ctx, opts) => refs.map(r => resolveCtx(r, ctx, opts));
+
+// ── fs tools ────────────────────────────────────────────────────────────────
+defTool({ name: 'fs.list', toolset: 'fs', category: 'read', summary: 'List a folder (defaults to the current project; "/" lists all projects).',
+  args: [{ n: 'path', t: 'string' }, { n: 'recursive', t: 'boolean' }],
+  describe: a => a.path || 'current project',
+  run(a, ctx) {
+    const n = a.path ? resolveCtx(a.path, ctx, { type: 'folder' }) : (ctxProject(ctx) || FS.get('root'));
+    return { summary: listing(n, a.recursive), open: n.id };
+  } });
+defTool({ name: 'fs.find', toolset: 'fs', category: 'read', summary: 'Search file names, tags and text across all projects (or inside path).',
+  args: [{ n: 'query', t: 'string', req: true }, { n: 'path', t: 'string' }, { n: 'type', t: 'string' }],
+  describe: a => `"${a.query}"${a.path ? ' in ' + a.path : ''}`,
+  run(a, ctx) {
+    const scope = a.path ? resolveCtx(a.path, ctx, { type: 'folder' }) : FS.get('root');
+    const pool = scope.id === 'root' ? [...FS.nodes.values()] : FS.descendants(scope.id);
+    const q = norm(a.query); const words = q.split(' ').filter(Boolean);
+    const type = a.type ? String(a.type).toLowerCase().replace(/s$/, '') : null;
+    const hits = [];
+    for (const n of pool) {
+      if (n.id === 'root' || (FS.inTrash(n.id) && scope.id !== 'trash')) continue;
+      if (type && !(type === 'folder' ? FS.isContainer(n) : n.type === type)) continue;
+      const nm = norm(n.name), tg = norm((n.tags || []).join(' ')), tx = norm(FS.textOf(n)).slice(0, 20000), pth = norm(P(n.id));
+      let s = 0;
+      if (nm === q) s += 100; else if (nm.includes(q)) s += 60;
+      if (tg.includes(q)) s += 40;
+      if (words.length && words.every(w => nm.includes(w) || tg.includes(w) || pth.includes(w))) s += 30;
+      if (words.length && words.every(w => tx.includes(w))) s += 20;
+      else if (q && tx.includes(q)) s += 25;
+      if (!s) continue;
+      if (ctx.projectId && FS.projectOf(n.id)?.id === ctx.projectId) s += 5;
+      let snip = '';
+      const raw = FS.textOf(n); if (raw && words.length) { const i = raw.toLowerCase().indexOf(words[0]); if (i >= 0) snip = ' — "…' + raw.slice(Math.max(0, i - 40), i + 80).replace(/\s+/g, ' ') + '…"'; }
+      hits.push({ n, s, snip });
+    }
+    hits.sort((x, y) => y.s - x.s);
+    if (!hits.length) return { summary: `No matches for "${a.query}"${a.path ? ' in ' + P(scope.id) : ''}.` };
+    return { summary: `${hits.length} match${hits.length === 1 ? '' : 'es'} for "${a.query}":\n` + hits.slice(0, 20).map(x => `- ${P(x.n.id)} [${x.n.type}]${x.snip}`).join('\n') + (hits.length > 20 ? `\n…and ${hits.length - 20} more` : '') };
+  } });
+defTool({ name: 'fs.read', toolset: 'fs', category: 'read', summary: 'Read a file (documents are paged; page starts at 1).',
+  args: [{ n: 'path', t: 'string', req: true }, { n: 'page', t: 'number' }],
+  describe: a => a.path + (a.page > 1 ? ` p${a.page}` : ''),
+  async run(a, ctx) {
+    const n = resolveCtx(a.path, ctx);
+    if (FS.isContainer(n) && n.type !== 'project') return { summary: listing(n, false), open: n.id };
+    const head = `${P(n.id)} [${n.type}]${n.tags?.length ? ' tags: ' + n.tags.join(', ') : ''}, updated ${new Date(n.updated).toLocaleString()}`;
+    if (n.type === 'doc') {
+      const text = n.data.text || '', size = 3000, pages = Math.max(1, Math.ceil(text.length / size)), pg = clamp(a.page || 1, 1, pages);
+      return { summary: `${head}\n--- page ${pg}/${pages} ---\n${text.slice((pg - 1) * size, pg * size) || '(empty)'}${pg < pages ? `\n--- more: fs.read page ${pg + 1} ---` : ''}`, open: n.id };
+    }
+    if (n.type === 'profile') return { summary: `${head}\nDescription: ${n.data.description || '-'}\nToolsets: ${(n.data.toolsets || []).join(', ')}\nInstructions:\n${n.data.instructions || '(none)'}`, open: n.id };
+    if (n.type === 'project') return { summary: `${head}\nDefault profile: ${FS.get(n.data.defaultProfileId)?.name || '-'}\nProject instructions:\n${n.data.instructions || '(none)'}\n\n${listing(n, false)}`, open: n.id };
+    if (n.type === 'session') return { summary: await sessionDigest(n, 12), open: n.id };
+    return { summary: head, open: n.id };
+  } });
+defTool({ name: 'fs.mkdir', toolset: 'fs', category: 'write', summary: 'Create a folder (and any missing parents). Relative paths are inside the current project.',
+  args: [{ n: 'path', t: 'string', req: true }], describe: a => a.path,
+  async run(a, ctx) { const p = absPath(a.path, ctx); const ex = FS.byPath(p); const n = await FS.mkdirp(p); return { summary: ex ? `Already exists: ${P(n.id)}` : `Created ${P(n.id)}`, open: n.id }; } });
+defTool({ name: 'fs.write', toolset: 'fs', category: 'write', summary: 'Create a text document, or replace its whole text. A bare name goes in the current project\'s docs/.',
+  args: [{ n: 'path', t: 'string', req: true }, { n: 'content', t: 'string', req: true }, { n: 'tags', t: 'array' }],
+  describe: a => `${a.path} (${(a.content || '').length} chars)`,
+  async run(a, ctx) {
+    const { parent, name } = await newFilePath(a.path, ctx, 'docs');
+    const ex = FS.children(parent.id).find(c => c.name.toLowerCase() === name.toLowerCase());
+    if (ex) {
+      if (ex.type !== 'doc') throw new Error(`${P(ex.id)} is a ${ex.type}, not a document.`);
+      await FS.update(ex.id, { data: { text: a.content }, ...(a.tags ? { tags: a.tags } : {}) });
+      return { summary: `Replaced the text of ${P(ex.id)} (${a.content.length} chars).`, open: ex.id };
+    }
+    const n = await FS.create({ parentId: parent.id, type: 'doc', name, data: { text: a.content }, tags: a.tags || [] });
+    return { summary: `Created ${P(n.id)} (${a.content.length} chars).`, open: n.id };
+  } });
+defTool({ name: 'fs.edit', toolset: 'fs', category: 'write', summary: 'Change part of a document: append text, find/replace, or add/remove tags.',
+  args: [{ n: 'path', t: 'string', req: true }, { n: 'append', t: 'string' }, { n: 'find', t: 'string' }, { n: 'replace', t: 'string' }, { n: 'tags_add', t: 'array' }, { n: 'tags_remove', t: 'array' }],
+  describe: a => a.path + (a.append ? ' +append' : '') + (a.find ? ' find/replace' : '') + (a.tags_add || a.tags_remove ? ' tags' : ''),
+  async run(a, ctx) {
+    const n = resolveCtx(a.path, ctx);
+    if (['profile', 'project', 'session'].includes(n.type) && (a.append || a.find)) throw new Error(`Use instructions.set / instructions.append to change ${n.type} instructions.`);
+    const done = []; const patch = {};
+    if (a.find != null) {
+      if (n.type !== 'doc') throw new Error('find/replace only works on documents.');
+      const text = n.data.text || ''; const count = text.split(a.find).length - 1;
+      if (!count) throw new Error(`"${trunc(a.find, 60)}" was not found in ${P(n.id)}.`);
+      patch.text = text.split(a.find).join(a.replace ?? ''); done.push(`replaced ${count} occurrence${count > 1 ? 's' : ''}`);
+    }
+    if (a.append != null) {
+      if (n.type !== 'doc') throw new Error('append only works on documents.');
+      const base = patch.text ?? n.data.text ?? ''; patch.text = base + (base && !base.endsWith('\n') ? '\n' : '') + a.append; done.push(`appended ${a.append.length} chars`);
+    }
+    let tags = [...(n.tags || [])];
+    if (a.tags_add) { tags.push(...a.tags_add); done.push('added tags ' + a.tags_add.join(', ')); }
+    if (a.tags_remove) { const rm = new Set(a.tags_remove.map(t => t.toLowerCase())); tags = tags.filter(t => !rm.has(t)); done.push('removed tags ' + a.tags_remove.join(', ')); }
+    if (!done.length) throw new Error('Nothing to change: give append, find+replace, tags_add or tags_remove.');
+    await FS.update(n.id, { ...(Object.keys(patch).length ? { data: patch } : {}), tags });
+    return { summary: `${P(n.id)}: ${done.join('; ')}.`, open: n.id };
+  } });
+defTool({ name: 'fs.move', toolset: 'fs', category: 'write', summary: 'Move files/folders into a folder.',
+  args: [{ n: 'paths', t: 'array', req: true }, { n: 'to', t: 'string', req: true }],
+  describe: a => `${a.paths.length} item${a.paths.length > 1 ? 's' : ''} → ${a.to}`,
+  async run(a, ctx) {
+    const items = many(a.paths, ctx); const dest = resolveCtx(a.to, ctx, { type: 'folder' });
+    const out = []; for (const n of items) { const from = P(n.id); await FS.move(n.id, dest.id); out.push(`${from} → ${P(n.id)}`); }
+    return { summary: 'Moved:\n' + out.join('\n'), open: dest.id };
+  } });
+defTool({ name: 'fs.copy', toolset: 'fs', category: 'write', summary: 'Copy files/folders into a folder.',
+  args: [{ n: 'paths', t: 'array', req: true }, { n: 'to', t: 'string', req: true }],
+  describe: a => `${a.paths.length} item${a.paths.length > 1 ? 's' : ''} → ${a.to}`,
+  async run(a, ctx) {
+    const items = many(a.paths, ctx); const dest = resolveCtx(a.to, ctx, { type: 'folder' });
+    const out = []; for (const n of items) { const c = await FS.copy(n.id, dest.id); out.push(`${P(n.id)} → ${P(c.id)}`); }
+    return { summary: 'Copied:\n' + out.join('\n'), open: dest.id };
+  } });
+defTool({ name: 'fs.rename', toolset: 'fs', category: 'write', summary: 'Rename a file, folder, session or project.',
+  args: [{ n: 'path', t: 'string', req: true }, { n: 'name', t: 'string', req: true }], describe: a => `${a.path} → ${a.name}`,
+  async run(a, ctx) { const n = resolveCtx(a.path, ctx); const from = P(n.id); await FS.update(n.id, { name: a.name }); return { summary: `Renamed ${from} → ${P(n.id)}`, open: n.id }; } });
+defTool({ name: 'fs.delete', toolset: 'fs', category: 'delete', summary: 'Move files/folders to Trash (restorable).',
+  args: [{ n: 'paths', t: 'array', req: true }],
+  describe: a => a.paths.join(', '),
+  approval: (a, ctx) => { let list; try { list = many(a.paths, ctx).map(n => P(n.id) + (FS.isContainer(n) ? ` (folder, ${FS.descendants(n.id).length} items inside)` : '')); } catch (e) { list = a.paths; } return { title: `Move ${list.length} item${list.length > 1 ? 's' : ''} to Trash?`, body: list.join('\n') }; },
+  async run(a, ctx) { const items = many(a.paths, ctx); const out = []; for (const n of items) { const from = P(n.id); await FS.trash(n.id); out.push(from); } return { summary: `Moved to Trash: ${out.join(', ')}`, open: 'trash' }; } });
+defTool({ name: 'fs.restore', toolset: 'fs', category: 'write', summary: 'Restore items from Trash to where they were.',
+  args: [{ n: 'paths', t: 'array', req: true }], describe: a => a.paths.join(', '),
+  async run(a, ctx) {
+    const out = [];
+    for (const r of a.paths) { const res = FS.resolve(r.startsWith('/') ? r : '/Trash/' + r, {}); const n = res.node || FS.must(r, { projectId: ctx.projectId }); await FS.restore(n.id); out.push(P(n.id)); }
+    return { summary: `Restored: ${out.join(', ')}` };
+  } });
+
+// ── workspace tools ─────────────────────────────────────────────────────────
+function scopeTarget(scope, target, ctx) {
+  scope = String(scope || '').toLowerCase();
+  if (scope === 'session') return target ? resolveCtx(target, ctx, { type: 'session' }) : ctx.session;
+  if (scope === 'project') { const p = target ? resolveCtx(target, ctx, { type: 'project' }) : ctxProject(ctx); if (!p) throw new Error('No current project.'); return p; }
+  if (scope === 'profile') { const p = target ? resolveCtx(target, ctx, { type: 'profile' }) : profOf(ctx.session); if (!p) throw new Error('No profile found.'); return p; }
+  throw new Error('scope must be "session", "project" or "profile".');
+}
+const instrKey = n => n.type === 'profile' || n.type === 'project' || n.type === 'session' ? 'instructions' : null;
+defTool({ name: 'project.list', toolset: 'workspace', category: 'read', summary: 'List all projects.', args: [], describe: () => '',
+  run() {
+    const ps = FS.projects(); if (!ps.length) return { summary: 'No projects yet.' };
+    return { summary: ps.map(p => `- /${p.name} (${FS.descendants(p.id).length} items, updated ${fmtAgo(Math.max(p.updated, ...FS.descendants(p.id).map(d => d.updated)))})${p.data.instructions ? ' — has instructions' : ''}`).join('\n') };
+  } });
+defTool({ name: 'project.create', toolset: 'workspace', category: 'write', summary: 'Create a new project.',
+  args: [{ n: 'name', t: 'string', req: true }, { n: 'instructions', t: 'string' }], describe: a => a.name,
+  async run(a) { const p = await Projects.create(a.name, a.instructions || ''); return { summary: `Created project ${P(p.id)}`, open: p.id }; } });
+defTool({ name: 'project.settings', toolset: 'workspace', category: 'instructions', summary: 'Change a project\'s name or default profile.',
+  args: [{ n: 'project', t: 'string' }, { n: 'name', t: 'string' }, { n: 'default_profile', t: 'string' }],
+  describe: a => [a.project || 'current project', a.name && 'rename → ' + a.name, a.default_profile && 'profile → ' + a.default_profile].filter(Boolean).join(', '),
+  approval: (a, ctx) => { const p = a.project ? resolveCtx(a.project, ctx, { type: 'project' }) : ctxProject(ctx); return { title: `Change settings of project ${p ? p.name : '?'}?`, body: [a.name && `Name: ${p?.name} → ${a.name}`, a.default_profile && `Default profile → ${a.default_profile}`].filter(Boolean).join('\n') }; },
+  async run(a, ctx) {
+    const p = a.project ? resolveCtx(a.project, ctx, { type: 'project' }) : ctxProject(ctx); if (!p) throw new Error('No current project.');
+    const done = [];
+    if (a.default_profile) { const pr = resolveCtx(a.default_profile, ctx, { type: 'profile' }); await FS.update(p.id, { data: { defaultProfileId: pr.id } }); done.push(`default profile → ${pr.name}`); }
+    if (a.name) { await FS.update(p.id, { name: a.name }); done.push(`renamed → ${p.name}`); }
+    if (!done.length) throw new Error('Nothing to change.');
+    return { summary: `Project ${P(p.id)}: ${done.join(', ')}`, open: p.id };
+  } });
+defTool({ name: 'instructions.get', toolset: 'workspace', category: 'read', summary: 'Read instructions for a scope: session, project or profile (default: all active layers).',
+  args: [{ n: 'scope', t: 'string' }, { n: 'target', t: 'string' }], describe: a => a.scope || 'all layers',
+  run(a, ctx) {
+    if (!a.scope) {
+      const s = ctx.session; const prof = profOf(s); const proj = ctxProject(ctx);
+      return { summary: `Profile (${prof?.name || '-'}):\n${prof?.data?.instructions || '(none)'}\n\nProject (${proj?.name || '-'}):\n${proj?.data?.instructions || '(none)'}\n\nSession (${s?.name || '-'}):\n${s?.data?.instructions || '(none)'}` };
+    }
+    const n = scopeTarget(a.scope, a.target, ctx); return { summary: `${a.scope} instructions for ${P(n.id)}:\n${n.data.instructions || '(none)'}` };
+  } });
+const instrApproval = mode => (a, ctx) => {
+  const n = scopeTarget(a.scope, a.target, ctx); const before = n.data.instructions || '';
+  const after = mode === 'set' ? a.text : before + (before && !before.endsWith('\n') ? '\n' : '') + a.text;
+  return { title: `${mode === 'set' ? 'Replace' : 'Add to'} the ${a.scope} instructions of ${n.name}?`, before, after };
+};
+defTool({ name: 'instructions.append', toolset: 'workspace', category: 'instructions', summary: 'Add a line to session/project/profile instructions (use for "remember that…").',
+  args: [{ n: 'scope', t: 'string', req: true }, { n: 'text', t: 'string', req: true }, { n: 'target', t: 'string' }],
+  describe: a => `${a.scope}: ${trunc(a.text, 60)}`, approval: instrApproval('append'),
+  async run(a, ctx) { const n = scopeTarget(a.scope, a.target, ctx); const b = n.data.instructions || ''; await FS.update(n.id, { data: { instructions: b + (b && !b.endsWith('\n') ? '\n' : '') + a.text } }); return { summary: `Added to ${a.scope} instructions of ${n.name}.`, open: n.id }; } });
+defTool({ name: 'instructions.set', toolset: 'workspace', category: 'instructions', summary: 'Replace session/project/profile instructions entirely.',
+  args: [{ n: 'scope', t: 'string', req: true }, { n: 'text', t: 'string', req: true }, { n: 'target', t: 'string' }],
+  describe: a => `${a.scope}: ${trunc(a.text, 60)}`, approval: instrApproval('set'),
+  async run(a, ctx) { const n = scopeTarget(a.scope, a.target, ctx); await FS.update(n.id, { data: { instructions: a.text } }); return { summary: `Replaced ${a.scope} instructions of ${n.name}.`, open: n.id }; } });
+async function sessionDigest(s, last = 10) {
+  await Chat.load(s.id); const path = Chat.activePath(s);
+  const lines = path.slice(-last).map(m => m.role === 'user' ? `User: ${trunc(m.text, 300)}` : `Assistant: ${trunc(assistantText(m), 300)}`);
+  const sum = latestSummary(s, path);
+  return `Session ${P(s.id)} — profile ${profOf(s)?.name || '-'}, ${path.length} messages on the active branch, updated ${fmtAgo(s.updated)}` +
+    (sum ? `\nSummary of earlier messages: ${sum.text}` : '') + (lines.length ? `\nLast ${lines.length} messages:\n${lines.join('\n')}` : '\n(no messages)');
+}
+defTool({ name: 'session.list', toolset: 'workspace', category: 'read', summary: 'List chat sessions (in a project, or all).',
+  args: [{ n: 'project', t: 'string' }], describe: a => a.project || 'all',
+  run(a, ctx) {
+    const scope = a.project ? resolveCtx(a.project, ctx, { type: 'project' }) : null;
+    const ss = [...FS.nodes.values()].filter(n => n.type === 'session' && !FS.inTrash(n.id) && (!scope || FS.projectOf(n.id)?.id === scope.id)).sort((x, y) => y.updated - x.updated);
+    if (!ss.length) return { summary: 'No sessions.' };
+    return { summary: ss.slice(0, 30).map(s => `- ${P(s.id)} (updated ${fmtAgo(s.updated)})${s.id === ctx.session?.id ? ' ← this session' : ''}`).join('\n') };
+  } });
+defTool({ name: 'session.read', toolset: 'workspace', category: 'read', summary: 'Read another chat session: its summary and last messages.',
+  args: [{ n: 'session', t: 'string', req: true }, { n: 'last', t: 'number' }], describe: a => a.session,
+  async run(a, ctx) { const s = resolveCtx(a.session, ctx, { type: 'session' }); return { summary: await sessionDigest(s, clamp(a.last || 10, 1, 40)), open: s.id }; } });
+defTool({ name: 'session.create', toolset: 'workspace', category: 'write', summary: 'Create a new chat session (the user can open it).',
+  args: [{ n: 'project', t: 'string' }, { n: 'title', t: 'string' }, { n: 'profile', t: 'string' }], describe: a => a.title || 'new session',
+  async run(a, ctx) {
+    const proj = a.project ? resolveCtx(a.project, ctx, { type: 'project' }) : ctxProject(ctx); if (!proj) throw new Error('No project given.');
+    const prof = a.profile ? resolveCtx(a.profile, ctx, { type: 'profile' }) : null;
+    const s = await Sessions.create(proj.id, { title: a.title, profileId: prof?.id });
+    return { summary: `Created session ${P(s.id)}`, open: s.id };
+  } });
+defTool({ name: 'profile.list', toolset: 'workspace', category: 'read', summary: 'List assistant profiles.', args: [], describe: () => '',
+  run(a, ctx) { return { summary: FS.children('lib-profiles').filter(n => n.type === 'profile').map(p => `- ${p.name}: ${p.data.description || ''}${p.id === ctx.session?.data?.profileId ? ' ← active' : ''}`).join('\n') || 'No profiles.' }; } });
+defTool({ name: 'profile.save', toolset: 'workspace', category: 'instructions', summary: 'Create or update a profile (instructions, description, toolsets).',
+  args: [{ n: 'name', t: 'string', req: true }, { n: 'instructions', t: 'string' }, { n: 'description', t: 'string' }, { n: 'toolsets', t: 'array' }],
+  describe: a => a.name,
+  approval: (a, ctx) => { const ex = FS.children('lib-profiles').find(p => p.name.toLowerCase() === a.name.toLowerCase()); return { title: `${ex ? 'Update' : 'Create'} profile ${a.name}?`, before: ex ? ex.data.instructions || '' : '', after: a.instructions ?? ex?.data?.instructions ?? '', body: [a.description && 'Description: ' + a.description, a.toolsets && 'Toolsets: ' + a.toolsets.join(', ')].filter(Boolean).join('\n') }; },
+  async run(a) {
+    const ex = FS.children('lib-profiles').find(p => p.name.toLowerCase() === a.name.toLowerCase());
+    const valid = new Set(ALL_TOOLSETS.map(t => t.id)); const ts = a.toolsets ? a.toolsets.map(t => t.toLowerCase()).filter(t => valid.has(t)) : null;
+    if (ex) { await FS.update(ex.id, { data: { ...(a.instructions != null ? { instructions: a.instructions } : {}), ...(a.description != null ? { description: a.description } : {}), ...(ts ? { toolsets: ts } : {}) } }); return { summary: `Updated profile ${ex.name}.`, open: ex.id }; }
+    const p = await FS.create({ parentId: 'lib-profiles', type: 'profile', name: a.name, data: { instructions: a.instructions || '', description: a.description || '', toolsets: ts || ['fs', 'workspace', 'system'] } });
+    return { summary: `Created profile ${p.name}.`, open: p.id };
+  } });
+defTool({ name: 'ui.open', toolset: 'workspace', category: 'read', summary: 'Give the user an Open button for a file, folder or session.',
+  args: [{ n: 'path', t: 'string', req: true }], describe: a => a.path,
+  run(a, ctx) { const n = resolveCtx(a.path, ctx); return { summary: `Offered ${P(n.id)} to the user.`, open: n.id }; } });
+
+// ── system tools ────────────────────────────────────────────────────────────
+defTool({ name: 'jobs.list', toolset: 'system', category: 'read', summary: 'List background jobs and their progress.', args: [], describe: () => '',
+  run() { const js = [...Jobs.list.values()].sort((a, b) => b.created - a.created).slice(0, 20); return { summary: js.length ? js.map(j => `- ${j.id} ${j.title}: ${j.status} ${j.progress.total ? j.progress.done + '/' + j.progress.total : ''}`).join('\n') : 'No jobs.' }; } });
+defTool({ name: 'jobs.cancel', toolset: 'system', category: 'write', summary: 'Stop a running job.', args: [{ n: 'job', t: 'string', req: true }], describe: a => a.job,
+  run(a) { return { summary: Jobs.cancel(a.job) ? `Stopping ${a.job}.` : `No running job ${a.job}.` }; } });
+defTool({ name: 'storage.usage', toolset: 'system', category: 'read', summary: 'Show storage used.', args: [], describe: () => '',
+  async run() { return { summary: await storageReport() }; } });
+defTool({ name: 'data.export', toolset: 'system', category: 'read', summary: 'Prepare an export file the user can download (scope: all, library, or a project name).',
+  args: [{ n: 'scope', t: 'string' }], describe: a => a.scope || 'all',
+  async run(a, ctx) {
+    const scope = !a.scope || a.scope === 'all' ? 'all' : a.scope.toLowerCase() === 'library' ? 'library' : resolveCtx(a.scope, ctx, { type: 'project' }).id;
+    const ex = await Data.exportData(scope);
+    return { summary: `Export ready (${ex.counts}). The user can download it from the card.`, data: { exportScope: scope } };
+  } });
+
+// ── AI text plugin wrapper ──────────────────────────────────────────────────
+let TOK = { count: s => Math.ceil(String(s).length / 3.6), ideal: 6000, real: false };
+try {
+  const meta = (typeof ai === 'function') ? ai({ getMetaObject: true }) : null;
+  if (meta && typeof meta.countTokens === 'function') TOK = { count: s => meta.countTokens(String(s)), ideal: meta.idealMaxContextTokens || 6000, real: true };
+} catch (e) { console.warn('token counter unavailable', e); }
+const tokens = s => { try { return TOK.count(s || ''); } catch (e) { return Math.ceil(String(s || '').length / 3.6); } };
+const LLM = {
+  available() { return typeof ai === 'function'; },
+  // returns {text (generated only), stopReason}; handle.stop() aborts
+  run({ instruction, startWith = '', stopSequences = [], onText, handle }) {
+    if (!this.available()) return Promise.reject(new Error('The AI text plugin is not loaded (is the lists panel set up?).'));
+    let streamObj;
+    const instr = Array.isArray(instruction) ? instruction : () => instruction;
+    try {
+      streamObj = ai({ instruction: instr, startWith: () => startWith, stopSequences, onChunk: d => {
+        if (!onText) return; let t = d.fullTextSoFar || ''; if (startWith && t.startsWith(startWith)) t = t.slice(startWith.length); onText(t);
+      } });
+    } catch (e) { return Promise.reject(e); }
+    if (handle) handle.stop = () => { try { streamObj.stop(); } catch (e) { } };
+    return Promise.resolve(streamObj).then(d => {
+      let text = d && d.generatedText != null ? String(d.generatedText) : String((d && d.text) || '');
+      if (d && d.generatedText == null && startWith && text.startsWith(startWith)) text = text.slice(startWith.length);
+      return { text, stopReason: d && d.stopReason };
+    });
+  },
+};
+
+// ── tool-call protocol ──────────────────────────────────────────────────────
+function fixJsonStrings(t) {
+  let out = '', inStr = false, q = '';
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (inStr) {
+      if (c === '\\') { out += c + (t[i + 1] ?? ''); i++; continue; }
+      if (c === q) { inStr = false; out += '"'; continue; }
+      if (c === '\n') { out += '\\n'; continue; } if (c === '\r') continue; if (c === '\t') { out += '\\t'; continue; }
+      if (c === '"' && q === "'") { out += '\\"'; continue; }
+      out += c; continue;
+    }
+    if (c === '"' || c === "'") { inStr = true; q = c; out += '"'; continue; }
+    out += c;
+  }
+  if (inStr) out += '"';
+  return out;
+}
+function lenientJSON(s) {
+  s = String(s).trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
+  if (!s) return {};
+  try { return JSON.parse(s); } catch (e) { }
+  let t = s.replace(/[\u201c\u201d]/g, '"').replace(/[\u2018\u2019]/g, "'");
+  if (!/^[{\["]/.test(t)) t = '{' + t + '}';
+  const attempt = x => { try { return JSON.parse(x); } catch (e) { return undefined; } };
+  const balance = x => { let o = (x.match(/{/g) || []).length - (x.match(/}/g) || []).length; while (o-- > 0) x += '}'; let b = (x.match(/\[/g) || []).length - (x.match(/]/g) || []).length; while (b-- > 0) x += ']'; return x; };
+  const tidy = x => balance(x.replace(/([{,]\s*)([A-Za-z_][\w]*)\s*:/g, '$1"$2":').replace(/,\s*([}\]])/g, '$1'));
+  let r = attempt(tidy(t.replace(/\n/g, '\\n'))); if (r !== undefined) return r;
+  r = attempt(tidy(fixJsonStrings(t))); if (r !== undefined) return r;
+  return undefined;
+}
+// → {text, call?:{name,args,raw}, callError?}
+function parseOutput(out) {
+  let s = String(out || '').replace(/^\s*(Assistant|AI)\s*:\s*/i, '');
+  s = s.split(/\n\s*User\s*:/)[0];
+  const i = s.search(/<\s*call\s*>/i);
+  if (i < 0) return { text: s.replace(/<\/?result[^>]*>/gi, '').trim() };
+  const text = s.slice(0, i).replace(/```\w*\s*$/, '').trim();
+  let rest = s.slice(i).replace(/^<\s*call\s*>/i, '');
+  const j = rest.search(/<\s*\/\s*call\s*>/i); if (j >= 0) rest = rest.slice(0, j);
+  rest = rest.split(/<\s*result/i)[0].trim().replace(/^```\w*\s*/, '').replace(/```$/, '').trim();
+  const m = rest.match(/^([A-Za-z_][\w.\-]*)\s*([\s\S]*)$/);
+  if (!m) return { text, callError: 'Could not read the tool name.', raw: rest };
+  let argText = m[2].trim();
+  if (argText.startsWith('(') && argText.endsWith(')')) argText = argText.slice(1, -1).trim();
+  const args = lenientJSON(argText);
+  if (args === undefined) return { text, call: { name: m[1], args: null, raw: rest }, callError: 'The arguments are not valid JSON.' };
+  return { text, call: { name: m[1], args, raw: rest } };
+}
+// text shown while streaming: hide a partial "<call..." tail
+function visibleStreamText(t) { t = t.replace(/^\s*(Assistant|AI)\s*:\s*/i, ''); const i = t.search(/<\s*c(a(l(l)?)?)?\s*>?\s*$/i); const k = t.search(/<\s*call/i); const cut = k >= 0 ? k : i; return { text: cut >= 0 ? t.slice(0, cut) : t, calling: k >= 0 }; }
+
+// ── built-in rules ──────────────────────────────────────────────────────────
+const RULES = `You are the assistant inside "Studio", a creative workspace app for art, image prompts, writing, characters and comics. The user is on a phone: keep replies short and clear. Use simple markdown (bold, lists) only when it helps.
+
+# How to use tools
+You can act inside the app by calling tools. To call a tool, write exactly:
+<call>tool.name {"arg": "value"}</call>
+Rules:
+- Arguments are a JSON object with double quotes. Lists look like ["a", "b"].
+- Call ONE tool, then stop writing. The app runs it and gives you the result as <result tool="tool.name">...</result>. Then continue.
+- Never write <result> yourself. Never guess what a tool returns.
+- Never invent file names or paths: look them up with fs.find or fs.list first.
+- Paths look like /Project/folder/file. You can also pass a plain name; if it matches several things, the result lists the candidates.
+- Relative paths and bare names refer to the current project.
+- If a result says the user declined, do not retry the same action. Ask, or continue without it.
+- If a result starts with "Error", read it, fix the call, and try again (at most twice).
+- When the task is finished, or no tool is needed, reply to the user normally WITHOUT any <call>, and say briefly what you did.
+
+# Example
+User: what's in my Dragon project?
+Assistant: <call>fs.list {"path": "Dragon"}</call>
+<result tool="fs.list">/Dragon (project, 2 items)
+  docs/ (3 items)
+  sessions/ (1 item)</result>
+Assistant: Your Dragon project has a docs folder with 3 documents and one chat session.`;
+
+// ── sessions ────────────────────────────────────────────────────────────────
+const Sessions = {
+  async create(projectId, { title, profileId } = {}) {
+    const proj = FS.get(projectId); if (!proj || proj.type !== 'project') throw new Error('Sessions belong to a project.');
+    const folder = await Projects.folder(projectId, 'sessions');
+    const name = title || 'Chat ' + new Date().toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return FS.create({ parentId: folder.id, type: 'session', name, data: { profileId: profileId || proj.data.defaultProfileId || 'profile-studio', instructions: '', perm: { mode: SETTINGS.defaultPermMode, custom: { ...AUTO_POLICY } }, activeChild: {}, summaries: {}, autoTitle: !title } });
+  },
+};
+function assistantText(m) { return (m.steps || []).filter(s => s.type === 'text').map(s => s.text).join('\n').trim(); }
+function latestSummary(session, path) {
+  const sums = session.data.summaries || {};
+  for (let i = path.length - 1; i >= 0; i--) if (sums[path[i].id]) return { ...sums[path[i].id], index: i };
+  return null;
+}
+
+// ── context builder ─────────────────────────────────────────────────────────
+function renderStepsForModel(steps, compact) {
+  const out = [];
+  for (const st of steps || []) {
+    if (st.type === 'text' && st.text) out.push(st.text);
+    if (st.type === 'call') {
+      out.push(`<call>${st.tool} ${st.raw && compact ? trunc(JSON.stringify(st.args ?? {}), 200) : JSON.stringify(st.args ?? {})}</call>`);
+      if (st.result) out.push(`<result tool="${st.tool}">${compact ? trunc(st.result.summary, 300) : trunc(st.result.summary, 2500)}</result>`);
+    }
+  }
+  return out.join('\n');
+}
+function renderMsgForModel(m, compact) {
+  if (m.role === 'user') return `User: ${m.text}${m.context ? `\n[Attached context: ${compact ? trunc(m.context, 300) : m.context}]` : ''}`;
+  const body = renderStepsForModel(m.steps, compact);
+  return body ? `Assistant: ${body}` : '';
+}
+function workspaceBlock(session) {
+  const proj = FS.projectOf(session.id); const lines = [];
+  lines.push(`Current project: ${proj ? P(proj.id) : '(none)'}`);
+  lines.push(`This chat session: ${P(session.id)}`);
+  const v = UI.lastContext;
+  if (v) lines.push(`User was last looking at: ${v}`);
+  lines.push(`Projects: ${FS.projects().map(p => p.name).join(', ') || '(none)'}`);
+  lines.push(`Date: ${new Date().toLocaleString()}`);
+  return lines.join('\n');
+}
+async function buildContext(session, amsg, { onActivity } = {}) {
+  const budget = Math.max(1500, SETTINGS.budget || 6000);
+  const prof = profOf(session); const proj = FS.projectOf(session.id);
+  const tools = enabledTools(session);
+  const parts = {};
+  parts.rules = RULES;
+  parts.tools = '# Available tools\n' + tools.map(toolSig).join('\n');
+  const layers = [];
+  if (prof?.data?.instructions) layers.push(`## Profile: ${prof.name}\n${prof.data.instructions}`);
+  if (proj?.data?.instructions) layers.push(`## Project: ${proj.name}\n${proj.data.instructions}`);
+  if (session.data.instructions) layers.push(`## This session\n${session.data.instructions}`);
+  parts.instructions = layers.length ? '# Instructions (later ones take priority)\n' + layers.join('\n\n') : '';
+  parts.workspace = '# Workspace\n' + workspaceBlock(session);
+  const path = Chat.activePath(session);
+  const idx = path.findIndex(m => m.id === amsg.id);
+  const history = idx >= 0 ? path.slice(0, idx) : path.filter(m => m.id !== amsg.id);
+  const current = history.length && history[history.length - 1].role === 'user' ? history.pop() : null;
+  const pinned = history.filter(m => m.pinned);
+  parts.pinned = pinned.length ? '# Pinned messages\n' + pinned.map(m => renderMsgForModel(m, true)).join('\n') : '';
+  parts.turn = '# Current turn\n' + (current ? renderMsgForModel(current, false) : '') + '\nAssistant: ' + renderStepsForModel(amsg.steps.filter(s => !s.live), false);
+  parts.closing = 'Continue the assistant\'s turn now: either write ONE <call>…</call>, or write the final reply to the user.';
+  const fixedTokens = () => tokens([parts.rules, parts.tools, parts.instructions, parts.workspace, parts.pinned, parts.turn, parts.closing].join('\n\n'));
+
+  let sum = latestSummary(session, history);
+  const fold = async () => {
+    const start = sum ? sum.index + 1 : 0;
+    const msgs = history.slice(start);
+    const sumTok = sum ? tokens(sum.text) + 20 : 0;
+    const avail = budget - fixedTokens() - sumTok - 40;
+    let used = 0, firstIncluded = msgs.length;
+    for (let i = msgs.length - 1; i >= 0; i--) { const t = tokens(renderMsgForModel(msgs[i], true)); if (used + t > avail) break; used += t; firstIncluded = i; }
+    return { start, msgs, firstIncluded, used };
+  };
+  let f = await fold();
+  if (f.firstIncluded > 0 && f.msgs.length) {
+    // summarise enough old messages that recent history uses at most ~60% of the room
+    const avail = budget - fixedTokens() - 300;
+    let keepFrom = f.msgs.length, used = 0;
+    for (let i = f.msgs.length - 1; i >= 0; i--) { const t = tokens(renderMsgForModel(f.msgs[i], true)); if (used + t > avail * 0.6 && keepFrom < f.msgs.length) break; used += t; keepFrom = i; }
+    keepFrom = Math.max(keepFrom, 1);
+    const toFold = f.msgs.slice(0, keepFrom);
+    if (toFold.length) {
+      onActivity && onActivity('Summarising older messages…');
+      const text = await summarise(sum?.text, toFold);
+      const lastFolded = toFold[toFold.length - 1];
+      session.data.summaries = { ...(session.data.summaries || {}), [lastFolded.id]: { text, at: Date.now(), count: (sum?.count || 0) + toFold.length } };
+      await FS.save(session);
+      sum = latestSummary(session, history); f = await fold();
+      onActivity && onActivity('');
+    }
+  }
+  const recent = f.msgs.slice(f.firstIncluded);
+  parts.summary = sum ? `# Summary of earlier conversation (${sum.count} messages)\n${sum.text}` : '';
+  parts.history = recent.length ? '# Conversation\n' + recent.map(m => renderMsgForModel(m, true)).filter(Boolean).join('\n') : '';
+  const order = ['rules', 'tools', 'instructions', 'workspace', 'pinned', 'summary', 'history', 'turn', 'closing'];
+  const instruction = order.map(k => parts[k]).filter(Boolean).join('\n\n');
+  const stats = {}; for (const k of order) stats[k] = parts[k] ? tokens(parts[k]) : 0;
+  stats.total = tokens(instruction); stats.budget = budget; stats.droppedForSummary = f.firstIncluded;
+  return { instruction, stats };
+}
+async function summarise(prev, msgs) {
+  const convo = msgs.map(m => renderMsgForModel(m, true)).filter(Boolean).join('\n');
+  const instruction = `Write a concise running summary of a conversation between a user and their assistant in a creative workspace app. This summary replaces the original messages in the assistant's memory, so keep everything needed to continue: the user's goals and preferences, decisions made, names and paths of files/projects mentioned, actions the assistant took and their results, and open questions or unfinished tasks. Do not add commentary. Maximum about 200 words.\n\n${prev ? `Summary so far:\n${prev}\n\n` : ''}New messages to add to the summary:\n${convo}\n\nUpdated summary:`;
+  try { const r = await LLM.run({ instruction }); const t = (r.text || '').trim(); if (t) return t; } catch (e) { console.error(e); }
+  return (prev ? prev + '\n' : '') + msgs.map(m => trunc(renderMsgForModel(m, true), 160)).join('\n');
+}
+
+// ── assistant engine ────────────────────────────────────────────────────────
+const RUNS = new Map();      // sessionId -> {stopped, handle}
+const APPROVALS = new Map(); // stepId -> resolve(decision)
+const Engine = {
+  listeners: new Set(),
+  emit(sessionId, msg) { this.listeners.forEach(f => { try { f(sessionId, msg); } catch (e) { console.error(e); } }); },
+  isRunning(sessionId) { return RUNS.has(sessionId); },
+  stop(sessionId) {
+    const r = RUNS.get(sessionId); if (!r) return;
+    r.stopped = true; try { r.handle.stop && r.handle.stop(); } catch (e) { }
+    for (const [id, res] of APPROVALS) if (r.waiting === id) res({ decision: 'stopped' });
+  },
+  async send(session, text, context) {
+    await Chat.load(session.id);
+    const parent = Chat.activePath(session).slice(-1)[0];
+    const u = { id: uid('m_'), sessionId: session.id, parentId: parent ? parent.id : null, role: 'user', created: Date.now(), text, context: context || null };
+    await Chat.put(u); await Chat.setActive(session, u);
+    return this.startAssistant(session, u);
+  },
+  async startAssistant(session, userMsg) {
+    const a = { id: uid('m_'), sessionId: session.id, parentId: userMsg.id, role: 'assistant', created: Date.now(), steps: [], status: 'running' };
+    await Chat.put(a); await Chat.setActive(session, a);
+    this.emit(session.id, null);
+    return this.run(session, a);
+  },
+  async regenerate(session, amsg) { const u = Chat.msgs(session.id).get(amsg.parentId); if (!u) return; return this.startAssistant(session, u); },
+  async editUser(session, umsg, text) {
+    const u = { id: uid('m_'), sessionId: session.id, parentId: umsg.parentId || null, role: 'user', created: Date.now(), text, context: umsg.context };
+    await Chat.put(u); await Chat.setActive(session, u);
+    return this.startAssistant(session, u);
+  },
+  async run(session, amsg) {
+    if (RUNS.has(session.id)) { toast('The assistant is already working in this session.', 'err'); return; }
+    const run = { stopped: false, handle: {}, waiting: null }; RUNS.set(session.id, run);
+    const save = async () => { await Chat.put(amsg); this.emit(session.id, amsg); };
+    amsg.status = 'running'; amsg.error = null; amsg.pause = null; await save();
+    let errorRetries = 0, formatRetries = 0;
+    let calls = amsg.steps.filter(s => s.type === 'call').length;
+    const startCalls = calls;
+    try {
+      while (true) {
+        if (run.stopped) { amsg.status = 'stopped'; break; }
+        const last = amsg.steps[amsg.steps.length - 1];
+        if (last && last.type === 'call' && !last.result) { await this.execCall(session, amsg, last, run, save); continue; }
+        if (calls - startCalls >= (SETTINGS.stepLimit || 15)) { amsg.status = 'paused'; amsg.pause = `Reached the limit of ${SETTINGS.stepLimit} tool calls for one go.`; break; }
+        const { instruction, stats } = await buildContext(session, amsg, { onActivity: t => { amsg.activity = t; this.emit(session.id, amsg); } });
+        UI.ctxStats.set(session.id, stats);
+        if (run.stopped) { amsg.status = 'stopped'; break; }
+        const live = { type: 'text', text: '', live: true }; amsg.steps.push(live); amsg.activity = 'Thinking…'; this.emit(session.id, amsg);
+        let out;
+        try {
+          out = await LLM.run({ instruction, stopSequences: ['</call>', '\nUser:'], handle: run.handle, onText: t => { const v = visibleStreamText(t); live.text = v.text; amsg.activity = v.calling ? 'Calling a tool…' : ''; this.emit(session.id, amsg); } });
+        } finally { amsg.steps = amsg.steps.filter(s => s !== live); amsg.activity = ''; }
+        if (run.stopped) { const partial = visibleStreamText(out?.text || live.text).text.trim(); if (partial) amsg.steps.push({ type: 'text', text: partial }); amsg.status = 'stopped'; break; }
+        if (out.stopReason === 'error' || out.stopReason === 'interrupted') {
+          if (errorRetries++ < 2) { amsg.activity = 'Retrying…'; this.emit(session.id, amsg); await sleep(1500); continue; }
+          throw new Error('The AI text plugin returned an error. Tap Continue to try again.');
+        }
+        const parsed = parseOutput(out.text);
+        if (parsed.text) amsg.steps.push({ type: 'text', text: parsed.text });
+        if (!parsed.call && !parsed.callError) {
+          if (!parsed.text) { if (errorRetries++ < 1) continue; amsg.steps.push({ type: 'text', text: '(no reply)' }); }
+          amsg.status = 'done'; break;
+        }
+        if (!parsed.call || !parsed.call.name) {
+          if (formatRetries++ < 1) { amsg.steps.push({ type: 'call', id: uid('s_'), tool: '?', args: {}, raw: parsed.raw, status: 'error', result: { summary: `Error: ${parsed.callError} Write tool calls exactly like <call>fs.list {"path": "/Project"}</call>`, error: true } }); await save(); continue; }
+          amsg.status = 'error'; amsg.error = 'The assistant wrote a tool call the app could not read.'; break;
+        }
+        const step = { type: 'call', id: uid('s_'), tool: parsed.call.name, args: parsed.call.args, raw: parsed.call.raw, status: 'pending', parseError: parsed.callError || null };
+        amsg.steps.push(step); calls++; await save();
+        await this.execCall(session, amsg, step, run, save);
+      }
+    } catch (e) { console.error(e); amsg.status = 'error'; amsg.error = e.message || String(e); }
+    finally {
+      amsg.activity = ''; RUNS.delete(session.id); await save();
+      session.data.lastActive = Date.now(); await FS.save(session);
+      if (session.data.autoTitle && amsg.status === 'done') this.autoTitle(session).catch(e => console.warn(e));
+    }
+  },
+  async execCall(session, amsg, step, run, save) {
+    const tool = findTool(step.tool);
+    const fail = async (msg, extra = {}) => { step.status = 'error'; step.result = { summary: 'Error: ' + msg, error: true, ...extra }; await save(); };
+    if (!tool) return fail(`There is no tool called "${step.tool}". Available tools: ${enabledTools(session).map(t => t.name).join(', ')}`);
+    step.tool = tool.name;
+    if (!enabledTools(session).includes(tool)) return fail(`The tool ${tool.name} is not enabled for this session's profile.`);
+    if (step.parseError || step.args === null) return fail(`${step.parseError || 'Invalid arguments.'} Usage: ${toolSig(tool)}`);
+    let args;
+    try { args = coerceArgs(tool, step.args); } catch (e) { return fail(e.message); }
+    const ctx = { session, projectId: FS.projectOf(session.id)?.id || null, actor: 'assistant' };
+    try { step.desc = tool.describe ? tool.describe(args, ctx) : ''; } catch (e) { step.desc = ''; }
+    const policy = Perm.policy(tool.category, session);
+    if (policy === 'deny') return fail('This action is not allowed in this session.');
+    if (policy === 'ask' && step.status !== 'approved') {
+      try { step.approval = tool.approval ? tool.approval(args, ctx) : { title: `Allow ${tool.name}?`, body: step.desc }; }
+      catch (e) { return fail(e.message); }
+      step.status = 'awaiting'; amsg.status = 'awaiting'; await save();
+      run.waiting = step.id;
+      const d = await new Promise(res => APPROVALS.set(step.id, res));
+      APPROVALS.delete(step.id); run.waiting = null; amsg.status = 'running';
+      if (d.decision === 'stopped') { step.status = 'cancelled'; step.result = { summary: 'Cancelled: the user stopped the assistant.', error: true }; await save(); return; }
+      if (d.decision === 'no') { step.status = 'declined'; step.result = { summary: 'The user declined this action.', declined: true }; await save(); return; }
+      if (d.decision === 'other') { step.status = 'declined'; step.result = { summary: `The user did not run this action and replied: "${d.text}"`, declined: true }; step.reply = d.text; await save(); return; }
+      if (d.decision === 'always') await Perm.grant(tool.category, d.scope, session);
+      step.status = 'approved'; step.approvedHow = d.decision === 'always' ? 'always (' + d.scope + ')' : 'yes';
+    }
+    step.status = 'running'; await save();
+    try {
+      const res = await tool.run(args, ctx);
+      step.result = { summary: trunc(res.summary, 6000), open: res.open || null, data: res.data || null }; step.status = 'ok';
+    } catch (e) { console.error(e); step.status = 'error'; step.result = { summary: 'Error: ' + (e.message || e), error: true }; }
+    await save();
+  },
+  answer(stepId, decision) { const r = APPROVALS.get(stepId); if (r) r(decision); },
+  async autoTitle(session) {
+    session.data.autoTitle = false; await FS.save(session);
+    const first = Chat.activePath(session).find(m => m.role === 'user'); if (!first) return;
+    try {
+      const r = await LLM.run({ instruction: `Write a short title (2 to 5 words, no quotes, no punctuation at the end) for a chat that starts with this message:\n\n${trunc(first.text, 600)}\n\nTitle:` });
+      const t = (r.text || '').split('\n')[0].replace(/^["'\s#*]+|["'\s.*]+$/g, '').slice(0, 48);
+      if (t) { await FS.update(session.id, { name: t }); UI.refreshChrome(); }
+    } catch (e) { }
+  },
+};
+
+// ── data: export / import / storage ─────────────────────────────────────────
+const Data = {
+  async collect(scope) {
+    let nodes;
+    if (scope === 'all') nodes = [...FS.nodes.values()];
+    else if (scope === 'library') nodes = [FS.get('library'), ...FS.descendants('library')];
+    else { const p = FS.get(scope); if (!p) throw new Error('Project not found.'); nodes = [p, ...FS.descendants(p.id)]; }
+    const sessIds = new Set(nodes.filter(n => n.type === 'session').map(n => n.id));
+    const messages = (await DB.all('messages')).filter(m => sessIds.has(m.sessionId));
+    return { nodes: JSON.parse(JSON.stringify(nodes)), messages };
+  },
+  async exportData(scope) {
+    const { nodes, messages } = await this.collect(scope);
+    const payload = { app: 'studio', version: 1, appVersion: APP_VERSION, exportedAt: Date.now(), scope: scope === 'all' || scope === 'library' ? scope : 'project', nodes, messages };
+    if (scope === 'all') payload.kv = { settings: SETTINGS, grants: GRANTS };
+    const json = JSON.stringify(payload);
+    const label = scope === 'all' ? 'all' : scope === 'library' ? 'library' : FS.get(scope).name.replace(/[^\w-]+/g, '-');
+    return { blob: new Blob([json], { type: 'application/json' }), filename: `studio-${label}-${new Date().toISOString().slice(0, 10)}.json`, counts: `${nodes.length} items, ${messages.length} messages, ${fmtBytes(json.length)}` };
+  },
+  download({ blob, filename }) {
+    const url = URL.createObjectURL(blob); const a = h('a', { href: url, download: filename, style: 'display:none' });
+    document.body.append(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 4000);
+  },
+  async share({ blob, filename }) {
+    const file = new File([blob], filename, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: filename }); return true; }
+    return false;
+  },
+  parse(text) {
+    let d; try { d = JSON.parse(text); } catch (e) { throw new Error('This is not a valid JSON file.'); }
+    if (!d || d.app !== 'studio' || !Array.isArray(d.nodes)) throw new Error('This is not a Studio export file.');
+    return d;
+  },
+  preview(d) {
+    const nodes = d.nodes.filter(n => !FS.isSystem(n.id));
+    const clash = nodes.filter(n => FS.nodes.has(n.id)).length;
+    const byType = {}; nodes.forEach(n => byType[n.type] = (byType[n.type] || 0) + 1);
+    return { total: nodes.length, clash, byType, messages: (d.messages || []).length, scope: d.scope, exportedAt: d.exportedAt };
+  },
+  async apply(d, mode) {
+    const msgs = d.messages || [];
+    if (mode === 'replace') {
+      await DB.clear('nodes'); await DB.clear('messages'); await DB.clear('jobs');
+      Chat.cache.clear(); Jobs.list.clear();
+      await DB.putMany('nodes', d.nodes); await DB.putMany('messages', msgs);
+      if (d.kv) { if (d.kv.settings) { SETTINGS = { ...DEFAULT_SETTINGS, ...d.kv.settings }; await saveSettings(); } if (d.kv.grants) { GRANTS = d.kv.grants; await saveGrants(); } }
+      await FS.load(); await ensureSystem(); return `Replaced everything with ${d.nodes.length} items and ${msgs.length} messages.`;
+    }
+    // merge: keep both, new ids for clashes, unique names
+    const idMap = new Map(); const msgMap = new Map();
+    for (const n of d.nodes) idMap.set(n.id, FS.isSystem(n.id) ? n.id : (FS.nodes.has(n.id) ? uid(n.type.slice(0, 2) + '_') : n.id));
+    for (const m of msgs) msgMap.set(m.id, Chat.msgs(m.sessionId).has(m.id) || FS.nodes.has(m.sessionId) ? uid('m_') : m.id);
+    const inImport = new Set(d.nodes.map(n => n.id));
+    const order = []; const seen = new Set();
+    const visit = n => { if (seen.has(n.id)) return; seen.add(n.id); const par = d.nodes.find(x => x.id === n.parentId); if (par) visit(par); order.push(n); };
+    d.nodes.forEach(visit);
+    let added = 0;
+    for (const n of order) {
+      if (FS.isSystem(n.id)) continue;
+      let parentId = idMap.get(n.parentId) || n.parentId;
+      if (!inImport.has(n.parentId) && !FS.nodes.has(parentId)) parentId = n.type === 'project' ? 'root' : null;
+      if (!parentId) continue;
+      if (n.type === 'session') {
+        const ac = {}; for (const [k, v] of Object.entries(n.data.activeChild || {})) ac[k === 'root' ? 'root' : (msgMap.get(k) || k)] = msgMap.get(v) || v;
+        const su = {}; for (const [k, v] of Object.entries(n.data.summaries || {})) su[msgMap.get(k) || k] = v;
+        n.data = { ...n.data, activeChild: ac, summaries: su };
+      }
+      const node = { ...n, id: idMap.get(n.id), parentId, name: FS.uniqueName(parentId, n.name) };
+      FS._index(node); await DB.put('nodes', node); added++;
+    }
+    const newMsgs = msgs.filter(m => idMap.has(m.sessionId)).map(m => ({ ...m, id: msgMap.get(m.id), sessionId: idMap.get(m.sessionId), parentId: m.parentId ? (msgMap.get(m.parentId) || m.parentId) : null }));
+    await DB.putMany('messages', newMsgs); Chat.cache.clear();
+    return `Imported ${added} items and ${newMsgs.length} messages.`;
+  },
+  async wipe() { for (const s of ['nodes', 'messages', 'blobs', 'jobs', 'kv']) await DB.clear(s); },
+};
+async function storageReport() {
+  const msgs = await DB.all('messages'); const per = new Map();
+  for (const m of msgs) { const p = FS.projectOf(m.sessionId); const k = p ? p.name : '(other)'; per.set(k, (per.get(k) || 0) + JSON.stringify(m).length); }
+  for (const n of FS.nodes.values()) { const p = FS.projectOf(n.id); const k = p ? p.name : n.id === 'root' ? null : FS.inTrash(n.id) ? 'Trash' : 'Library'; if (k) per.set(k, (per.get(k) || 0) + JSON.stringify(n).length); }
+  let est = ''; try { const e = await navigator.storage.estimate(); est = `Browser storage: ${fmtBytes(e.usage || 0)} used of about ${fmtBytes(e.quota || 0)} available.`; } catch (e) { }
+  return [est, ...[...per.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `- ${k}: ${fmtBytes(v)}`), `${FS.nodes.size} items, ${msgs.length} messages.`].filter(Boolean).join('\n');
+}
+
+// ── diagnostics (tool-protocol test with the real model) ────────────────────
+const DIAG_CASES = [
+  { name: 'List the project', user: 'What files are in this project?', expect: p => ['fs.list', 'fs.find'].includes(findTool(p.call?.name)?.name) },
+  { name: 'Search', user: 'Find my notes about dragons.', expect: p => findTool(p.call?.name)?.name === 'fs.find' },
+  { name: 'Create a folder', user: 'Make a folder called Sketches in this project.', expect: p => findTool(p.call?.name)?.name === 'fs.mkdir' && /sketches/i.test(JSON.stringify(p.call.args || '')) },
+  { name: 'Write a document', user: 'Write a short note called "ideas" with three ideas for a fire queen splash art.', expect: p => findTool(p.call?.name)?.name === 'fs.write' && !!p.call.args },
+  { name: 'Remember a preference', user: 'Remember that I prefer dark fantasy styles.', expect: p => findTool(p.call?.name)?.name === 'instructions.append' },
+  { name: 'Chat without tools', user: 'Hi! How are you today?', expect: p => !p.call && p.text.length > 0 },
+  { name: 'Answer from a result', user: 'How many projects do I have?', prior: '<call>project.list {}</call>\n<result tool="project.list">- /Demo (3 items)\n- /Fire Queen (12 items)</result>', expect: p => !p.call && /\b(2|two)\b/i.test(p.text) },
+  { name: 'Delete with a list arg', user: 'Delete /Demo/docs/old notes please.', expect: p => findTool(p.call?.name)?.name === 'fs.delete' && !!p.call.args },
+];
+function diagInstruction(c) {
+  const tools = [...TOOLS.values()].filter(t => ['fs', 'workspace', 'system'].includes(t.toolset));
+  return [RULES, '# Available tools\n' + tools.map(toolSig).join('\n'), '# Workspace\nCurrent project: /Demo\nThis chat session: /Demo/sessions/Test\nProjects: Demo, Fire Queen',
+    '# Current turn\nUser: ' + c.user + '\nAssistant: ' + (c.prior || ''), 'Continue the assistant\'s turn now: either write ONE <call>…</call>, or write the final reply to the user.'].join('\n\n');
+}
+JOB_KINDS.diagnostics = async (job, ctx) => {
+  job.state.results = job.state.results || [];
+  const total = DIAG_CASES.length;
+  for (let i = job.state.results.length; i < total; i++) {
+    if (ctx.cancelled()) break;
+    const c = DIAG_CASES[i]; await ctx.progress(i, total, c.name);
+    const t0 = Date.now(); let raw = '', err = null;
+    try { raw = (await LLM.run({ instruction: diagInstruction(c), stopSequences: ['</call>', '\nUser:'] })).text; } catch (e) { err = e.message; }
+    const p = parseOutput(raw);
+    job.state.results.push({ name: c.name, user: c.user, raw, ms: Date.now() - t0, pass: !err && !!c.expect(p), parsed: p.call ? `${p.call.name} ${JSON.stringify(p.call.args)}` : '(no call)', err });
+    await ctx.save();
+  }
+  await ctx.progress(job.state.results.length, total, 'done');
+  const pass = job.state.results.filter(r => r.pass).length;
+  return { pass, total };
+};
+
+// ════════════════════════════════════════════════════════════════════════════
+// UI
+// ════════════════════════════════════════════════════════════════════════════
+// ── modals ──────────────────────────────────────────────────────────────────
+const Modal = {
+  open({ title, body, foot, onClose, wide }) {
+    const close = () => { bd.remove(); onClose && onClose(); };
+    const sheet = h('div', { class: 'sheet', style: wide ? { maxWidth: '760px' } : null, onclick: e => e.stopPropagation() },
+      h('div', { class: 'sheet-head' }, h('div', { class: 't' }, title || ''), h('button', { class: 'ghost icon', onclick: close, 'aria-label': 'Close' }, '✕')),
+      h('div', { class: 'sheet-body' }, body), foot ? h('div', { class: 'sheet-foot' }, foot) : null);
+    const bd = h('div', { class: 'backdrop', onclick: close }, sheet);
+    $('#modal-root').append(bd);
+    const first = sheet.querySelector('input,textarea'); if (first && !('ontouchstart' in window)) setTimeout(() => first.focus(), 30);
+    return { close, el: sheet };
+  },
+  menu(title, items) {
+    let m;
+    const body = h('div', null, items.filter(Boolean).map(it => h('div', { class: 'menu-item' + (it.danger ? ' danger' : ''), onclick: () => { m.close(); it.onClick(); } },
+      h('span', { class: 'dim', style: { width: '18px', textAlign: 'center' } }, it.icon || ''), it.label)));
+    m = this.open({ title, body }); return m;
+  },
+  prompt({ title, label, value = '', placeholder = '', multiline, okLabel = 'OK' }) {
+    return new Promise(res => {
+      let done = false;
+      const input = multiline ? h('textarea', { rows: 6, placeholder, value }) : h('input', { type: 'text', placeholder, value });
+      const ok = () => { done = true; m.close(); res(input.value); };
+      input.addEventListener('keydown', e => { if (e.key === 'Enter' && (!multiline || e.ctrlKey || e.metaKey)) { e.preventDefault(); ok(); } });
+      const m = this.open({ title, body: h('div', null, label ? h('div', { class: 'label', style: { marginTop: 0 } }, label) : null, input),
+        foot: [h('button', { onclick: () => m.close() }, 'Cancel'), h('button', { class: 'primary', onclick: ok }, okLabel)], onClose: () => { if (!done) res(null); } });
+      setTimeout(() => { input.focus(); if (!multiline) input.select(); }, 50);
+    });
+  },
+  confirm({ title, body, okLabel = 'OK', danger }) {
+    return new Promise(res => {
+      let done = false;
+      const m = this.open({ title, body: typeof body === 'string' ? h('div', { class: 'mono-pre', style: { lineHeight: 1.45 } }, body) : body,
+        foot: [h('button', { onclick: () => m.close() }, 'Cancel'), h('button', { class: danger ? 'danger' : 'primary', onclick: () => { done = true; m.close(); res(true); } }, okLabel)],
+        onClose: () => { if (!done) res(false); } });
+    });
+  },
+  // folder picker → node id or null
+  pickFolder(title, { exclude = [] } = {}) {
+    return new Promise(res => {
+      let done = false; const ex = new Set(exclude);
+      const rows = [];
+      const walk = (id, depth) => {
+        for (const c of FS.children(id)) {
+          if (!FS.isContainer(c) || c.id === 'trash' || ex.has(c.id)) continue;
+          rows.push(h('div', { class: 'menu-item', style: { paddingLeft: (12 + depth * 16) + 'px' }, onclick: () => { done = true; m.close(); res(c.id); } },
+            h('span', { class: 'dim' }, TYPE_ICON[c.type]), c.name));
+          walk(c.id, depth + 1);
+        }
+      };
+      walk('root', 0);
+      const m = this.open({ title, body: h('div', null, rows.length ? rows : h('div', { class: 'empty' }, 'No folders.')), onClose: () => { if (!done) res(null); } });
+    });
+  },
+};
+
+// ── router / chrome ─────────────────────────────────────────────────────────
+const SCREENS = {};
+const UI = {
+  view: null, stack: [], lastContext: '', ctxStats: new Map(), pendingContext: null,
+  select: { on: false, ids: new Set() }, expanded: new Set(), cleanup: null,
+  go(view, { replace, noPush } = {}) {
+    if (this.view && !replace && !noPush) this.stack.push(this.view);
+    if (this.stack.length > 50) this.stack.shift();
+    this.view = view; this.select = { on: false, ids: new Set() };
+    closeDrawer(); this.render();
+  },
+  back() { const v = this.stack.pop(); if (v) { this.view = v; this.select = { on: false, ids: new Set() }; this.render(); } else openDrawer(); },
+  render() {
+    if (this.cleanup) { try { this.cleanup(); } catch (e) { } this.cleanup = null; }
+    let v = this.view;
+    if (v && v.id && !FS.get(v.id)) { v = this.view = { screen: 'files', id: 'root' }; }
+    const scr = SCREENS[v.screen];
+    const main = $('#main'); main.innerHTML = '';
+    if (v.screen !== 'chat') { try { this.lastContext = scr.context ? scr.context(v) : ''; } catch (e) { } }
+    scr.render(v, main);
+    this.refreshChrome();
+  },
+  refreshChrome() {
+    const v = this.view; if (!v) return; const scr = SCREENS[v.screen];
+    const t = scr.title ? scr.title(v) : { t1: 'Studio', t2: '' };
+    $('#tb-t1').textContent = t.t1 || 'Studio'; $('#tb-t2').textContent = t.t2 || '';
+    const perm = $('#tb-perm');
+    if (v.screen === 'chat' && FS.get(v.id)) { const mode = Perm.mode(FS.get(v.id)); perm.style.display = ''; perm.textContent = mode === 'auto' ? 'Auto' : mode === 'ask' ? 'Ask' : 'Custom'; perm.className = 'ghost' + (mode === 'auto' ? '' : ' ask'); }
+    else perm.style.display = 'none';
+    renderDrawer();
+  },
+  contextFor() { // what to attach when the user taps "Ask assistant"
+    const v = this.view; const scr = SCREENS[v.screen];
+    return scr.context ? scr.context(v) : '';
+  },
+};
+function openDrawer() { renderDrawer(); document.body.classList.add('drawer-open'); }
+function closeDrawer() { document.body.classList.remove('drawer-open'); }
+$('#tb-menu').onclick = openDrawer;
+$('#drawer-backdrop').onclick = closeDrawer;
+$('#tb-title').onclick = () => { const v = UI.view; if (v?.screen === 'chat') UI.go({ screen: 'session', id: v.id }); };
+$('#tb-perm').onclick = () => { const v = UI.view; if (v?.screen === 'chat') permMenu(FS.get(v.id)); };
+$('#tb-more').onclick = () => { const scr = SCREENS[UI.view.screen]; const items = scr.more ? scr.more(UI.view) : []; Modal.menu('Menu', [...items, { icon: '⚙', label: 'Settings', onClick: () => UI.go({ screen: 'settings' }) }]); };
+function openNode(id) {
+  const n = FS.get(id); if (!n) return toast('That item no longer exists.', 'err');
+  if (n.type === 'session') return UI.go({ screen: 'chat', id });
+  if (n.type === 'doc') return UI.go({ screen: 'doc', id });
+  if (n.type === 'profile') return UI.go({ screen: 'profile', id });
+  return UI.go({ screen: 'files', id });
+}
+function permMenu(session) {
+  const set = async mode => { session.data.perm = { ...(session.data.perm || {}), mode, custom: session.data.perm?.custom || { ...AUTO_POLICY } }; await FS.save(session); UI.refreshChrome(); toast('Permissions: ' + mode); };
+  Modal.menu('Permissions for this session', [
+    { icon: '●', label: 'Auto — run everything; ask before deleting or changing instructions', onClick: () => set('auto') },
+    { icon: '◐', label: 'Ask — ask before anything except reading', onClick: () => set('ask') },
+    { icon: '⚙', label: 'Custom… (session settings)', onClick: () => UI.go({ screen: 'session', id: session.id }) },
+  ]);
+}
+async function newSession(projectId, opts = {}) {
+  const s = await Sessions.create(projectId, opts); SETTINGS.lastSessionId = s.id; saveSettings(); UI.go({ screen: 'chat', id: s.id }); return s;
+}
+async function newProjectFlow() {
+  const name = await Modal.prompt({ title: 'New project', label: 'Project name', placeholder: 'e.g. Fire Queen' });
+  if (!name || !name.trim()) return;
+  const p = await Projects.create(name.trim()); UI.expanded.add(p.id); await newSession(p.id);
+}
+function sessionsOf(projectId) {
+  return FS.descendants(projectId).filter(n => n.type === 'session').sort((a, b) => (b.data.lastActive || b.updated) - (a.data.lastActive || a.updated));
+}
+async function askAssistant(projectId, context) {
+  const proj = projectId ? FS.get(projectId) : null;
+  let s = null;
+  if (proj) { const cur = UI.stack.slice().reverse().find(v => v.screen === 'chat' && FS.projectOf(v.id)?.id === proj.id); s = cur ? FS.get(cur.id) : sessionsOf(proj.id)[0]; if (!s) s = await Sessions.create(proj.id); }
+  else { const last = FS.get(SETTINGS.lastSessionId); s = last && !FS.inTrash(last.id) ? last : null; if (!s) { const p = FS.projects()[0] || await Projects.create('Sandbox'); s = sessionsOf(p.id)[0] || await Sessions.create(p.id); } }
+  UI.pendingContext = context || null; UI.go({ screen: 'chat', id: s.id });
+}
+
+// ── drawer ──────────────────────────────────────────────────────────────────
+function renderDrawer() {
+  const d = $('#drawer'); d.innerHTML = '';
+  const v = UI.view || {};
+  const item = (icon, label, onClick, { active, sub, meta } = {}) => h('div', { class: 'dr-item' + (active ? ' active' : '') + (sub ? ' dr-sub' : ''), onclick: onClick },
+    h('span', { class: 'ic' }, icon), h('span', { class: 'grow ellipsis' }, label), meta ? h('span', { class: 'dim', style: { fontSize: '11px' } }, meta) : null);
+  const running = [...Jobs.list.values()].filter(j => j.status === 'running').length;
+  const body = h('div', { class: 'dr-body' });
+  body.append(h('div', { class: 'dr-sec' }, 'Projects'));
+  const curProj = v.id ? FS.projectOf(v.id) : null;
+  for (const p of FS.projects()) {
+    const open = UI.expanded.has(p.id) || curProj?.id === p.id;
+    body.append(item(open ? '▾' : '▸', p.name, () => { if (UI.expanded.has(p.id)) UI.expanded.delete(p.id); else UI.expanded.add(p.id); renderDrawer(); }, { meta: sessionsOf(p.id).length ? String(sessionsOf(p.id).length) : '' }));
+    if (open) {
+      body.append(item('+', 'New chat', () => newSession(p.id), { sub: true }));
+      for (const s of sessionsOf(p.id).slice(0, 12)) body.append(item(Engine.isRunning(s.id) ? '◌' : '✦', s.name, () => UI.go({ screen: 'chat', id: s.id }), { sub: true, active: v.screen === 'chat' && v.id === s.id }));
+      body.append(item('▸', 'Files', () => UI.go({ screen: 'files', id: p.id }), { sub: true, active: v.screen === 'files' && v.id === p.id }));
+      body.append(item('◆', 'Project settings', () => UI.go({ screen: 'project', id: p.id }), { sub: true, active: v.screen === 'project' && v.id === p.id }));
+    }
+  }
+  body.append(item('+', 'New project', newProjectFlow));
+  body.append(h('div', { class: 'dr-sec' }, 'Workspace'));
+  body.append(item('▤', 'All files', () => UI.go({ screen: 'files', id: 'root' }), { active: v.screen === 'files' && v.id === 'root' }));
+  body.append(item('▣', 'Library (profiles)', () => UI.go({ screen: 'files', id: 'library' }), { active: v.screen === 'files' && v.id === 'library' }));
+  body.append(item('⌫', 'Trash', () => UI.go({ screen: 'files', id: 'trash' }), { active: v.screen === 'files' && v.id === 'trash', meta: FS.children('trash').length ? String(FS.children('trash').length) : '' }));
+  body.append(item('◌', 'Jobs', () => UI.go({ screen: 'jobs' }), { active: v.screen === 'jobs', meta: running ? running + ' running' : '' }));
+  body.append(item('⚙', 'Settings', () => UI.go({ screen: 'settings' }), { active: v.screen === 'settings' }));
+  body.append(item('✓', 'Diagnostics', () => UI.go({ screen: 'diagnostics' }), { active: v.screen === 'diagnostics' }));
+  d.append(h('div', { class: 'dr-head' }, h('span', { class: 'accent' }, '◆'), h('span', { class: 'grow' }, 'Studio'), h('span', { class: 'dim', style: { fontSize: '11px' } }, 'v' + APP_VERSION)), body);
+}
+
+// ── chat screen ─────────────────────────────────────────────────────────────
+UI.openCards = new Set();
+const STEP_ICON = { ok: '✓', error: '✗', running: '◌', pending: '◌', approved: '◌', awaiting: '?', declined: '⊘', cancelled: '⊘' };
+const STEP_CLS = { ok: 'st-ok', error: 'st-err', declined: 'st-err', cancelled: 'st-err', awaiting: 'st-wait' };
+function argsPreview(args) { if (!args || typeof args !== 'object') return String(args ?? ''); return Object.entries(args).map(([k, v]) => `${k}: ${trunc(typeof v === 'string' ? v : JSON.stringify(v), 40)}`).join(', '); }
+function approvalBlock(session, m, step) {
+  const ap = step.approval || {};
+  const box = h('div', { class: 'approval' });
+  box.append(h('div', { class: 'q' }, h('b', null, ap.title || `Allow ${step.tool}?`)));
+  if (ap.body) box.append(h('div', { class: 'mono-pre dim', style: { marginBottom: '6px', fontSize: '12px' } }, ap.body));
+  if (ap.before != null || ap.after != null) box.append(renderDiff(ap.before || '', ap.after || ''));
+  if (!APPROVALS.has(step.id)) { box.append(h('div', { class: 'hint' }, 'The assistant was interrupted while waiting. Tap Continue below to be asked again.')); return box; }
+  const btns = h('div', { class: 'btns' });
+  const reset = () => { btns.innerHTML = ''; main(); };
+  const main = () => btns.append(
+    h('button', { class: 'primary', onclick: () => Engine.answer(step.id, { decision: 'yes' }) }, 'Yes'),
+    h('button', { onclick: () => Engine.answer(step.id, { decision: 'no' }) }, 'No'),
+    h('button', { onclick: () => { btns.innerHTML = ''; const ta = h('textarea', { rows: 2, placeholder: 'Tell the assistant what to do instead…' }); btns.append(ta, h('button', { class: 'primary', onclick: () => { if (ta.value.trim()) Engine.answer(step.id, { decision: 'other', text: ta.value.trim() }); } }, 'Send'), h('button', { onclick: reset }, 'Back')); setTimeout(() => ta.focus(), 30); } }, 'Other…'),
+    h('button', { onclick: () => { btns.innerHTML = ''; const go = scope => Engine.answer(step.id, { decision: 'always', scope }); btns.append(h('div', { class: 'hint', style: { width: '100%' } }, `Always allow "${CAT_LABEL[findTool(step.tool)?.category] || step.tool}" in:`), h('button', { onclick: () => go('session') }, 'This session'), h('button', { onclick: () => go('project') }, 'This project'), h('button', { onclick: () => go('global') }, 'Everywhere'), h('button', { onclick: reset }, 'Back')); } }, 'Always allow…'));
+  main(); box.append(btns); return box;
+}
+function toolCard(session, m, step) {
+  const st = step.status || 'pending';
+  const open = UI.openCards.has(step.id);
+  const head = h('div', { class: 'tcard-head', onclick: () => { if (UI.openCards.has(step.id)) UI.openCards.delete(step.id); else UI.openCards.add(step.id); card.classList.toggle('open'); } },
+    h('span', { class: STEP_CLS[st] || 'dim' }, STEP_ICON[st] || '·'), h('span', { class: 'nm' }, step.tool), h('span', { class: 'ds' }, step.desc || argsPreview(step.args)),
+    ['running', 'pending', 'approved'].includes(st) && Engine.isRunning(session.id) ? h('span', { class: 'spin' }) : null);
+  const body = h('div', { class: 'tcard-body' });
+  body.append(h('div', { class: 'label', style: { marginTop: 0 } }, 'Arguments'), h('pre', null, step.args ? JSON.stringify(step.args, null, 1) : step.raw || '(none)'));
+  if (step.result) body.append(h('div', { class: 'label' }, 'Result'), h('pre', null, step.result.summary));
+  if (step.approvedHow) body.append(h('div', { class: 'hint' }, 'Approved: ' + step.approvedHow));
+  const card = h('div', { class: 'tcard' + (open ? ' open' : '') }, head, body);
+  const wrap = h('div', null, card);
+  const acts = h('div', { class: 'row wrap', style: { margin: '2px 0 4px' } });
+  const cat = findTool(step.tool)?.category;
+  const openBtn = step.result?.open && FS.get(step.result.open) && !step.result.error;
+  if (openBtn && (cat === 'read' && step.tool !== 'ui.open')) body.append(h('button', { class: 'small', onclick: () => openNode(step.result.open) }, 'Open ' + trunc(FS.get(step.result.open).name || P(step.result.open), 28)));
+  else if (openBtn) acts.append(h('button', { class: 'small', onclick: () => openNode(step.result.open) }, 'Open ' + trunc(FS.get(step.result.open).name || P(step.result.open), 28)));
+  if (step.result?.data?.exportScope) acts.append(h('button', { class: 'small primary', onclick: async () => { try { Data.download(await Data.exportData(step.result.data.exportScope)); } catch (e) { toast(e.message, 'err'); } } }, 'Download export'));
+  if (acts.childNodes.length) wrap.append(acts);
+  if (st === 'awaiting') wrap.append(approvalBlock(session, m, step));
+  return wrap;
+}
+function branchSwitch(session, m) {
+  const sibs = Chat.siblings(m); if (sibs.length < 2) return null;
+  const i = sibs.findIndex(x => x.id === m.id); const busy = Engine.isRunning(session.id);
+  const go = async d => { if (busy) return; const t = sibs[clamp(i + d, 0, sibs.length - 1)]; if (t.id === m.id) return; await Chat.setActive(session, t); chatView?.renderAll(); };
+  return h('span', { class: 'branch' }, h('button', { class: 'ghost small', disabled: busy || i === 0, onclick: () => go(-1) }, '‹'), `${i + 1}/${sibs.length}`, h('button', { class: 'ghost small', disabled: busy || i === sibs.length - 1, onclick: () => go(1) }, '›'));
+}
+function copyText(t) { (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast('Copied'), () => { Modal.open({ title: 'Copy', body: h('textarea', { rows: 10, value: t }) }); }); }
+function renderUserMsg(session, m) {
+  const busy = Engine.isRunning(session.id);
+  const menu = () => Modal.menu('Message', [
+    { icon: '⎘', label: 'Copy', onClick: () => copyText(m.text) },
+    !busy && { icon: '✎', label: 'Edit & resend (new branch)', onClick: async () => { const t = await Modal.prompt({ title: 'Edit message', value: m.text, multiline: true, okLabel: 'Send' }); if (t && t.trim()) Engine.editUser(session, m, t.trim()); } },
+    { icon: '★', label: m.pinned ? 'Unpin' : 'Pin (always kept in context)', onClick: async () => { m.pinned = !m.pinned; await Chat.put(m); chatView?.renderAll(); } },
+    !busy && { icon: '✕', label: 'Delete this branch', danger: true, onClick: async () => { if (await Modal.confirm({ title: 'Delete branch?', body: 'This message and everything after it on this branch will be deleted.', okLabel: 'Delete', danger: true })) { await Chat.deleteBranch(session, m.id); chatView?.renderAll(); } } },
+  ]);
+  return h('div', { class: 'msg user', 'data-id': m.id },
+    h('div', { class: 'bubble', onclick: menu }, m.pinned ? h('span', { class: 'yellow' }, '★ ') : null, m.text),
+    m.context ? h('div', { class: 'chip', style: { marginTop: '4px', maxWidth: '88%' } }, h('span', { class: 'ellipsis' }, '⧉ ' + m.context)) : null,
+    h('div', { class: 'msg-foot' }, branchSwitch(session, m)));
+}
+function renderAssistantMsg(session, m) {
+  const running = Engine.isRunning(session.id) && ['running', 'awaiting'].includes(m.status);
+  const body = h('div', { class: 'body' });
+  for (const st of m.steps || []) {
+    if (st.type === 'text') body.append(h('div', { class: 'md', html: md(st.text) + (st.live ? ' <span class="spin"></span>' : '') }));
+    else if (st.type === 'call') body.append(toolCard(session, m, st));
+  }
+  const status = h('div', { class: 'status-line' });
+  const cont = label => h('button', { class: 'small', onclick: () => Engine.run(session, m) }, label);
+  if (running) { if (m.status === 'awaiting') status.append(h('span', { class: 'yellow' }, 'Waiting for your approval')); else status.append(h('span', { class: 'spin' }), m.activity || 'Working…'); }
+  else if (['running', 'awaiting'].includes(m.status)) status.append(h('span', null, 'Interrupted.'), cont('Continue'));
+  else if (m.status === 'stopped') status.append(h('span', null, 'Stopped.'), cont('Continue'));
+  else if (m.status === 'paused') status.append(h('span', { class: 'yellow' }, m.pause || 'Paused.'), cont('Continue'));
+  else if (m.status === 'error') status.append(h('span', { class: 'red' }, m.error || 'Something went wrong.'), cont('Continue'));
+  const foot = h('div', { class: 'msg-foot' });
+  if (!running) {
+    foot.append(branchSwitch(session, m) || '',
+      h('button', { onclick: () => copyText(assistantText(m)) }, 'Copy'),
+      h('button', { onclick: () => Engine.regenerate(session, m) }, '↻ Retry'),
+      h('button', { onclick: () => Modal.menu('Reply', [
+        { icon: '★', label: m.pinned ? 'Unpin' : 'Pin (always kept in context)', onClick: async () => { m.pinned = !m.pinned; await Chat.put(m); chatView?.renderAll(); } },
+        { icon: '✕', label: 'Delete this reply', danger: true, onClick: async () => { await Chat.deleteBranch(session, m.id); chatView?.renderAll(); } },
+      ]) }, '⋯'));
+    if (m.pinned) foot.prepend(h('span', { class: 'yellow' }, '★'));
+  }
+  return h('div', { class: 'msg assistant', 'data-id': m.id }, body, status.childNodes.length ? status : null, foot);
+}
+let chatView = null;
+SCREENS.chat = {
+  title(v) { const s = FS.get(v.id); const p = FS.projectOf(v.id); return { t1: s.name, t2: `${p ? p.name : ''} · ${profOf(s)?.name || 'no profile'}` }; },
+  more(v) {
+    const s = FS.get(v.id); const p = FS.projectOf(v.id);
+    return [{ icon: '+', label: 'New chat', onClick: () => newSession(p.id) },
+      { icon: '⚙', label: 'Session settings', onClick: () => UI.go({ screen: 'session', id: s.id }) },
+      { icon: '▸', label: 'Project files', onClick: () => UI.go({ screen: 'files', id: p.id }) },
+      { icon: '◆', label: 'Project settings', onClick: () => UI.go({ screen: 'project', id: p.id }) },
+      { icon: '≋', label: 'Context usage', onClick: () => showCtxStats(s) }];
+  },
+  render(v, main) {
+    const s = FS.get(v.id); SETTINGS.lastSessionId = s.id; saveSettings();
+    const inner = h('div', { id: 'msgs-inner' }); const msgs = h('div', { id: 'msgs' }, inner);
+    const layer = h('div', { id: 'layerbar' });
+    const ta = h('textarea', { rows: 1, placeholder: 'Message the assistant…' });
+    const sendBtn = h('button', { class: 'primary send' }, 'Send');
+    const attach = h('div', { class: 'attach' }); const meter = h('div', { class: 'meter' });
+    const composer = h('div', { id: 'composer' }, h('div', { style: { maxWidth: '760px', margin: '0 auto' } }, meter, attach), h('div', { class: 'inrow' }, ta, sendBtn));
+    main.append(h('div', { id: 'chat' }, layer, msgs, composer));
+    const nearBottom = () => msgs.scrollTop + msgs.clientHeight >= msgs.scrollHeight - 90;
+    const toBottom = () => { msgs.scrollTop = msgs.scrollHeight; };
+    const renderLayer = () => {
+      layer.innerHTML = ''; const prof = profOf(s); const proj = FS.projectOf(s.id);
+      layer.append(
+        h('span', { class: 'chip on', onclick: () => UI.go({ screen: 'session', id: s.id }) }, '☺ ' + (prof?.name || 'no profile')),
+        h('span', { class: 'chip' + (proj?.data?.instructions ? ' on' : ''), onclick: () => UI.go({ screen: 'project', id: proj.id }) }, 'project instructions' + (proj?.data?.instructions ? ' ✓' : ' –')),
+        h('span', { class: 'chip' + (s.data.instructions ? ' on' : ''), onclick: () => UI.go({ screen: 'session', id: s.id }) }, 'session instructions' + (s.data.instructions ? ' ✓' : ' –')));
+    };
+    const renderMeter = () => {
+      meter.innerHTML = ''; const st = UI.ctxStats.get(s.id);
+      meter.append(h('span', { onclick: () => showCtxStats(s) }, st ? `context ${fmtK(st.total)} / ${fmtK(st.budget)}` : `context – / ${fmtK(SETTINGS.budget)}`),
+        h('span', { class: 'spacer' }), h('span', { onclick: () => permMenu(s) }, { auto: 'Auto', ask: 'Ask', custom: 'Custom' }[Perm.mode(s)]));
+    };
+    const renderAttach = () => {
+      attach.innerHTML = '';
+      if (UI.pendingContext) attach.append(h('span', { class: 'chip on', style: { maxWidth: '100%' } }, h('span', { class: 'ellipsis' }, '⧉ ' + UI.pendingContext), h('button', { class: 'ghost small', style: { minHeight: '22px' }, onclick: () => { UI.pendingContext = null; renderAttach(); } }, '✕')));
+    };
+    const updateSend = () => { const run = Engine.isRunning(s.id); sendBtn.textContent = run ? 'Stop' : 'Send'; sendBtn.className = (run ? 'danger' : 'primary') + ' send'; };
+    const renderAll = () => {
+      const keep = nearBottom(); inner.innerHTML = '';
+      const path = Chat.activePath(s);
+      if (!path.length) {
+        const sug = ['What can you do?', 'Create a folder called Ideas in this project', 'Write a doc called brief with a 3-line plan for a fire queen splash art', 'Remember that I like dark fantasy styles'];
+        inner.append(h('div', { class: 'card' }, h('div', { style: { marginBottom: '8px' } }, 'New chat in ', h('b', null, FS.projectOf(s.id)?.name || '')),
+          h('div', { class: 'hint' }, 'The assistant can use the app\'s tools for you: files, projects, sessions, instructions. Every tool call shows as a card you can tap to inspect. Deleting and changing instructions always ask first (you can change that in ', h('a', { href: '#', onclick: e => { e.preventDefault(); permMenu(s); } }, 'permissions'), ').'),
+          h('div', { class: 'row wrap', style: { marginTop: '10px' } }, sug.map(t => h('button', { class: 'small', style: { whiteSpace: 'normal', textAlign: 'left', height: 'auto', padding: '6px 8px' }, onclick: () => { ta.value = t; ta.dispatchEvent(new Event('input')); ta.focus(); } }, t)))));
+      }
+      for (const m of path) inner.append(m.role === 'user' ? renderUserMsg(s, m) : renderAssistantMsg(s, m));
+      if (keep || !renderAll.did) toBottom(); renderAll.did = true;
+      updateSend(); renderMeter(); renderLayer();
+    };
+    const pending = new Set(); let raf = 0, full = false;
+    const flush = () => {
+      raf = 0; const keep = nearBottom();
+      if (full) { full = false; pending.clear(); renderAll(); return; }
+      for (const id of pending) {
+        const m = Chat.msgs(s.id).get(id); const old = inner.querySelector(`[data-id="${id}"]`);
+        if (!m || !old) { pending.clear(); renderAll(); return; }
+        old.replaceWith(renderAssistantMsg(s, m));
+      }
+      pending.clear(); if (keep) toBottom(); updateSend(); renderMeter();
+    };
+    const listener = (sid, msg) => { if (sid !== s.id) return; if (!msg) full = true; else pending.add(msg.id); if (!raf) raf = requestAnimationFrame(flush); if (!msg || msg.status !== 'running') UI.refreshChrome(); };
+    Engine.listeners.add(listener);
+    UI.cleanup = () => { Engine.listeners.delete(listener); chatView = null; };
+    chatView = { renderAll };
+    const autosize = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, window.innerHeight * 0.4) + 'px'; };
+    ta.addEventListener('input', autosize);
+    const draftKey = 'draft:' + s.id; ta.value = sessionStorage.getItem(draftKey) || ''; autosize();
+    ta.addEventListener('input', () => sessionStorage.setItem(draftKey, ta.value));
+    const send = () => {
+      if (Engine.isRunning(s.id)) { Engine.stop(s.id); return; }
+      const t = ta.value.trim(); if (!t) return;
+      if (!LLM.available()) { toast('The AI text plugin is not available here.', 'err'); return; }
+      const ctx = UI.pendingContext; UI.pendingContext = null; ta.value = ''; sessionStorage.removeItem(draftKey); autosize(); renderAttach();
+      Engine.send(s, t, ctx); setTimeout(toBottom, 50);
+    };
+    sendBtn.onclick = send;
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
+    renderAttach(); renderLayer(); renderMeter();
+    Chat.load(s.id).then(renderAll);
+  },
+};
+function showCtxStats(s) {
+  const st = UI.ctxStats.get(s.id);
+  if (!st) return Modal.open({ title: 'Context usage', body: h('div', { class: 'hint' }, 'Shown after the assistant\'s next reply.') });
+  const names = { rules: 'Built-in rules', tools: 'Tool list', instructions: 'Instructions', workspace: 'Workspace', pinned: 'Pinned messages', summary: 'Summary of older messages', history: 'Recent messages', turn: 'Current turn', closing: 'Closing line' };
+  const rows = Object.entries(names).map(([k, n]) => h('tr', null, h('td', null, n), h('td', { style: { textAlign: 'right' } }, fmtK(st[k] || 0))));
+  Modal.open({ title: 'Context usage', body: h('div', null,
+    h('div', { class: 'progress' }, h('div', { style: { width: clamp(st.total / st.budget * 100, 0, 100) + '%', background: st.total > st.budget ? 'var(--red)' : '' } })),
+    h('div', { class: 'hint' }, `${fmtK(st.total)} of ${fmtK(st.budget)} tokens${TOK.real ? '' : ' (estimated)'}. Older messages are summarised automatically to stay within the budget.`),
+    h('table', { class: 'kv' }, rows)) });
+}
+
+// ── shared form bits ────────────────────────────────────────────────────────
+function field(label, input, hint) { return h('div', null, h('div', { class: 'label' }, label), input, hint ? h('div', { class: 'hint' }, hint) : null); }
+function autosaveTextarea(value, onSave, rows = 8, placeholder = '') {
+  const st = h('span', { class: 'dim', style: { fontSize: '11px' } }, '');
+  const ta = h('textarea', { rows, value, placeholder });
+  const save = debounce(async () => { await onSave(ta.value); st.textContent = 'saved'; setTimeout(() => st.textContent = '', 1200); }, 700);
+  ta.addEventListener('input', () => { st.textContent = '…'; save(); });
+  ta.addEventListener('blur', () => save.flush());
+  UI.cleanup = (prev => () => { prev && prev(); save.flush(); })(UI.cleanup);
+  return { ta, st };
+}
+function profileSelect(value, onChange) {
+  const sel = h('select', { onchange: () => onChange(sel.value) }, FS.children('lib-profiles').filter(p => p.type === 'profile').map(p => h('option', { value: p.id, selected: p.id === value }, p.name)));
+  return sel;
+}
+function seg(options, value, onChange) {
+  const el = h('div', { class: 'seg' });
+  const draw = v => { el.innerHTML = ''; options.forEach(([val, lab]) => el.append(h('button', { class: v === val ? 'on' : '', onclick: () => { draw(val); onChange(val); } }, lab))); };
+  draw(value); return el;
+}
+function screenWrap(main, ...kids) { const s = h('div', { class: 'screen' }, h('div', { class: 'screen-inner' }, kids)); main.append(s); return s; }
+
+// ── session settings ────────────────────────────────────────────────────────
+SCREENS.session = {
+  title(v) { const s = FS.get(v.id); return { t1: 'Session settings', t2: s.name }; },
+  context(v) { return `Session settings of ${P(v.id)}`; },
+  more(v) { return [{ icon: '✦', label: 'Back to chat', onClick: () => UI.go({ screen: 'chat', id: v.id }) }]; },
+  render(v, main) {
+    const s = FS.get(v.id); s.data.perm = s.data.perm || { mode: SETTINGS.defaultPermMode, custom: { ...AUTO_POLICY } };
+    const name = h('input', { type: 'text', value: s.name, onchange: async () => { await FS.update(s.id, { name: name.value, data: { autoTitle: false } }); name.value = s.name; UI.refreshChrome(); } });
+    const instr = autosaveTextarea(s.data.instructions || '', async t => { await FS.update(s.id, { data: { instructions: t } }); }, 6, 'Instructions that apply only to this chat…');
+    const custom = h('div', { style: { display: s.data.perm.mode === 'custom' ? '' : 'none' } },
+      h('table', { class: 'kv' }, CATEGORIES.map(c => h('tr', null, h('td', null, CAT_LABEL[c]), h('td', { style: { textAlign: 'right' } },
+        seg([['allow', 'Allow'], ['ask', 'Ask']], s.data.perm.custom?.[c] || AUTO_POLICY[c], async val => { s.data.perm.custom = { ...(s.data.perm.custom || AUTO_POLICY), [c]: val }; await FS.save(s); }))))));
+    const grants = h('div');
+    const drawGrants = () => {
+      grants.innerHTML = '';
+      const proj = FS.projectOf(s.id);
+      const mine = GRANTS.filter(g => g.scope === 'global' || (g.scope === 'session' && g.targetId === s.id) || (g.scope === 'project' && g.targetId === proj?.id));
+      if (!mine.length) { grants.append(h('div', { class: 'hint' }, 'None. Use "Always allow…" on an approval card to add one.')); return; }
+      grants.append(h('div', { class: 'list' }, mine.map(g => h('div', { class: 'li' }, h('span', { class: 'grow' }, Perm.describeGrant(g)), h('button', { class: 'small', onclick: async () => { GRANTS = GRANTS.filter(x => x !== g); await saveGrants(); drawGrants(); } }, 'Remove')))));
+    };
+    drawGrants();
+    const nSum = Object.keys(s.data.summaries || {}).length;
+    screenWrap(main,
+      field('Title', name),
+      field('Profile', profileSelect(s.data.profileId, async id => { await FS.update(s.id, { data: { profileId: id } }); UI.refreshChrome(); }), 'Which assistant profile (instructions + tools) this chat uses.'),
+      field('Permissions', h('div', null, seg([['auto', 'Auto'], ['ask', 'Ask'], ['custom', 'Custom']], s.data.perm.mode, async val => { s.data.perm.mode = val; s.data.perm.custom = s.data.perm.custom || { ...AUTO_POLICY }; await FS.save(s); custom.style.display = val === 'custom' ? '' : 'none'; UI.refreshChrome(); }), custom),
+        'Auto: reading, generating and creating/changing files run without asking; deleting and changing instructions ask first.'),
+      field('Remembered "always allow"', grants),
+      h('div', { class: 'row' }, h('div', { class: 'label grow' }, 'Session instructions'), instr.st), instr.ta,
+      h('div', { class: 'hint' }, 'Layers: built-in rules → profile → project → session → your message. Later layers win.'),
+      h('div', { class: 'label' }, 'Memory'),
+      h('div', { class: 'hint' }, `${nSum} summary checkpoint${nSum === 1 ? '' : 's'} of older messages.`),
+      h('div', { class: 'row wrap', style: { marginTop: '6px' } },
+        h('button', { onclick: () => UI.go({ screen: 'chat', id: s.id }) }, 'Back to chat'),
+        h('button', { disabled: !nSum, onclick: async () => { s.data.summaries = {}; await FS.save(s); toast('Summaries cleared'); UI.render(); } }, 'Clear summaries'),
+        h('button', { class: 'danger', onclick: async () => { if (await Modal.confirm({ title: 'Delete session?', body: `Move "${s.name}" to Trash?`, okLabel: 'Move to Trash', danger: true })) { const p = FS.projectOf(s.id); await FS.trash(s.id); UI.go({ screen: 'files', id: p.id }, { replace: true }); } } }, 'Delete session')));
+  },
+};
+
+// ── project settings ────────────────────────────────────────────────────────
+SCREENS.project = {
+  title(v) { return { t1: FS.get(v.id).name, t2: 'Project settings' }; },
+  context(v) { return `Project settings of ${P(v.id)}`; },
+  more(v) { return [{ icon: '▸', label: 'Files', onClick: () => UI.go({ screen: 'files', id: v.id }) }, { icon: '+', label: 'New chat', onClick: () => newSession(v.id) }]; },
+  render(v, main) {
+    const p = FS.get(v.id);
+    const name = h('input', { type: 'text', value: p.name, onchange: async () => { await FS.update(p.id, { name: name.value }); name.value = p.name; UI.refreshChrome(); } });
+    const instr = autosaveTextarea(p.data.instructions || '', async t => { await FS.update(p.id, { data: { instructions: t } }); }, 8, 'Goals, style, characters, rules for this project…');
+    const d = FS.descendants(p.id);
+    screenWrap(main,
+      field('Name', name),
+      h('div', { class: 'row' }, h('div', { class: 'label grow' }, 'Project instructions'), instr.st), instr.ta,
+      h('div', { class: 'hint' }, 'Included in every chat in this project.'),
+      field('Default profile for new chats', profileSelect(p.data.defaultProfileId, async id => { await FS.update(p.id, { data: { defaultProfileId: id } }); })),
+      h('div', { class: 'label' }, 'Contents'),
+      h('div', { class: 'hint' }, `${d.filter(n => !FS.isContainer(n)).length} files, ${d.filter(n => n.type === 'session').length} sessions, ${d.filter(n => FS.isContainer(n)).length} folders.`),
+      h('div', { class: 'row wrap', style: { marginTop: '10px' } },
+        h('button', { onclick: () => UI.go({ screen: 'files', id: p.id }) }, 'Open files'),
+        h('button', { onclick: () => newSession(p.id) }, 'New chat'),
+        h('button', { onclick: () => askAssistant(p.id, `Project settings of ${P(p.id)}`) }, 'Ask assistant'),
+        h('button', { onclick: async () => { try { const ex = await Data.exportData(p.id); Data.download(ex); } catch (e) { toast(e.message, 'err'); } } }, 'Export project'),
+        h('button', { class: 'danger', onclick: async () => { if (await Modal.confirm({ title: 'Delete project?', body: `Move "${p.name}" and everything in it to Trash?`, okLabel: 'Move to Trash', danger: true })) { await FS.trash(p.id); UI.go({ screen: 'files', id: 'root' }, { replace: true }); } } }, 'Delete project')));
+  },
+};
+
+// ── profile editor ──────────────────────────────────────────────────────────
+SCREENS.profile = {
+  title(v) { return { t1: FS.get(v.id).name, t2: 'Assistant profile' }; },
+  context(v) { return `Profile ${P(v.id)}`; },
+  render(v, main) {
+    const p = FS.get(v.id); const isDefault = DEFAULT_PROFILES.some(d => d.id === p.id);
+    const name = h('input', { type: 'text', value: p.name, onchange: async () => { await FS.update(p.id, { name: name.value }); name.value = p.name; UI.refreshChrome(); } });
+    const desc = h('input', { type: 'text', value: p.data.description || '', onchange: async () => { await FS.update(p.id, { data: { description: desc.value } }); } });
+    const instr = autosaveTextarea(p.data.instructions || '', async t => { await FS.update(p.id, { data: { instructions: t } }); }, 10);
+    const ts = new Set(p.data.toolsets || []);
+    const boxes = h('div', { class: 'list' }, ALL_TOOLSETS.map(t => h('label', { class: 'li', style: { cursor: 'pointer' } },
+      h('input', { type: 'checkbox', checked: ts.has(t.id) || t.id === 'fs', disabled: t.id === 'fs', onchange: async e => { if (e.target.checked) ts.add(t.id); else ts.delete(t.id); await FS.update(p.id, { data: { toolsets: [...ts] } }); } }),
+      h('span', { class: 'grow' }, t.label, ' ', h('span', { class: 'dim' }, `(${t.id})`)), t.phase > 1 ? h('span', { class: 'meta' }, 'coming later') : h('span', { class: 'meta' }, [...TOOLS.values()].filter(x => x.toolset === t.id).length + ' tools'))));
+    screenWrap(main, field('Name', name), field('Description', desc),
+      h('div', { class: 'row' }, h('div', { class: 'label grow' }, 'Instructions'), instr.st), instr.ta,
+      field('Toolsets', boxes, 'Only the tools from checked toolsets are offered to the assistant (fewer tools = smaller context).'),
+      h('div', { class: 'row wrap', style: { marginTop: '12px' } },
+        isDefault ? h('button', { onclick: async () => { const d = DEFAULT_PROFILES.find(x => x.id === p.id); if (await Modal.confirm({ title: 'Reset profile?', body: 'Restore the built-in name, instructions and toolsets?' })) { await FS.update(p.id, { name: d.name, data: { description: d.description, instructions: d.instructions, toolsets: d.toolsets } }); UI.render(); } } }, 'Reset to default') : null,
+        h('button', { onclick: async () => { const c = await FS.copy(p.id, 'lib-profiles'); openNode(c.id); } }, 'Duplicate'),
+        !isDefault ? h('button', { class: 'danger', onclick: async () => { if (await Modal.confirm({ title: 'Delete profile?', body: `Move "${p.name}" to Trash? Sessions using it fall back to Studio assistant.`, okLabel: 'Delete', danger: true })) { await FS.trash(p.id); UI.back(); } } }, 'Delete') : null));
+  },
+};
+
+// ── files ───────────────────────────────────────────────────────────────────
+function nodeMeta(n) {
+  if (FS.isContainer(n)) return countLabel(n);
+  if (n.type === 'doc') return `${(n.data.text || '').length} chars · ${fmtAgo(n.updated)}`;
+  if (n.type === 'session') return `chat · ${fmtAgo(n.data.lastActive || n.updated)}`;
+  if (n.type === 'profile') return n.data.description || 'profile';
+  return fmtAgo(n.updated);
+}
+async function itemMenu(n) {
+  const inTrash = FS.inTrash(n.id); const direct = n.parentId === 'trash';
+  const items = [];
+  if (!inTrash) {
+    items.push({ icon: '↗', label: 'Open', onClick: () => openNode(n.id) });
+    if (n.type === 'project') items.push({ icon: '◆', label: 'Project settings', onClick: () => UI.go({ screen: 'project', id: n.id }) });
+    if (!FS.isSystem(n.id)) {
+      items.push({ icon: '✎', label: 'Rename', onClick: async () => { const t = await Modal.prompt({ title: 'Rename', value: n.name }); if (t && t.trim()) { await FS.update(n.id, { name: t.trim() }); UI.render(); } } });
+      if (n.type !== 'project') items.push({ icon: '→', label: 'Move to…', onClick: async () => { const to = await Modal.pickFolder('Move to', { exclude: [n.id] }); if (to) { try { await FS.move(n.id, to); toast('Moved to ' + P(to)); UI.render(); } catch (e) { toast(e.message, 'err'); } } } });
+      items.push({ icon: '⧉', label: 'Copy to…', onClick: async () => { const to = await Modal.pickFolder('Copy to', { exclude: [n.id] }); if (to) { try { await FS.copy(n.id, to); toast('Copied to ' + P(to)); UI.render(); } catch (e) { toast(e.message, 'err'); } } } });
+      items.push({ icon: '✦', label: 'Ask assistant about this', onClick: () => askAssistant(FS.projectOf(n.id)?.id, `${TYPE_LABEL[n.type] || n.type} ${P(n.id)}`) });
+      items.push({ icon: '⌫', label: 'Delete (to Trash)', danger: true, onClick: async () => { await FS.trash(n.id); toast('Moved to Trash'); UI.render(); } });
+    }
+  } else {
+    if (direct) items.push({ icon: '↺', label: 'Restore', onClick: async () => { try { await FS.restore(n.id); toast('Restored to ' + P(n.parentId)); UI.render(); } catch (e) { toast(e.message, 'err'); } } });
+    items.push({ icon: '→', label: 'Move out of Trash to…', onClick: async () => { const to = await Modal.pickFolder('Move to'); if (to) { try { await FS.move(n.id, to); UI.render(); } catch (e) { toast(e.message, 'err'); } } } });
+    items.push({ icon: '✕', label: 'Delete forever', danger: true, onClick: async () => { if (await Modal.confirm({ title: 'Delete forever?', body: `"${n.name}"${FS.isContainer(n) ? ' and everything inside it' : ''} will be permanently deleted.`, okLabel: 'Delete forever', danger: true })) { await FS.purge(n.id); UI.render(); } } });
+  }
+  Modal.menu(n.name, items);
+}
+async function newItemMenu(folder) {
+  const items = [];
+  if (folder.id === 'root') items.push({ icon: '◆', label: 'New project', onClick: newProjectFlow });
+  else if (folder.id === 'lib-profiles' || folder.id === 'library') items.push({ icon: '☺', label: 'New profile', onClick: async () => { const t = await Modal.prompt({ title: 'New profile', label: 'Name' }); if (t && t.trim()) { const p = await FS.create({ parentId: 'lib-profiles', type: 'profile', name: t.trim(), data: { instructions: '', description: '', toolsets: ['fs', 'workspace', 'system'] } }); openNode(p.id); } } });
+  if (folder.id !== 'root' && folder.id !== 'trash') {
+    items.push({ icon: '▸', label: 'New folder', onClick: async () => { const t = await Modal.prompt({ title: 'New folder', label: 'Name' }); if (t && t.trim()) { await FS.create({ parentId: folder.id, type: 'folder', name: t.trim() }); UI.render(); } } });
+    items.push({ icon: '≡', label: 'New document', onClick: async () => { const t = await Modal.prompt({ title: 'New document', label: 'Name' }); if (t && t.trim()) { const d = await FS.create({ parentId: folder.id, type: 'doc', name: t.trim(), data: { text: '' } }); openNode(d.id); } } });
+    const proj = FS.projectOf(folder.id); if (proj) items.push({ icon: '✦', label: 'New chat', onClick: () => newSession(proj.id) });
+  }
+  if (items.length) Modal.menu('New', items);
+}
+SCREENS.files = {
+  title(v) { const n = FS.get(v.id); return { t1: n.id === 'root' ? 'All files' : n.name, t2: n.id === 'root' ? 'Projects' : P(n.id) }; },
+  context(v) {
+    const sel = [...UI.select.ids].filter(i => FS.get(i)).map(i => P(i));
+    return `Files at ${P(v.id)}` + (sel.length ? `; selected (${sel.length}): ${sel.slice(0, 12).join(', ')}${sel.length > 12 ? ', …' : ''}` : '');
+  },
+  more(v) {
+    const n = FS.get(v.id); const proj = FS.projectOf(v.id);
+    return [n.id !== 'trash' && { icon: '+', label: 'New…', onClick: () => newItemMenu(n) },
+      { icon: '☑', label: 'Select items', onClick: () => { UI.select.on = true; UI.render(); } },
+      proj && { icon: '◆', label: 'Project settings', onClick: () => UI.go({ screen: 'project', id: proj.id }) },
+      { icon: '✦', label: 'Ask assistant about this folder', onClick: () => askAssistant(proj?.id, UI.contextFor()) }].filter(Boolean);
+  },
+  render(v, main) {
+    const folder = FS.get(v.id);
+    if (!FS.isContainer(folder)) { openNode(folder.id); return; }
+    const sel = UI.select;
+    const crumbs = h('div', { class: 'crumbs' });
+    const chain = [...FS.ancestors(folder.id), folder];
+    chain.forEach((a, i) => { if (i) crumbs.append(h('span', { class: 'dim' }, '/')); crumbs.append(i === chain.length - 1 ? h('span', null, a.id === 'root' ? 'All' : a.name) : h('span', { class: 'c', onclick: () => UI.go({ screen: 'files', id: a.id }) }, a.id === 'root' ? 'All' : a.name)); });
+    const proj = FS.projectOf(folder.id);
+    const tb = h('div', { class: 'toolbar' });
+    if (folder.id === 'trash') { if (FS.children('trash').length) tb.append(h('button', { class: 'danger', onclick: async () => { if (await Modal.confirm({ title: 'Empty Trash?', body: `Permanently delete ${FS.children('trash').length} item(s) and everything inside them?`, okLabel: 'Empty Trash', danger: true })) { for (const c of FS.children('trash')) await FS.purge(c.id); UI.render(); } } }, 'Empty Trash')); }
+    else tb.append(h('button', { class: 'primary', onclick: () => newItemMenu(folder) }, '+ New'));
+    tb.append(h('button', { onclick: () => { sel.on = !sel.on; sel.ids.clear(); UI.render(); } }, sel.on ? 'Done' : 'Select'));
+    if (folder.type === 'project') tb.append(h('button', { onclick: () => newSession(folder.id) }, 'New chat'), h('button', { onclick: () => UI.go({ screen: 'project', id: folder.id }) }, 'Settings'));
+    if (folder.id !== 'trash') tb.append(h('button', { onclick: () => askAssistant(proj?.id, UI.contextFor()) }, 'Ask assistant'));
+    const kids = FS.children(folder.id);
+    const list = h('div', { class: 'list' });
+    if (!kids.length) list.append(h('div', { class: 'empty' }, folder.id === 'trash' ? 'Trash is empty.' : 'Empty folder.'));
+    for (const n of kids) {
+      const row = h('div', { class: 'li' + (sel.ids.has(n.id) ? ' sel' : '') });
+      const toggle = () => { if (sel.ids.has(n.id)) sel.ids.delete(n.id); else sel.ids.add(n.id); row.classList.toggle('sel'); drawBar(); UI.lastContext = SCREENS.files.context(v); };
+      if (sel.on) row.append(h('input', { type: 'checkbox', checked: sel.ids.has(n.id), onclick: e => { e.stopPropagation(); toggle(); } }));
+      row.append(h('span', { class: 'ic ' + (n.type === 'project' ? 'accent' : n.type === 'session' ? 'yellow' : 'dim') }, TYPE_ICON[n.type] || '·'),
+        h('div', { class: 'grow' }, h('div', { class: 'ellipsis' }, n.name), h('div', { class: 'meta ellipsis' }, n.trash ? `from ${n.trash.fromPath} · ${fmtAgo(n.trash.at)}` : nodeMeta(n)),
+          n.tags?.length ? h('div', null, n.tags.map(t => h('span', { class: 'tag' }, t))) : null),
+        h('button', { class: 'ghost icon', onclick: e => { e.stopPropagation(); itemMenu(n); } }, '⋯'));
+      row.onclick = () => { if (sel.on) toggle(); else if (FS.inTrash(n.id) && !FS.isContainer(n)) itemMenu(n); else openNode(n.id); };
+      list.append(row);
+    }
+    const bar = h('div', { class: 'bottom-bar', style: { display: 'none' } });
+    const drawBar = () => {
+      bar.innerHTML = ''; bar.style.display = sel.on ? 'flex' : 'none'; if (!sel.on) return;
+      const ids = [...sel.ids]; const n = ids.length;
+      bar.append(h('span', { class: 'dim', style: { alignSelf: 'center', marginRight: '4px' } }, `${n} selected`),
+        h('button', { disabled: !n, onclick: async () => { const to = await Modal.pickFolder(`Move ${n} item(s) to`, { exclude: ids }); if (!to) return; let ok = 0; for (const i of ids) { try { await FS.move(i, to); ok++; } catch (e) { toast(e.message, 'err'); } } toast(`Moved ${ok}`); sel.ids.clear(); UI.render(); } }, 'Move'),
+        h('button', { disabled: !n, onclick: async () => { const to = await Modal.pickFolder(`Copy ${n} item(s) to`, { exclude: ids }); if (!to) return; for (const i of ids) { try { await FS.copy(i, to); } catch (e) { toast(e.message, 'err'); } } toast('Copied'); sel.ids.clear(); UI.render(); } }, 'Copy'),
+        h('button', { disabled: !n, onclick: async () => { const t = await Modal.prompt({ title: 'Add tags', label: 'Comma-separated tags' }); if (!t) return; for (const i of ids) { const x = FS.get(i); await FS.update(i, { tags: [...(x.tags || []), ...t.split(',')] }); } UI.render(); } }, 'Tag'),
+        h('button', { disabled: !n, onclick: () => askAssistant(proj?.id, SCREENS.files.context(v)) }, 'Ask assistant'),
+        folder.id === 'trash'
+          ? h('button', { class: 'danger', disabled: !n, onclick: async () => { if (await Modal.confirm({ title: 'Delete forever?', body: `Permanently delete ${n} item(s)?`, okLabel: 'Delete forever', danger: true })) { for (const i of ids) await FS.purge(i); sel.ids.clear(); UI.render(); } } }, 'Delete forever')
+          : h('button', { class: 'danger', disabled: !n, onclick: async () => { let ok = 0; for (const i of ids) { try { await FS.trash(i); ok++; } catch (e) { toast(e.message, 'err'); } } toast(`${ok} moved to Trash`); sel.ids.clear(); UI.render(); } }, 'Delete'));
+    };
+    drawBar();
+    const hint = folder.id === 'root' ? h('div', { class: 'hint', style: { marginTop: '10px' } }, 'Each project is a folder. The assistant can reach files in every project.') : null;
+    screenWrap(main, crumbs, tb, list, hint, bar);
+  },
+};
+
+// ── document editor ─────────────────────────────────────────────────────────
+SCREENS.doc = {
+  title(v) { return { t1: FS.get(v.id).name, t2: P(FS.get(v.id).parentId) }; },
+  context(v) { return `Document ${P(v.id)} (open in the editor)`; },
+  more(v) { const n = FS.get(v.id); return [{ icon: '✦', label: 'Ask assistant about this', onClick: () => askAssistant(FS.projectOf(n.id)?.id, SCREENS.doc.context(v)) }, { icon: '⋯', label: 'File actions…', onClick: () => itemMenu(n) }]; },
+  render(v, main) {
+    const n = FS.get(v.id);
+    if (FS.inTrash(n.id)) { screenWrap(main, h('div', { class: 'card' }, 'This document is in Trash.', h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { onclick: () => itemMenu(n) }, 'Restore…')))); return; }
+    const name = h('input', { type: 'text', value: n.name, onchange: async () => { await FS.update(n.id, { name: name.value }); name.value = n.name; UI.refreshChrome(); } });
+    const tags = h('input', { type: 'text', value: (n.tags || []).join(', '), placeholder: 'tags, comma separated', onchange: async () => { await FS.update(n.id, { tags: tags.value.split(',') }); } });
+    const ed = autosaveTextarea(n.data.text || '', async t => { await FS.update(n.id, { data: { text: t } }); }, 18, 'Write here…');
+    ed.ta.style.minHeight = '45dvh';
+    screenWrap(main, h('div', { class: 'row' }, h('div', { class: 'grow' }, name), ed.st),
+      h('div', { style: { marginTop: '6px' } }, tags),
+      h('div', { style: { marginTop: '8px' } }, ed.ta),
+      h('div', { class: 'row wrap', style: { marginTop: '8px' } },
+        h('button', { onclick: () => askAssistant(FS.projectOf(n.id)?.id, SCREENS.doc.context(v)) }, 'Ask assistant'),
+        h('button', { onclick: () => copyText(ed.ta.value) }, 'Copy text'),
+        h('button', { onclick: () => itemMenu(n) }, '⋯ More'),
+        h('span', { class: 'spacer' }), h('span', { class: 'dim', style: { fontSize: '11px' } }, `${(n.data.text || '').length} chars`)));
+  },
+};
+
+// ── settings ────────────────────────────────────────────────────────────────
+SCREENS.settings = {
+  title() { return { t1: 'Settings', t2: 'Studio v' + APP_VERSION }; },
+  context() { return 'Settings screen'; },
+  render(v, main) {
+    const budget = h('input', { type: 'number', min: 1500, max: 32000, step: 500, value: SETTINGS.budget, onchange: async () => { SETTINGS.budget = clamp(Number(budget.value) || 6000, 1500, 32000); budget.value = SETTINGS.budget; await saveSettings(); } });
+    const steps = h('input', { type: 'number', min: 1, max: 60, value: SETTINGS.stepLimit, onchange: async () => { SETTINGS.stepLimit = clamp(Number(steps.value) || 15, 1, 60); steps.value = SETTINGS.stepLimit; await saveSettings(); } });
+    const grants = h('div');
+    const drawGrants = () => { grants.innerHTML = ''; if (!GRANTS.length) { grants.append(h('div', { class: 'hint' }, 'None yet.')); return; } grants.append(h('div', { class: 'list' }, GRANTS.map(g => h('div', { class: 'li' }, h('span', { class: 'grow' }, Perm.describeGrant(g)), h('button', { class: 'small', onclick: async () => { GRANTS = GRANTS.filter(x => x !== g); await saveGrants(); drawGrants(); } }, 'Remove'))))); };
+    drawGrants();
+    const scopeSel = h('select', null, h('option', { value: 'all' }, 'Everything'), h('option', { value: 'library' }, 'Library (profiles)'), FS.projects().map(p => h('option', { value: p.id }, 'Project: ' + p.name)));
+    const exportBtns = h('div', { class: 'row wrap', style: { marginTop: '6px' } },
+      h('button', { class: 'primary', onclick: async () => { try { Data.download(await Data.exportData(scopeSel.value)); } catch (e) { toast(e.message, 'err'); } } }, 'Download'),
+      navigator.share ? h('button', { onclick: async () => { try { if (!await Data.share(await Data.exportData(scopeSel.value))) toast('Sharing files is not supported here; use Download.', 'err'); } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'err'); } } }, 'Share…') : null);
+    const fileIn = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' } });
+    fileIn.onchange = async () => {
+      const f = fileIn.files[0]; fileIn.value = ''; if (!f) return;
+      let d; try { d = Data.parse(await f.text()); } catch (e) { toast(e.message, 'err'); return; }
+      const pv = Data.preview(d);
+      let m; const run = async mode => { m.close(); if (mode === 'replace' && !await Modal.confirm({ title: 'Replace everything?', body: 'All current projects, chats and settings will be deleted and replaced by the file\'s contents.', okLabel: 'Replace', danger: true })) return; try { const msg = await Data.apply(d, mode); toast(msg); UI.stack = []; UI.go({ screen: 'files', id: 'root' }, { replace: true }); } catch (e) { toast(e.message, 'err'); } };
+      m = Modal.open({ title: 'Import ' + f.name, body: h('div', null,
+        h('table', { class: 'kv' }, h('tr', null, h('td', null, 'Exported'), h('td', null, pv.exportedAt ? new Date(pv.exportedAt).toLocaleString() : '?')), h('tr', null, h('td', null, 'Contents'), h('td', null, Object.entries(pv.byType).map(([k, n]) => `${n} ${k}`).join(', ') || 'nothing')), h('tr', null, h('td', null, 'Messages'), h('td', null, String(pv.messages))), h('tr', null, h('td', null, 'Already here'), h('td', null, pv.clash ? `${pv.clash} item(s) — merge keeps both copies` : 'none'))),
+        h('div', { class: 'hint', style: { marginTop: '8px' } }, 'Merge adds the file\'s items next to yours (renaming on name clashes). Replace deletes everything first.')),
+        foot: [h('button', { onclick: () => m.close() }, 'Cancel'), pv.scope === 'all' ? h('button', { class: 'danger', onclick: () => run('replace') }, 'Replace all') : null, h('button', { class: 'primary', onclick: () => run('merge') }, 'Merge')] });
+    };
+    const storage = h('div', { class: 'mono-pre hint' }, '…'); storageReport().then(t => storage.textContent = t);
+    screenWrap(main,
+      h('div', { class: 'label', style: { marginTop: 0 } }, 'Permissions'),
+      field('Default for new sessions', seg([['auto', 'Auto'], ['ask', 'Ask']], SETTINGS.defaultPermMode, async val => { SETTINGS.defaultPermMode = val; await saveSettings(); }), 'Auto runs everything except deleting and instruction changes, which ask first.'),
+      field('Remembered "always allow"', grants),
+      h('div', { class: 'label' }, 'Assistant'),
+      field('Context budget (tokens)', budget, `Perchance recommends up to ${TOK.ideal} tokens. Older messages are summarised to stay under this.`),
+      field('Max tool calls per reply', steps, 'The assistant pauses with a Continue button when it reaches this.'),
+      h('div', { class: 'label' }, 'Export'), scopeSel, exportBtns,
+      h('div', { class: 'label' }, 'Import'), h('button', { onclick: () => fileIn.click() }, 'Choose file…'), fileIn,
+      h('div', { class: 'label' }, 'Storage'), storage,
+      h('div', { class: 'label' }, 'Danger zone'),
+      h('button', { class: 'danger', onclick: async () => { const t = await Modal.prompt({ title: 'Erase everything?', label: 'This deletes all projects, chats, profiles and settings in this browser. Type ERASE to confirm.' }); if (t === 'ERASE') { await Data.wipe(); location.reload(); } } }, 'Erase all data'),
+      h('div', { class: 'hint', style: { marginTop: '16px' } }, `AI text plugin: ${LLM.available() ? 'available' : 'NOT available'} · token counter: ${TOK.real ? 'plugin' : 'estimate'}`));
+  },
+};
+
+// ── jobs ────────────────────────────────────────────────────────────────────
+SCREENS.jobs = {
+  title() { return { t1: 'Jobs', t2: 'Background work' }; },
+  context() { return 'Jobs screen'; },
+  render(v, main) {
+    const list = h('div');
+    const draw = () => {
+      list.innerHTML = '';
+      const js = [...Jobs.list.values()].sort((a, b) => b.created - a.created);
+      if (!js.length) { list.append(h('div', { class: 'empty' }, 'No jobs yet. Long tasks (like tagging a whole folder) run here, with progress and a stop button.')); return; }
+      for (const j of js) {
+        const pct = j.progress.total ? j.progress.done / j.progress.total * 100 : (j.status === 'done' ? 100 : 0);
+        list.append(h('div', { class: 'card' },
+          h('div', { class: 'row' }, h('b', { class: 'grow ellipsis' }, j.title), h('span', { class: j.status === 'done' ? 'green' : j.status === 'error' ? 'red' : j.status === 'running' ? 'accent' : 'yellow' }, j.status)),
+          h('div', { class: 'progress' }, h('div', { style: { width: pct + '%' } })),
+          h('div', { class: 'hint' }, `${j.progress.total ? j.progress.done + ' / ' + j.progress.total + ' · ' : ''}${j.progress.label || ''} · ${fmtAgo(j.updated)}`),
+          j.error ? h('div', { class: 'red hint' }, j.error) : null,
+          h('div', { class: 'row', style: { marginTop: '6px' } },
+            j.status === 'running' ? h('button', { class: 'small danger', onclick: () => Jobs.cancel(j.id) }, 'Stop') : null,
+            ['interrupted', 'error', 'cancelled'].includes(j.status) && JOB_KINDS[j.kind] ? h('button', { class: 'small', onclick: () => Jobs.resume(j.id) }, 'Resume') : null,
+            j.kind === 'diagnostics' ? h('button', { class: 'small', onclick: () => UI.go({ screen: 'diagnostics' }) }, 'View results') : null)));
+      }
+      list.append(h('button', { onclick: () => Jobs.clearFinished() }, 'Clear finished'));
+    };
+    const lis = () => draw(); Jobs.listeners.add(lis); UI.cleanup = () => Jobs.listeners.delete(lis);
+    draw(); screenWrap(main, list);
+  },
+};
+
+// ── diagnostics ─────────────────────────────────────────────────────────────
+SCREENS.diagnostics = {
+  title() { return { t1: 'Diagnostics', t2: 'Tool-call test with the real model' }; },
+  context() { return 'Diagnostics screen'; },
+  render(v, main) {
+    const out = h('div');
+    const latest = () => [...Jobs.list.values()].filter(j => j.kind === 'diagnostics').sort((a, b) => b.created - a.created)[0];
+    const draw = () => {
+      out.innerHTML = ''; const j = latest();
+      if (!j) { out.append(h('div', { class: 'hint' }, 'No runs yet.')); return; }
+      const res = j.state.results || []; const pass = res.filter(r => r.pass).length;
+      out.append(h('div', { class: 'row', style: { margin: '10px 0' } }, h('b', null, `${pass} / ${res.length} passed`), h('span', { class: 'dim' }, ` · ${j.status} · ${fmtAgo(j.updated)}`),
+        j.status === 'running' ? h('span', { class: 'spin' }) : null));
+      for (const r of res) out.append(h('div', { class: 'tcard' },
+        h('div', { class: 'tcard-head', onclick: e => e.currentTarget.parentNode.classList.toggle('open') }, h('span', { class: r.pass ? 'st-ok' : 'st-err' }, r.pass ? '✓' : '✗'), h('span', { class: 'nm' }, r.name), h('span', { class: 'ds' }, r.parsed), h('span', { class: 'dim' }, (r.ms / 1000).toFixed(1) + 's')),
+        h('div', { class: 'tcard-body' }, h('div', { class: 'label', style: { marginTop: 0 } }, 'User'), h('pre', null, r.user), h('div', { class: 'label' }, 'Raw model output'), h('pre', null, r.err ? 'ERROR: ' + r.err : r.raw || '(empty)'))));
+    };
+    const lis = j => { if (!j || j.kind === 'diagnostics') draw(); }; Jobs.listeners.add(lis); UI.cleanup = () => Jobs.listeners.delete(lis);
+    const runBtn = h('button', { class: 'primary', onclick: () => { if (!LLM.available()) return toast('The AI text plugin is not available here.', 'err'); if (latest()?.status === 'running') return; Jobs.start('diagnostics', 'Diagnostics: tool-call test', {}); } }, 'Run test');
+    screenWrap(main, h('div', { class: 'hint' }, `Sends ${DIAG_CASES.length} short scripted requests to Perchance's AI model and checks whether it calls the right tool in the right format. Nothing in your files is changed. Takes a minute or two.`),
+      h('div', { class: 'row', style: { marginTop: '10px' } }, runBtn), out);
+    draw();
+  },
+};
+
+// ── init ────────────────────────────────────────────────────────────────────
+function profOf(session) { const p = FS.get(session?.data?.profileId); return p && !FS.inTrash(p.id) ? p : FS.get('profile-studio'); }
+async function init() {
+  $('#main').append(h('div', { class: 'screen' }, h('div', { class: 'hint' }, 'Loading Studio…')));
+  try {
+    await DB.open(); await loadKV(); await FS.load(); await ensureSystem(); await Jobs.load();
+    try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { }
+    if (!FS.projects().length) {
+      const p = await Projects.create('Sandbox', '');
+      const s = await Sessions.create(p.id, { title: 'Welcome' });
+      SETTINGS.lastSessionId = s.id; await saveSettings(); UI.expanded.add(p.id);
+    }
+    Jobs.listeners.add(() => { if (document.body.classList.contains('drawer-open')) renderDrawer(); });
+    const last = FS.get(SETTINGS.lastSessionId);
+    if (last && last.type === 'session' && !FS.inTrash(last.id)) UI.go({ screen: 'chat', id: last.id }, { noPush: true });
+    else UI.go({ screen: 'files', id: FS.projects()[0]?.id || 'root' }, { noPush: true });
+    if (!LLM.available()) toast('AI text plugin not found: the assistant will not work until the lists panel imports it.', 'err');
+  } catch (e) {
+    console.error(e);
+    $('#main').innerHTML = ''; $('#main').append(h('div', { class: 'screen' }, h('div', { class: 'card red' }, 'Studio failed to start: ' + (e.message || e))));
+  }
+}
+init();
+</script>
+</body>
+</html>
