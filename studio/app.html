@@ -224,7 +224,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.6.3';
+const APP_VERSION = '0.6.4';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -366,7 +366,7 @@ const DB = {
 };
 
 const DEFAULT_SETTINGS = { defaultPermMode: 'auto', budget: 6000, lastSessionId: null,
-  imgCount: 2, imgGuidance: 7, imgResolution: '512x768', keepBatches: 30, imgParallel: 2, diagParallel: 3 };
+  imgCount: 2, imgGuidance: 30, imgResolution: '512x768', keepBatches: 30, imgParallel: 2, diagParallel: 3 };
 let SETTINGS = { ...DEFAULT_SETTINGS };
 let GRANTS = [];
 async function loadKV() {
@@ -668,6 +668,11 @@ async function ensureSystem() {
   if (FS.get('library')?.name === 'Library') await ren(FS.get('library'), 'Shared');
   if (FS.get('lib-bible')?.name === 'bible') await ren(FS.get('lib-bible'), 'library');
   for (const p of FS.projects()) { const kids = FS.children(p.id); const b = kids.find(c => c.name === 'bible' && c.type === 'folder'); if (b && !kids.some(c => c.name === 'library')) await ren(b, 'library'); }
+  if (!SETTINGS.cfg30) {
+    if (SETTINGS.imgGuidance === 7) SETTINGS.imgGuidance = 30;
+    for (const p of FS.projects()) { const st = p.data?.studio; if (st && st.guidance === 7) { p.data.studio = { ...st, guidance: 30 }; await DB.put('nodes', p); } }
+    SETTINGS.cfg30 = true; await saveSettings();
+  }
   for (const p of DEFAULT_PROFILES) if (!FS.get(p.id)) {
     const now = Date.now();
     const n = { id: p.id, parentId: 'lib-profiles', type: 'profile', name: p.name, created: now, updated: now, tags: [], data: { description: p.description, instructions: p.instructions, toolsets: p.toolsets } };
@@ -1287,7 +1292,7 @@ const T2I = {
   async generate({ prompt, negative, seed, guidance, resolution }) {
     const fn = plugin('textToImagePlugin'); if (!fn) throw new Error('The text-to-image plugin is not loaded (is the lists panel set up?).');
     this.inflight++; let r;
-    try { r = await fn({ prompt, negativePrompt: negative || '', seed: seed == null ? -1 : seed, guidanceScale: guidance || 7, resolution: resolution || '512x768', hideGalleryButtons: true }); } finally { this.inflight--; }
+    try { r = await fn({ prompt, negativePrompt: negative || '', seed: seed == null ? -1 : seed, guidanceScale: guidance || 30, resolution: resolution || '512x768', hideGalleryButtons: true }); } finally { this.inflight--; }
     let blob = null;
     if (r && r.canvas) { try { blob = await canvasBlob(r.canvas); } catch (e) { blob = null; } }
     if (!blob) {
@@ -1492,7 +1497,7 @@ function prepareGeneration(opts) {
   const seed = opts.seed === '' || opts.seed == null || Number(opts.seed) < 0 || isNaN(Number(opts.seed)) ? null : Math.floor(Number(opts.seed));
   const res = RESOLUTIONS.includes(opts.resolution) ? opts.resolution : SETTINGS.imgResolution;
   return { projectId: proj.id, template, prompt: final, negative: Bible.expand(opts.negative || '', proj.id).text.trim(), seed,
-    guidance: clamp(Number(opts.guidance) || SETTINGS.imgGuidance || 7, 1, 30), resolution: res,
+    guidance: clamp(Number(opts.guidance) || SETTINGS.imgGuidance || 30, 1, 30), resolution: res,
     count: clamp(Math.floor(Number(opts.count) || SETTINGS.imgCount || 2), 1, 8), styles: styleNodes.map(n => n.name), unknown: ex.unknown, used: ex.used };
 }
 function startGeneration(opts, extra = {}) {
@@ -2353,19 +2358,19 @@ JOB_KINDS.comic_draw = async (job, ctx) => {
     try { prompt = await ctx.race(Comics.promptFor(n, loc.pn, { force: a.recompose, onRetry: k => ctx.progress(st.items.length, total, `panel ${tag}: Perchance dropped the request; retrying (${k})…`) })); await Comics.save(n); }
     catch (e) { if (ctx.cancelled()) break; st.errors.push(`${tag}: ${e.message}`); st.done.push(t.panelId); await ctx.save(); continue; }
     const res = Comics.resFor(loc.pg.layout, loc.panel - 1);
-    const batch = await newBatchFolder(FS.projectOf(n.id).id, `${shortName(n.name)} p${tag}`, { prompt, template: prompt, negative: '', guidance: SETTINGS.imgGuidance || 7, resolution: res, seed: null, count: a.count, styles: [] });
+    const batch = await newBatchFolder(FS.projectOf(n.id).id, `${shortName(n.name)} p${tag}`, { prompt, template: prompt, negative: '', guidance: SETTINGS.imgGuidance || 30, resolution: res, seed: null, count: a.count, styles: [] });
     const made = [];
     const todo = Array.from({ length: a.count }, (_, i) => i);
     const worker = async () => {
       while (todo.length && !ctx.cancelled()) {
         const i = todo.shift(); let r = null, err = null;
         for (let k = 1; !r; k++) {
-          try { r = await ctx.race(T2I.generate({ prompt, negative: '', seed: -1, guidance: SETTINGS.imgGuidance || 7, resolution: res })); }
+          try { r = await ctx.race(T2I.generate({ prompt, negative: '', seed: -1, guidance: SETTINGS.imgGuidance || 30, resolution: res })); }
           catch (e) { err = e; if (ctx.cancelled() || !T2I.available()) break; await ctx.progress(st.items.length, total, `panel ${tag} failed; retrying (${k})…`); await sleepUnless(backoff(k), () => ctx.cancelled()); }
         }
         if (ctx.cancelled()) break;
         if (!r) { st.errors.push(`${tag}: ${err?.message || err}`); continue; }
-        const node = await Images.create(batch.id, r.blob, { prompt, template: prompt, negative: '', seed: r.seed, guidance: SETTINGS.imgGuidance || 7, resolution: res, source: 'generated', comic: { id: a.comicId, panelId: t.panelId } }, `img-${pad2(i + 1)}`);
+        const node = await Images.create(batch.id, r.blob, { prompt, template: prompt, negative: '', seed: r.seed, guidance: SETTINGS.imgGuidance || 30, resolution: res, source: 'generated', comic: { id: a.comicId, panelId: t.panelId } }, `img-${pad2(i + 1)}`);
         made.push(node.id); st.items.push(node.id);
         await ctx.progress(st.items.length, total, `panel ${tag}: ${made.length} of ${a.count}`);
       }
@@ -4186,7 +4191,7 @@ SCREENS.studio = {
     const seed = h('input', { type: 'number', value: d.seed ?? '', placeholder: 'random', style: { width: '9em' } });
     seed.addEventListener('input', () => { d.seed = seed.value === '' ? '' : Number(seed.value); save(); });
     const guid = h('input', { type: 'number', min: 1, max: 30, step: 0.5, value: d.guidance, style: { width: '6em' } });
-    guid.addEventListener('change', () => { d.guidance = clamp(Number(guid.value) || 7, 1, 30); guid.value = d.guidance; save(); });
+    guid.addEventListener('change', () => { d.guidance = clamp(Number(guid.value) || SETTINGS.imgGuidance || 30, 1, 30); guid.value = d.guidance; save(); });
     const lastSeed = () => { const lb = Images.lastBatch(p.id); const n = lb && Images.inFolder(lb.id)[0]; return n?.data?.seed; };
     const setBox = h('details', { class: 'box' }, h('summary', null, `Settings · ${d.count}× ${d.resolution} · guidance ${d.guidance} · seed ${d.seed === '' || d.seed == null ? 'random' : d.seed}`),
       h('div', { class: 'in' },
@@ -4195,7 +4200,7 @@ SCREENS.studio = {
         h('div', { class: 'label' }, 'Seed'), h('div', { class: 'row wrap' }, seed, h('button', { class: 'small', onclick: () => { seed.value = ''; seed.dispatchEvent(new Event('input')); } }, 'Random'),
           h('button', { class: 'small', onclick: () => { const s = lastSeed(); if (s == null) return toast('No previous seed.'); seed.value = s; seed.dispatchEvent(new Event('input')); } }, 'Last seed')),
         h('div', { class: 'hint' }, 'A fixed seed with the same prompt gives a similar image. With a count above 1, seeds go up by one per image.'),
-        h('div', { class: 'label' }, 'Guidance'), h('div', { class: 'row' }, guid, h('span', { class: 'hint' }, '3–5 more natural, 7+ follows the prompt more strictly')),
+        h('div', { class: 'label' }, 'Guidance'), h('div', { class: 'row' }, guid, h('span', { class: 'hint' }, '1–30 · higher follows the prompt more closely (default ' + SETTINGS.imgGuidance + ')')),
         h('div', { class: 'label' }, 'Negative prompt'), neg,
         h('div', { class: 'row wrap', style: { marginTop: '6px' } }, h('button', { class: 'small', onclick: () => { neg.value = STANDARD_NEGATIVE; neg.dispatchEvent(new Event('input')); } }, 'Standard negative'), h('button', { class: 'small', onclick: () => { neg.value = ''; neg.dispatchEvent(new Event('input')); } }, 'Clear'))));
     if (sessionStorage.getItem('studio-settings-open') === '1') setBox.open = true;
