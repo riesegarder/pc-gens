@@ -1,5 +1,6 @@
+ai = {import:ai-text-plugin}
 textToImagePlugin = {import:text-to-image-plugin}
 
-// Loader generator: the app's real code lives at
-//   github.com/riesegarder/pc-gens/blob/main/prompt-refiner/app.html
-// and is fetched by the HTML panel. Only edit this panel when a plugin import changes.
+// Standard pc-gens lists panel. The app's real code is app.html in this generator's
+// folder at github.com/riesegarder/pc-gens, fetched live by the HTML panel (loader.html).
+// Paste this once. It only needs pasting again if a new plugin import is added.
