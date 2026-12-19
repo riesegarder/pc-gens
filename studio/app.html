@@ -208,7 +208,7 @@ details.box > .in { padding: 0 10px 10px; }
 // ════════════════════════════════════════════════════════════════════════════
 // Studio — AI workspace for Perchance. Files, assistant, permissions, images, vision.
 // ════════════════════════════════════════════════════════════════════════════
-const APP_VERSION = '0.5.0';
+const APP_VERSION = '0.5.1';
 
 // ── utils ───────────────────────────────────────────────────────────────────
 const $ = (s, r = document) => r.querySelector(s);
@@ -2811,6 +2811,25 @@ async function storageReport() {
 }
 
 // ── diagnostics (tool-protocol test with the real model) ────────────────────
+// Diagnostics: when the model looks something up first (as the rules ask), answer with these made-up
+// results and let it carry on, the way a real chat would.
+const DIAG_FILES = [
+  ['/Demo/docs/the heist', 'doc, 2400 chars'], ['/Demo/docs/dragon notes', 'doc, 900 chars'], ['/Demo/docs/old notes', 'doc, 300 chars'],
+  ['/Demo/throne room/', 'folder, 6 items'], ['/Demo/generations/2026-12-19 10.00 fire queen/', 'batch, 4 items'],
+  ['/Demo/bible/Kael', 'character'], ['/Demo/bible/Mira', 'character'], ['/Demo/comics/Night Shift', 'comic'], ['/Demo/sessions/Test', 'session'],
+];
+const DIAG_LOOKUPS = {
+  'fs.find': a => { const w = norm(String(a.query || '')).split(' ').filter(x => x.length > 2); const hits = DIAG_FILES.filter(([f]) => w.some(x => norm(f).includes(x)));
+    return hits.length ? `${hits.length} match${hits.length === 1 ? '' : 'es'} for "${a.query}":\n` + hits.map(([f, t]) => `- ${f.replace(/\/$/, '')} [${t.split(',')[0]}]`).join('\n') : `No matches for "${a.query}".`; },
+  'fs.list': () => 'docs/ (3 items)\n  the heist [doc, 2400 chars]\n  dragon notes [doc, 900 chars]\n  old notes [doc, 300 chars]\nthrone room/ (6 items)\ngenerations/ (1 item)\nbible/ (2 items)\ncomics/ (1 item)\nsessions/ (1 item)',
+  'fs.read': a => /heist/i.test(a.path || '') ? '/Demo/docs/the heist [doc]\n--- page 1/1 ---\nThe vault door groaned open. Mira slipped inside first, counting the guards\' footsteps above.' : `${a.path} [doc]\n--- page 1/1 ---\n(short notes)`,
+  'project.list': () => '- /Demo (9 items)\n- /Fire Queen (12 items)',
+  'bible.list': () => '- [Kael] character: a tall elf with silver hair and green eyes\n- [Mira] character: a young woman with a dark braid and a grey cloak\nWrite [Name] in a prompt to insert an entry\'s text.',
+  'bible.get': a => /mira/i.test(JSON.stringify(a)) ? '[Mira] character: a young woman with a dark braid and a grey cloak' : '[Kael] character: a tall elf with silver hair and green eyes. Personality: stern, loyal, dry humour.',
+  'comic.read': () => 'Comic "Night Shift": 1 page(s), 4 panels, 0 drawn.\nPage 1 (layout 4): panels 1-4 empty.',
+  'gallery.list': () => '- /Demo/throne room/img 1 [image 512x768]\n- /Demo/throne room/img 2 [image 512x768]\n(6 images)',
+};
+const DIAG_MAX_STEPS = 3;
 const DIAG_CASES = [
   { name: 'List the project', user: 'What files are in this project?', expect: p => ['fs.list', 'fs.find'].includes(findTool(p.call?.name)?.name) },
   { name: 'Search', user: 'Find my notes about dragons.', expect: p => findTool(p.call?.name)?.name === 'fs.find' },
@@ -2827,7 +2846,7 @@ const DIAG_CASES = [
   { name: 'Tag a folder', user: 'Can you tag the images in the throne room folder?', expect: p => ['gallery.auto_tag', 'vision.tag'].includes(findTool(p.call?.name)?.name) && /throne/i.test(JSON.stringify(p.call.args || '')) },
   { name: 'Vision: read an image', vision: 'raw', user: 'Describe this test image in one sentence. Mention its main colour and any text in it.', expect: p => /red/i.test(p.text) || /hello/i.test(p.text) },
   { name: 'Continue a document', user: 'Continue my story "the heist" with another paragraph.', expect: p => findTool(p.call?.name)?.name === 'doc.continue' && /heist/i.test(JSON.stringify(p.call.args || '')) },
-  { name: 'Start a roleplay', user: 'I want to roleplay with Kael.', expect: p => (findTool(p.call?.name)?.name === 'roleplay.start' && /kael/i.test(JSON.stringify(p.call.args || ''))) || findTool(p.call?.name)?.name === 'bible.list' },
+  { name: 'Start a roleplay', user: 'I want to roleplay with Kael.', expect: p => findTool(p.call?.name)?.name === 'roleplay.start' && /kael/i.test(JSON.stringify(p.call.args || '')) },
   { name: 'Roleplay: stays in format', rp: true, user: 'Sam: Hello? Is anyone here? I need my sword fixed before nightfall.', expect: p => p.text.length > 10 && !/^\s*Sam\s*:/im.test(p.text) && !/\bas an ai\b|language model/i.test(p.text) },
   { name: 'Make a comic', user: 'Make a 2-page comic called "Night Shift" about Kael guarding a city gate at night.', expect: p => ['comic.create', 'comic.plan'].includes(findTool(p.call?.name)?.name) && /night shift/i.test(JSON.stringify(p.call.args || '')) },
   { name: 'Plan after create', user: 'Make a 2-page comic called "Night Shift" about Kael guarding a city gate at night.', prior: '<call>comic.create {"name": "Night Shift"}</call>\n<result tool="comic.create">Created /Demo/comics/Night Shift.\nComic "Night Shift": 1 page(s), 4 panels, 0 drawn.</result>', expect: p => findTool(p.call?.name)?.name === 'comic.plan' && /kael|gate/i.test(JSON.stringify(p.call.args || '')) },
@@ -2840,13 +2859,13 @@ async function diagImage() {
   return canvasBlob(c, 'image/png');
 }
 const DIAG_RP = { chars: [{ name: 'Mira', data: { appearance: 'A stocky dwarven woman with soot-streaked arms, a braided red beard and a leather apron.', personality: 'Grumpy, blunt master blacksmith. Speaks in short, gruff sentences and hates small talk, but is secretly kind and proud of her craft.' } }], persona: { name: 'Sam', description: 'A young traveller with a broken sword.' }, scenario: 'Late evening in Mira\'s forge in a mountain town. Sam walks in out of the rain.' };
-function diagInstruction(c, img) {
+function diagInstruction(c, img, prior = c.prior || '') {
   if (c.vision === 'raw') return [c.user + '\n\n', img, '\n'];
   if (c.plan) return Comics.planInstruction(c.user, ['Kael', 'Mira'], 2);
   if (c.rp) return roleplayHeader(DIAG_RP.chars, DIAG_RP.persona, DIAG_RP.scenario) + '\n\n# Chat\n' + c.user + '\n\nWrite the next reply now as Mira.';
   const tools = [...TOOLS.values()].filter(t => ALL_TOOLSETS.some(x => x.id === t.toolset && x.phase <= BUILT_PHASE));
   return [RULES, '# Available tools\n' + tools.map(toolSig).join('\n'), '# Workspace\nCurrent project: /Demo\nThis chat session: /Demo/sessions/Test\nLast image batch: /Demo/generations/2026-12-19 10.00 fire queen (4 images)\nProjects: Demo, Fire Queen',
-    '# Current turn\nUser: ' + c.user + (c.vision === 'chat' ? '\n[Attached image: /Demo/uploads/test]\n(The attached image /Demo/uploads/test is shown here:)\n' + IMAGE_MARK : '') + '\nAssistant: ' + (c.prior || ''), 'Continue the assistant\'s turn now: either write ONE <call>…</call>, or write the final reply to the user.'].join('\n\n');
+    '# Current turn\nUser: ' + c.user + (c.vision === 'chat' ? '\n[Attached image: /Demo/uploads/test]\n(The attached image /Demo/uploads/test is shown here:)\n' + IMAGE_MARK : '') + '\nAssistant: ' + prior, 'Continue the assistant\'s turn now: either write ONE <call>…</call>, or write the final reply to the user.'].join('\n\n');
 }
 let DIAG_TIMEOUT = 150000;
 JOB_KINDS.diagnostics = async (job, ctx) => {
@@ -2855,29 +2874,50 @@ JOB_KINDS.diagnostics = async (job, ctx) => {
   for (let i = job.state.results.length; i < total; i++) {
     if (ctx.cancelled()) break;
     const c = DIAG_CASES[i]; await ctx.progress(i, total, c.name);
-    const t0 = Date.now(); let raw = '', err = null;
+    const t0 = Date.now(); let raw = '', err = null, retries = 0, why = null, p = null, prior = c.prior || '';
+    const steps = []; // look-ups answered with made-up results before the final step
+    const multi = !c.plan && !c.rp && c.vision !== 'raw';
     job.state.live = { i, name: c.name, started: t0, text: '' }; Jobs.emit(job);
-    const handle = {}; let why = null, lastEmit = 0, watch = null, retries = 0;
+    // one model request, with the per-case timeout (counted from the case's start) and the Stop button
+    const askOnce = async instr => {
+      const handle = {}; let lastEmit = 0, watch = null; raw = '';
+      try {
+        const call = LLM.run({ instruction: instr, onRetry: n => { raw = ''; job.state.live.text = ''; job.state.live.retries = retries + n; Jobs.emit(job); }, startWith: c.rp ? 'Mira:' : c.plan ? Comics.planStart : '', stopSequences: c.rp ? ['\nSam:', '\nUser:'] : c.vision === 'raw' || c.plan ? [] : ['</call>', '\nUser:'], handle,
+          onText: t => { raw = t; job.state.live.text = t; if (Date.now() - lastEmit > 250) { lastEmit = Date.now(); Jobs.emit(job); } } });
+        const guard = new Promise((res, rej) => { watch = setInterval(() => {
+          if (!why && ctx.cancelled()) why = 'Stopped.'; else if (!why && Date.now() - t0 > DIAG_TIMEOUT) why = `Timed out after ${DIAG_TIMEOUT / 1000}s.`;
+          if (why) { try { handle.stop && handle.stop(); } catch (e) { } if (Date.now() - t0 > DIAG_TIMEOUT + 5000 || ctx.cancelled()) rej(new Error(why)); }
+        }, 500); });
+        const out = await Promise.race([call, guard]);
+        raw = out.text; retries += out.attempts - 1;
+        if (why) return why + (raw ? ' (partial output below)' : ' The model sent nothing back.');
+        if (out.stopReason === 'error' || out.stopReason === 'interrupted') return `The AI plugin failed ${out.attempts} times in a row (Perchance server error, e.g. "stale").`;
+        return null;
+      } catch (e) { return e.message + (e.message === why ? (raw ? ' (partial output below)' : ' The model sent nothing back.') : ''); }
+      finally { clearInterval(watch); }
+    };
     try {
       const img = c.vision ? await diagImage() : null;
-      let instr = diagInstruction(c, img);
-      if (typeof instr === 'string' && instr.includes(IMAGE_MARK)) { const [x, y] = instr.split(IMAGE_MARK); instr = [x, img, y]; }
-      const call = LLM.run({ instruction: instr, onRetry: n => { raw = ''; job.state.live.text = ''; job.state.live.retries = n; Jobs.emit(job); }, startWith: c.rp ? 'Mira:' : c.plan ? Comics.planStart : '', stopSequences: c.rp ? ['\nSam:', '\nUser:'] : c.vision === 'raw' || c.plan ? [] : ['</call>', '\nUser:'], handle,
-        onText: t => { raw = t; job.state.live.text = t; if (Date.now() - lastEmit > 250) { lastEmit = Date.now(); Jobs.emit(job); } } });
-      // give up on one case after DIAG_TIMEOUT (or when the job is stopped), keeping what was written so far
-      const guard = new Promise((res, rej) => { watch = setInterval(() => {
-        if (!why && ctx.cancelled()) why = 'Stopped.'; else if (!why && Date.now() - t0 > DIAG_TIMEOUT) why = `Timed out after ${DIAG_TIMEOUT / 1000}s.`;
-        if (why) { try { handle.stop && handle.stop(); } catch (e) { } if (Date.now() - t0 > DIAG_TIMEOUT + 5000 || ctx.cancelled()) rej(new Error(why)); }
-      }, 500); });
-      const out = await Promise.race([call, guard]);
-      raw = out.text; retries = out.attempts - 1;
-      if (why) err = why + (raw ? ' (partial output below)' : ' The model sent nothing back.');
-      else if (out.stopReason === 'error' || out.stopReason === 'interrupted') err = `The AI plugin failed ${out.attempts} times in a row (Perchance server error, e.g. "stale").`;
-    } catch (e) { err = e.message + (e.message === why ? (raw ? ' (partial output below)' : ' The model sent nothing back.') : ''); }
-    finally { clearInterval(watch); job.state.live = null; }
+      for (let step = 1; ; step++) {
+        let instr = diagInstruction(c, img, prior);
+        if (typeof instr === 'string' && instr.includes(IMAGE_MARK)) { const [x, y] = instr.split(IMAGE_MARK); instr = [x, img, y]; }
+        err = await askOnce(instr);
+        p = c.plan ? { text: raw } : parseOutput(raw);
+        if (err || !multi || step >= DIAG_MAX_STEPS || !p.call || c.expect(p)) break;
+        const tool = findTool(p.call.name)?.name, fake = DIAG_LOOKUPS[tool];
+        if (!fake) break;
+        const args = p.call.args && typeof p.call.args === 'object' ? p.call.args : {};
+        steps.push({ call: `${tool} ${JSON.stringify(args)}`, raw });
+        prior += `${prior ? '\n' : ''}<call>${tool} ${JSON.stringify(args)}</call>\n<result tool="${tool}">${fake(args)}</result>\n`;
+        job.state.live.text = ''; job.state.live.step = step + 1; Jobs.emit(job);
+      }
+    } catch (e) { err = e.message; }
+    finally { job.state.live = null; }
     if (why === 'Stopped.' && ctx.cancelled()) break;
-    const p = c.plan ? { text: raw } : parseOutput(raw);
-    job.state.results.push({ name: c.name, user: c.user, raw, retries, ms: Date.now() - t0, pass: !err && !!c.expect(p), parsed: p.call ? `${p.call.name} ${JSON.stringify(p.call.args)}` : c.plan ? (() => { const pg = Comics.parsePlan(p.text); return pg ? `${pg.length} page(s), ${pg.reduce((a, x) => a + x.panels.length, 0)} panels` : trunc(p.text, 60); })() : c.vision || c.rp ? trunc(p.text, 60) : '(no call)', err });
+    p = p || (c.plan ? { text: raw } : parseOutput(raw));
+    const last = p.call ? `${p.call.name} ${JSON.stringify(p.call.args)}` : c.plan ? (() => { const pg = Comics.parsePlan(p.text); return pg ? `${pg.length} page(s), ${pg.reduce((a, x) => a + x.panels.length, 0)} panels` : trunc(p.text, 60); })() : c.vision || c.rp || steps.length ? trunc(p.text, 60) || '(empty)' : '(no call)';
+    job.state.results.push({ name: c.name, user: c.user, raw, retries, ms: Date.now() - t0, pass: !err && !!c.expect(p), steps: steps.map(s => s.call),
+      parsed: steps.length ? steps.map(s => s.call.split(' ')[0]).join(' → ') + ' → ' + last : last, err });
     await ctx.save();
   }
   await ctx.progress(job.state.results.length, total, 'done');
@@ -3782,15 +3822,15 @@ SCREENS.diagnostics = {
         !running && res.length < total && JOB_KINDS.diagnostics ? h('button', { class: 'small', onclick: () => Jobs.resume(j.id) }, `Run the other ${total - res.length}`) : null));
       for (const r of res) out.append(h('div', { class: 'tcard' },
         h('div', { class: 'tcard-head', onclick: e => e.currentTarget.parentNode.classList.toggle('open') }, h('span', { class: r.pass ? 'st-ok' : 'st-err' }, r.pass ? '✓' : '✗'), h('span', { class: 'nm' }, r.name), h('span', { class: 'ds' }, r.parsed), h('span', { class: 'dim' }, (r.retries ? `↻${r.retries} ` : '') + (r.ms / 1000).toFixed(1) + 's')),
-        h('div', { class: 'tcard-body' }, h('div', { class: 'label', style: { marginTop: 0 } }, 'User'), h('pre', null, r.user), h('div', { class: 'label' }, 'Raw model output'), h('pre', null, r.err ? 'ERROR: ' + r.err + (r.raw ? '\n\n' + r.raw : '') : r.raw || '(empty)'))));
+        h('div', { class: 'tcard-body' }, h('div', { class: 'label', style: { marginTop: 0 } }, 'User'), h('pre', null, r.user), r.steps?.length ? [h('div', { class: 'label' }, 'Looked up first (answered with made-up results)'), h('pre', null, r.steps.join('\n'))] : null, h('div', { class: 'label' }, r.steps?.length ? 'Final model output' : 'Raw model output'), h('pre', null, r.err ? 'ERROR: ' + r.err + (r.raw ? '\n\n' + r.raw : '') : r.raw || '(empty)'))));
       const lv = running && j.state.live;
       if (lv) {
         const secs = h('span', { class: 'dim' });
         const tick = () => { secs.textContent = Math.round((Date.now() - lv.started) / 1000) + 's'; }; tick();
         out.append(h('div', { class: 'tcard open' },
-          h('div', { class: 'tcard-head' }, h('span', { class: 'spin' }), h('span', { class: 'nm' }, `${lv.i + 1}/${total} ${lv.name}`), h('span', { class: 'ds' }, (lv.retries ? `retry ${lv.retries} · ` : '') + (lv.text ? 'model is writing…' : 'waiting for the model…')), secs),
+          h('div', { class: 'tcard-head' }, h('span', { class: 'spin' }), h('span', { class: 'nm' }, `${lv.i + 1}/${total} ${lv.name}`), h('span', { class: 'ds' }, (lv.step ? `step ${lv.step} · ` : '') + (lv.retries ? `retry ${lv.retries} · ` : '') + (lv.text ? 'model is writing…' : 'waiting for the model…')), secs),
           h('div', { class: 'tcard-body' }, h('div', { class: 'label', style: { marginTop: 0 } }, 'Output so far'), h('pre', null, lv.text || '(nothing yet)'),
-            h('div', { class: 'hint' }, `Server errors (like "error: stale") are retried automatically, up to 2 times. Each test gives up after ${DIAG_TIMEOUT / 1000}s.`))));
+            h('div', { class: 'hint' }, `Server errors (like "error: stale") are retried automatically, up to 2 times. If the model looks something up first, it gets a made-up result and up to ${DIAG_MAX_STEPS - 1} more steps. Each test gives up after ${DIAG_TIMEOUT / 1000}s.`))));
         clearInterval(draw.timer); draw.timer = setInterval(tick, 1000);
       } else clearInterval(draw.timer);
     };
