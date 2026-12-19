@@ -224,7 +224,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.6.1';
+const APP_VERSION = '0.6.2';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -379,7 +379,7 @@ const saveGrants = () => DB.put('kv', { k: 'grants', v: GRANTS });
 const SYS = { root: 'root', library: 'library', trash: 'trash', profiles: 'lib-profiles', bible: 'lib-bible', prompts: 'lib-prompts' };
 const CONTAINER_TYPES = new Set(['root', 'folder', 'project', 'library', 'trash']);
 const TYPE_ICON = { root: '◇', folder: '▸', project: '◆', library: '▣', trash: '⌫', doc: '≡', session: '✦', profile: '☺', image: '◩', prompt: '❝', character: '☻', style: '✎', place: '⌂', variable: '$', comic: '▥' };
-const TYPE_LABEL = { folder: 'folder', project: 'project', library: 'library', trash: 'trash', doc: 'document', session: 'chat session', profile: 'profile', image: 'image', prompt: 'prompt recipe', character: 'character', style: 'style', place: 'place', variable: 'variable', comic: 'comic' };
+const TYPE_LABEL = { folder: 'folder', project: 'project', library: 'shared folder', trash: 'trash', doc: 'document', session: 'chat session', profile: 'profile', image: 'image', prompt: 'prompt recipe', character: 'character', style: 'style', place: 'place', variable: 'variable', comic: 'comic' };
 const ICONS = {
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
@@ -451,7 +451,7 @@ function tintTile(name, color, sm = true) { return h('span', { class: 'tile' + (
 function typeKey(n) { return typeof n === 'string' ? n : n.type === 'session' && n.data?.kind === 'roleplay' ? 'roleplay' : n.type; }
 function typeTile(n, sm = true) { const [ic, c] = TYPE_STYLE[typeKey(n)] || ['doc', '#9d9d9d']; return tintTile(ic, c, sm); }
 function typeIcon(n) { const [ic, c] = TYPE_STYLE[typeKey(n)] || ['doc', '#9d9d9d']; return icon(ic, { cls: 'sm', color: c }); }
-const PROJECT_FOLDERS = ['sessions', 'docs', 'images', 'prompts', 'bible', 'comics', 'generations'];
+const PROJECT_FOLDERS = ['sessions', 'docs', 'images', 'prompts', 'library', 'comics', 'generations'];
 const BIBLE_KINDS = ['character', 'style', 'place', 'variable'];
 const BIBLE_FIELD = { character: 'appearance', style: 'text', place: 'description', variable: 'value' };
 const BIBLE_FIELD_LABEL = { character: 'Appearance (used in image prompts)', style: 'Style text (added to prompts)', place: 'Description', variable: 'Value' };
@@ -659,11 +659,15 @@ const Projects = {
 async function ensureSystem() {
   const mk = async (id, parentId, type, name, data = {}) => { if (!FS.get(id)) { const now = Date.now(); const n = { id, parentId, type, name, created: now, updated: now, tags: [], data }; FS._index(n); await DB.put('nodes', n); } };
   await mk('root', null, 'root', '');
-  await mk('library', 'root', 'library', 'Library');
+  await mk('library', 'root', 'library', 'Shared');
   await mk('lib-profiles', 'library', 'folder', 'profiles');
-  await mk('lib-bible', 'library', 'folder', 'bible');
+  await mk('lib-bible', 'library', 'folder', 'library');
   await mk('lib-prompts', 'library', 'folder', 'prompts');
   await mk('trash', 'root', 'trash', 'Trash');
+  const ren = async (n, name) => { if (n && n.name !== name) { n.name = name; await DB.put('nodes', n); } };
+  if (FS.get('library')?.name === 'Library') await ren(FS.get('library'), 'Shared');
+  if (FS.get('lib-bible')?.name === 'bible') await ren(FS.get('lib-bible'), 'library');
+  for (const p of FS.projects()) { const kids = FS.children(p.id); const b = kids.find(c => c.name === 'bible' && c.type === 'folder'); if (b && !kids.some(c => c.name === 'library')) await ren(b, 'library'); }
   for (const p of DEFAULT_PROFILES) if (!FS.get(p.id)) {
     const now = Date.now();
     const n = { id: p.id, parentId: 'lib-profiles', type: 'profile', name: p.name, created: now, updated: now, tags: [], data: { description: p.description, instructions: p.instructions, toolsets: p.toolsets } };
@@ -674,7 +678,7 @@ async function ensureSystem() {
 const BUILT_PHASE = 5;
 const ALL_TOOLSETS = [
   { id: 'fs', label: 'Files', phase: 1 }, { id: 'workspace', label: 'Workspace', phase: 1 }, { id: 'system', label: 'System', phase: 1 },
-  { id: 'bible', label: 'Bible', phase: 2 }, { id: 'prompt', label: 'Prompt', phase: 2 }, { id: 'image', label: 'Image', phase: 2 },
+  { id: 'bible', label: 'Library', phase: 2 }, { id: 'prompt', label: 'Prompt', phase: 2 }, { id: 'image', label: 'Image', phase: 2 },
   { id: 'gallery', label: 'Gallery', phase: 2 }, { id: 'vision', label: 'Vision', phase: 3 }, { id: 'writer', label: 'Writer', phase: 4 },
   { id: 'roleplay', label: 'Roleplay', phase: 4 }, { id: 'comic', label: 'Comic', phase: 5 },
 ];
@@ -814,11 +818,13 @@ const Jobs = {
 const TOOLS = new Map();
 const defTool = t => TOOLS.set(t.name, t);
 function toolSig(t) { return `${t.name}(${t.args.map(a => a.req ? a.n : a.n + '?').join(', ')}) — ${t.summary}`; }
+const TOOL_ALIAS = { 'bible.list': 'library.list', 'bible.save': 'library.save', 'bible.expand': 'library.expand' };
 function findTool(name) {
   if (!name) return null;
   if (TOOLS.has(name)) return TOOLS.get(name);
   const n = String(name).toLowerCase().replace(/[\s_\-/:]+/g, '.').replace(/\.+/g, '.').replace(/^\.|\.$/g, '');
   if (TOOLS.has(n)) return TOOLS.get(n);
+  if (TOOL_ALIAS[n]) return TOOLS.get(TOOL_ALIAS[n]);
   let best = null, bd = 3;
   for (const t of TOOLS.values()) { const d = lev(t.name, n); if (d < bd) { bd = d; best = t; } }
   return bd <= 2 ? best : null;
@@ -954,7 +960,7 @@ defTool({ name: 'fs.read', toolset: 'fs', category: 'read', summary: 'Read a fil
 defTool({ name: 'fs.mkdir', toolset: 'fs', category: 'write', summary: 'Create a folder (and any missing parents). Relative paths are inside the current project.',
   args: [{ n: 'path', t: 'string', req: true }], describe: a => a.path,
   async run(a, ctx) { const p = absPath(a.path, ctx); const ex = FS.byPath(p); const n = await FS.mkdirp(p); return { summary: ex ? `Already exists: ${P(n.id)}` : `Created ${P(n.id)}`, open: n.id }; } });
-defTool({ name: 'fs.write', toolset: 'fs', category: 'write', summary: 'Create a text document, or replace its whole text. A bare name goes in the current project\'s docs/. (Use prompt.save / bible.save for prompts and bible entries.)',
+defTool({ name: 'fs.write', toolset: 'fs', category: 'write', summary: 'Create a text document, or replace its whole text. A bare name goes in the current project\'s docs/. (Use prompt.save / library.save for prompts and library entries.)',
   args: [{ n: 'path', t: 'string', req: true }, { n: 'content', t: 'string', req: true }, { n: 'tags', t: 'array' }],
   describe: a => `${a.path} (${(a.content || '').length} chars)`,
   async run(a, ctx) {
@@ -1123,10 +1129,10 @@ defTool({ name: 'jobs.cancel', toolset: 'system', category: 'write', summary: 'S
   run(a) { return { summary: Jobs.cancel(a.job) ? `Stopping ${a.job}.` : `No running job ${a.job}.` }; } });
 defTool({ name: 'storage.usage', toolset: 'system', category: 'read', summary: 'Show storage used.', args: [], describe: () => '',
   async run() { return { summary: await storageReport() }; } });
-defTool({ name: 'data.export', toolset: 'system', category: 'read', summary: 'Prepare an export file the user can download (scope: all, library, or a project name).',
+defTool({ name: 'data.export', toolset: 'system', category: 'read', summary: 'Prepare an export file the user can download (scope: all, shared, or a project name).',
   args: [{ n: 'scope', t: 'string' }, { n: 'images', t: 'boolean' }], describe: a => (a.scope || 'all') + (a.images === false ? ' (no images)' : ''),
   async run(a, ctx) {
-    const scope = !a.scope || a.scope === 'all' ? 'all' : a.scope.toLowerCase() === 'library' ? 'library' : resolveCtx(a.scope, ctx, { type: 'project' }).id;
+    const scope = !a.scope || a.scope === 'all' ? 'all' : ['shared', 'library'].includes(a.scope.toLowerCase()) ? 'library' : resolveCtx(a.scope, ctx, { type: 'project' }).id;
     const ex = await Data.exportData(scope, { images: a.images !== false });
     return { summary: `Export ready (${ex.counts}). The user can download it from the card.`, data: { exportScope: scope, exportImages: a.images !== false } };
   } });
@@ -1298,7 +1304,7 @@ const normKey = s => String(s || '').toLowerCase().replace(/[\s_\-]+/g, ' ').tri
 const Bible = {
   folders(projectId) {
     const out = [];
-    if (projectId) { const f = FS.children(projectId).find(c => c.name.toLowerCase() === 'bible' && FS.isContainer(c)); if (f) out.push(f); }
+    if (projectId) { const f = FS.children(projectId).find(c => ['library', 'bible'].includes(c.name.toLowerCase()) && FS.isContainer(c)); if (f) out.push(f); }
     out.push(FS.get('lib-bible')); return out.filter(Boolean);
   },
   entries(projectId, kind) {
@@ -1325,12 +1331,13 @@ const Bible = {
     out = out.replace(/\[([^\[\]\n]{1,60})\]/g, '$1');
     return { text: out, used, unknown: [...missing].filter(u => !used.some(x => normKey(x) === normKey(u))) };
   },
-  async save(projectId, { kind, name, text, personality, notes, position, library }) {
+  async save(projectId, { kind, name, text, personality, notes, position, library, shared }) {
+    library = library || shared;
     kind = String(kind || '').toLowerCase().replace(/s$/, '');
     if (!BIBLE_KINDS.includes(kind)) throw new Error(`kind must be one of: ${BIBLE_KINDS.join(', ')}.`);
     let folder;
     if (library || !projectId) folder = FS.get('lib-bible');
-    else folder = await Projects.folder(projectId, 'bible');
+    else folder = await Projects.folder(projectId, 'library');
     const ex = FS.descendants(folder.id).find(n => BIBLE_KINDS.includes(n.type) && normKey(n.name) === normKey(name));
     const data = {};
     if (text != null) data[BIBLE_FIELD[kind]] = text;
@@ -1415,7 +1422,7 @@ const PromptKit = {
     if (!String(prompt || '').trim()) issues.push(['err', 'The prompt is empty.']);
     if (tok > 512) issues.push(['err', `About ${tok} tokens: over the model's 512-token limit, the end will be cut off.`]);
     else if (tok > 420) issues.push(['warn', `About ${tok} tokens: close to the 512-token limit.`]);
-    if (ex.unknown.length) issues.push(['warn', `Unknown bible references: ${ex.unknown.map(u => '[' + u + ']').join(', ')} (left as plain words).`]);
+    if (ex.unknown.length) issues.push(['warn', `Unknown library references: ${ex.unknown.map(u => '[' + u + ']').join(', ')} (left as plain words).`]);
     if (/photo-?realistic/i.test(ex.text)) issues.push(['warn', '"photorealistic" makes Chroma paint; describe the photo literally ("A RAW DSLR photograph", lighting, lens).']);
     if (/\(\(|\)\)|:\s*\d(\.\d+)?\)/.test(ex.text)) issues.push(['warn', 'Bracket emphasis/weights do not work here; use "very"/"extremely" or repeat with synonyms.']);
     const commas = (ex.text.match(/,/g) || []).length, periods = (ex.text.match(/\./g) || []).length;
@@ -1537,8 +1544,8 @@ async function runGeneration(opts, ctx) {
   const notes = [];
   if (j.status === 'cancelled') notes.push('Stopped early by the user.');
   if (res.failed || (j.status === 'cancelled' && ids.length < j.args.count)) notes.push(`${j.args.count - ids.length} image(s) not generated${j.state.errors?.length ? ': ' + trunc(j.state.errors[0], 120) : ''}.`);
-  if (j.args.unknown?.length) notes.push(`Unknown bible references left as words: ${j.args.unknown.join(', ')}.`);
-  if (j.args.used?.length) notes.push(`Expanded bible entries: ${j.args.used.join(', ')}.`);
+  if (j.args.unknown?.length) notes.push(`Unknown library references left as words: ${j.args.unknown.join(', ')}.`);
+  if (j.args.used?.length) notes.push(`Expanded library entries: ${j.args.used.join(', ')}.`);
   if (j.args.styles?.length) notes.push(`Styles added: ${j.args.styles.join(', ')}.`);
   return { summary: `Generated ${ids.length} image${ids.length === 1 ? '' : 's'} in ${batch ? P(batch.id) : '(batch deleted)'}:\n${lines.join('\n')}\nPrompt used: ${trunc(j.args.prompt, 500)}${notes.length ? '\n' + notes.join('\n') : ''}\n(The user can see the images in the chat.)`,
     open: batch?.id || null, data: { images: ids } };
@@ -1569,24 +1576,24 @@ async function saveImagesTo(nodes, folderRef, ctx) {
   return { dest, out };
 }
 
-defTool({ name: 'bible.list', toolset: 'bible', category: 'read', summary: 'List bible entries (characters, styles, places, variables) for the current project plus the shared Library.',
+defTool({ name: 'library.list', toolset: 'bible', category: 'read', summary: 'List library entries (characters, styles, places, variables) for the current project plus the Shared ones.',
   args: [{ n: 'kind', t: 'string' }, { n: 'project', t: 'string' }], describe: a => a.kind || 'all',
   run(a, ctx) {
     const proj = a.project ? resolveCtx(a.project, ctx, { type: 'project' }) : ctxProject(ctx);
     const kind = a.kind ? String(a.kind).toLowerCase().replace(/s$/, '') : null;
     if (kind && !BIBLE_KINDS.includes(kind)) throw new Error(`kind must be one of: ${BIBLE_KINDS.join(', ')}.`);
     const es = Bible.entries(proj?.id, kind);
-    if (!es.length) return { summary: `No ${kind || 'bible'} entries yet. Create them with bible.save.` };
-    return { summary: es.map(n => `- [${n.name}] ${n.type}${Bible.scope(n) === 'library' ? ' (library)' : ''}: ${trunc(Bible.text(n), 140)}`).join('\n') + '\nWrite [Name] in a prompt to insert an entry\'s text.', open: proj ? null : 'lib-bible' };
+    if (!es.length) return { summary: `No ${kind ? kind + ' ' : ''}library entries yet. Create them with library.save.` };
+    return { summary: es.map(n => `- [${n.name}] ${n.type}${Bible.scope(n) === 'library' ? ' (shared)' : ''}: ${trunc(Bible.text(n), 140)}`).join('\n') + '\nWrite [Name] in a prompt to insert an entry\'s text.', open: proj ? null : 'lib-bible' };
   } });
-defTool({ name: 'bible.save', toolset: 'bible', category: 'write', summary: 'Create or update a bible entry. kind: character (text = visual appearance), style, place or variable. library=true shares it with all projects.',
-  args: [{ n: 'kind', t: 'string', req: true }, { n: 'name', t: 'string', req: true }, { n: 'text', t: 'string' }, { n: 'personality', t: 'string' }, { n: 'notes', t: 'string' }, { n: 'library', t: 'boolean' }],
+defTool({ name: 'library.save', toolset: 'bible', category: 'write', summary: 'Create or update a library entry. kind: character (text = visual appearance), style, place or variable. shared=true shares it with all projects.',
+  args: [{ n: 'kind', t: 'string', req: true }, { n: 'name', t: 'string', req: true }, { n: 'text', t: 'string' }, { n: 'personality', t: 'string' }, { n: 'notes', t: 'string' }, { n: 'shared', t: 'boolean' }],
   describe: a => `${a.kind} ${a.name}`,
   async run(a, ctx) {
     const { node, created } = await Bible.save(ctx.projectId, a);
     return { summary: `${created ? 'Created' : 'Updated'} ${node.type} ${P(node.id)}. Use it in prompts as [${node.name}].`, open: node.id };
   } });
-defTool({ name: 'bible.expand', toolset: 'bible', category: 'read', summary: 'Show text with [Name] bible references replaced by their saved text.',
+defTool({ name: 'library.expand', toolset: 'bible', category: 'read', summary: 'Show text with [Name] library references replaced by their saved text.',
   args: [{ n: 'text', t: 'string', req: true }], describe: a => trunc(a.text, 50),
   run(a, ctx) { const ex = Bible.expand(a.text, ctx.projectId); return { summary: `${ex.text}${ex.used.length ? '\nExpanded: ' + ex.used.join(', ') : ''}${ex.unknown.length ? '\nUnknown: ' + ex.unknown.join(', ') : ''}` }; } });
 
@@ -1596,7 +1603,7 @@ function promptArg(v, ctx) {
   return { text: s, node: null };
 }
 function checkSummary(c) { return `~${c.tokens}/512 tokens. ` + c.issues.map(([k, t]) => (k === 'ok' ? '' : k === 'err' ? 'Problem: ' : 'Note: ') + t).join(' '); }
-defTool({ name: 'prompt.compose', toolset: 'prompt', category: 'generate', summary: 'Turn a rough idea into a full image prompt for Perchance\'s model. Bible entries named in the idea are used automatically.',
+defTool({ name: 'prompt.compose', toolset: 'prompt', category: 'generate', summary: 'Turn a rough idea into a full image prompt for Perchance\'s model. Library entries named in the idea are used automatically.',
   args: [{ n: 'idea', t: 'string', req: true }, { n: 'style', t: 'string' }, { n: 'characters', t: 'array' }, { n: 'extra', t: 'string' }],
   describe: a => trunc(a.idea, 60),
   async run(a, ctx) {
@@ -1630,7 +1637,7 @@ defTool({ name: 'prompt.save', toolset: 'prompt', category: 'write', summary: 'S
     return { summary: `Saved recipe ${P(n.id)}.`, open: n.id };
   } });
 
-defTool({ name: 'image.generate', toolset: 'image', category: 'generate', summary: 'Generate images from a prompt (or a saved recipe path). [Name] bible references are expanded. Saves a batch in generations/.',
+defTool({ name: 'image.generate', toolset: 'image', category: 'generate', summary: 'Generate images from a prompt (or a saved recipe path). [Name] library references are expanded. Saves a batch in generations/.',
   args: [{ n: 'prompt', t: 'string', req: true }, { n: 'count', t: 'number' }, { n: 'seed', t: 'number' }, { n: 'negative', t: 'string' }, { n: 'guidance', t: 'number' }, { n: 'resolution', t: 'string' }, { n: 'styles', t: 'array' }],
   describe: a => `${a.count || SETTINGS.imgCount}× ${trunc(a.prompt, 50)}`,
   async run(a, ctx) {
@@ -1930,7 +1937,7 @@ const Roleplay = {
     const out = [];
     for (const nm of names) {
       const n = Bible.find(nm, ctx.projectId) || (() => { const r = FS.resolve(nm, { projectId: ctx.projectId, type: 'character' }); return r.node; })();
-      if (!n || n.type !== 'character') { const have = Bible.entries(ctx.projectId, 'character').map(c => c.name); throw new Error(`No character called "${nm}". ${have.length ? 'Characters: ' + have.join(', ') : 'Create one with bible.save (kind "character", with appearance text and personality).'}`); }
+      if (!n || n.type !== 'character') { const have = Bible.entries(ctx.projectId, 'character').map(c => c.name); throw new Error(`No character called "${nm}". ${have.length ? 'Characters: ' + have.join(', ') : 'Create one with library.save (kind "character", with appearance text and personality).'}`); }
       out.push(n);
     }
     if (!out.length) throw new Error('Give at least one character.');
@@ -2047,7 +2054,7 @@ defTool({ name: 'doc.undo', toolset: 'writer', category: 'write', summary: 'Rest
   args: [{ n: 'doc', t: 'string', req: true }], describe: a => a.doc,
   async run(a, ctx) { const n = docRef(a.doc, ctx); const v = await Writer.undo(n); return { summary: `Restored ${P(n.id)} to the version from ${new Date(v.at).toLocaleString()} (${v.text.length} chars).`, open: n.id }; } });
 
-defTool({ name: 'roleplay.start', toolset: 'roleplay', category: 'write', summary: 'Create a roleplay chat with bible characters (the user chats with them). persona = who the user plays.',
+defTool({ name: 'roleplay.start', toolset: 'roleplay', category: 'write', summary: 'Create a roleplay chat with library characters (the user chats with them). persona = who the user plays.',
   args: [{ n: 'characters', t: 'array', req: true }, { n: 'scenario', t: 'string' }, { n: 'persona', t: 'string' }, { n: 'title', t: 'string' }],
   describe: a => a.characters.join(', '),
   async run(a, ctx) {
@@ -2058,7 +2065,7 @@ defTool({ name: 'roleplay.start', toolset: 'roleplay', category: 'write', summar
     const s = await Roleplay.create(proj.id, { characters: chars, scenario: a.scenario, persona, title: a.title });
     return { summary: `Created roleplay ${P(s.id)} with ${chars.map(c => c.name).join(', ')}. The user can open it from the card.`, open: s.id };
   } });
-defTool({ name: 'roleplay.simulate', toolset: 'roleplay', category: 'generate', summary: 'Let the AI play a scene with bible characters for some turns (job), save the transcript, and evaluate how well each stayed in character.',
+defTool({ name: 'roleplay.simulate', toolset: 'roleplay', category: 'generate', summary: 'Let the AI play a scene with library characters for some turns (job), save the transcript, and evaluate how well each stayed in character.',
   args: [{ n: 'characters', t: 'array', req: true }, { n: 'scenario', t: 'string' }, { n: 'turns', t: 'number' }, { n: 'partner', t: 'string' }],
   describe: a => `${a.characters.join(', ')} × ${a.turns || 8}`,
   async run(a, ctx) {
@@ -2382,7 +2389,7 @@ function startComicDraw(n, targets, { count, recompose } = {}, extra = {}) {
 function comicDrawJobs(comicId) { return [...Jobs.list.values()].filter(j => j.kind === 'comic_draw' && j.args?.comicId === comicId); }
 
 const comicArgs = [{ n: 'comic', t: 'string', req: true }];
-defTool({ name: 'comic.create', toolset: 'comic', category: 'write', summary: 'Create a comic in the current project (style = a bible style name or style text; layout 1, 2, 2v, 3, 3r, 4, 5 or 6).',
+defTool({ name: 'comic.create', toolset: 'comic', category: 'write', summary: 'Create a comic in the current project (style = a library style name or style text; layout 1, 2, 2v, 3, 3r, 4, 5 or 6).',
   args: [{ n: 'name', t: 'string', req: true }, { n: 'style', t: 'string' }, { n: 'pages', t: 'number' }, { n: 'layout', t: 'string' }],
   describe: a => a.name,
   async run(a, ctx) {
@@ -2408,7 +2415,7 @@ defTool({ name: 'comic.edit', toolset: 'comic', category: 'write', summary: 'Cha
     if (a.style != null) { n.data.style = a.style; done.push('style'); }
     if (a.character) {
       const b = Bible.find(a.character, FS.projectOf(n.id)?.id);
-      if (b && b.type === 'character' && Bible.text(b)) throw new Error(`${b.name} is in the bible: change their appearance there with bible.save (it applies to every comic).`);
+      if (b && b.type === 'character' && Bible.text(b)) throw new Error(`${b.name} is in the library: change their appearance there with library.save (it applies to every comic).`);
       n.data.cast = Comics.cast(n); const i = n.data.cast.findIndex(c => normKey(c.name) === normKey(a.character));
       if (!String(a.look || '').trim()) { if (i >= 0) n.data.cast.splice(i, 1); done.push(`removed ${a.character}'s look`); }
       else { if (i >= 0) n.data.cast[i].look = a.look.trim(); else n.data.cast.push({ name: a.character.trim(), look: a.look.trim() }); done.push(`${a.character}'s look (redraw panels to apply)`); }
@@ -2484,7 +2491,7 @@ Rules:
 
 # Images
 - To make an image from an idea, call prompt.compose first, then image.generate with the prompt it returns. If the user gives an exact prompt, generate it directly.
-- Bible entries (characters, styles, places, variables) are referenced in prompts as [Name]; they are expanded automatically. bible.list shows them.
+- Library entries (characters, styles, places, variables) are referenced in prompts as [Name]; they are expanded automatically. library.list shows them.
 - "last" means the most recent generation batch, e.g. {"images": ["last"]}.
 - The user sees generated images in the chat. You cannot see them unless you use a vision tool.
 
@@ -2496,12 +2503,12 @@ Rules:
 # Writing
 - To add to an existing document call doc.continue; to change it call doc.rewrite (the whole document, or one exact passage). They write into the file; doc.undo reverts the last AI change.
 - For a new piece of writing use text.generate with "into" (a new document name), or fs.write when you write the text yourself.
-- Characters' personality and voice are saved in the bible (bible.save with personality). roleplay.start opens a roleplay chat with characters; roleplay.simulate plays a test scene and judges whether they stay in character.
+- Characters' personality and voice are saved in the library (library.save with personality). roleplay.start opens a roleplay chat with characters; roleplay.simulate plays a test scene and judges whether they stay in character.
 
 # Comics
 - A comic has pages; each page has panels, numbered like page 1 panel 2. comic.read shows one.
 - Usual flow: comic.create, then comic.plan with the user's story (it writes scenes, captions and dialogue), then comic.draw (draws the panels in the background), then comic.export (page images with the text lettered in).
-- Every comic has a cast sheet: one fixed look per character, written automatically when planning (bible characters use their bible appearance). Each panel prompt copies those looks, so people look the same in every panel. To change how someone looks: comic.edit with character + look, then comic.draw with redo=true.
+- Every comic has a cast sheet: one fixed look per character, written automatically when planning (library characters use their library appearance). Each panel prompt copies those looks, so people look the same in every panel. To change how someone looks: comic.edit with character + look, then comic.draw with redo=true.
 
 # Example
 User: what's in my Dragon project?
@@ -2886,7 +2893,7 @@ const Data = {
 async function storageReport() {
   const msgs = await DB.all('messages'); const per = new Map();
   for (const m of msgs) { const p = FS.projectOf(m.sessionId); const k = p ? p.name : '(other)'; per.set(k, (per.get(k) || 0) + JSON.stringify(m).length); }
-  for (const n of FS.nodes.values()) { const p = FS.projectOf(n.id); const k = p ? p.name : n.id === 'root' ? null : FS.inTrash(n.id) ? 'Trash' : 'Library'; if (k) per.set(k, (per.get(k) || 0) + JSON.stringify(n).length + (n.data?.bytes || 0)); }
+  for (const n of FS.nodes.values()) { const p = FS.projectOf(n.id); const k = p ? p.name : n.id === 'root' ? null : FS.inTrash(n.id) ? 'Trash' : 'Shared'; if (k) per.set(k, (per.get(k) || 0) + JSON.stringify(n).length + (n.data?.bytes || 0)); }
   let est = ''; try { const e = await navigator.storage.estimate(); est = `Browser storage: ${fmtBytes(e.usage || 0)} used of about ${fmtBytes(e.quota || 0)} available.`; } catch (e) { }
   const imgs = [...FS.nodes.values()].filter(n => n.type === 'image');
   const blobCount = new Set(imgs.map(n => n.data.blobId)).size;
@@ -2896,16 +2903,16 @@ async function storageReport() {
 const DIAG_FILES = [
   ['/Demo/docs/the heist', 'doc, 2400 chars'], ['/Demo/docs/dragon notes', 'doc, 900 chars'], ['/Demo/docs/old notes', 'doc, 300 chars'],
   ['/Demo/throne room/', 'folder, 6 items'], ['/Demo/generations/2026-12-19 10.00 fire queen/', 'batch, 4 items'],
-  ['/Demo/bible/Kael', 'character'], ['/Demo/bible/Mira', 'character'], ['/Demo/comics/Night Shift', 'comic'], ['/Demo/sessions/Test', 'session'],
+  ['/Demo/library/Kael', 'character'], ['/Demo/library/Mira', 'character'], ['/Demo/comics/Night Shift', 'comic'], ['/Demo/sessions/Test', 'session'],
 ];
 const DIAG_LOOKUPS = {
   'fs.find': a => { const w = norm(String(a.query || '')).split(' ').filter(x => x.length > 2); const hits = DIAG_FILES.filter(([f]) => w.some(x => norm(f).includes(x)));
     return hits.length ? `${hits.length} match${hits.length === 1 ? '' : 'es'} for "${a.query}":\n` + hits.map(([f, t]) => `- ${f.replace(/\/$/, '')} [${t.split(',')[0]}]`).join('\n') : `No matches for "${a.query}".`; },
-  'fs.list': () => 'docs/ (3 items)\n  the heist [doc, 2400 chars]\n  dragon notes [doc, 900 chars]\n  old notes [doc, 300 chars]\nthrone room/ (6 items)\ngenerations/ (1 item)\nbible/ (2 items)\ncomics/ (1 item)\nsessions/ (1 item)',
+  'fs.list': () => 'docs/ (3 items)\n  the heist [doc, 2400 chars]\n  dragon notes [doc, 900 chars]\n  old notes [doc, 300 chars]\nthrone room/ (6 items)\ngenerations/ (1 item)\nlibrary/ (2 items)\ncomics/ (1 item)\nsessions/ (1 item)',
   'fs.read': a => /heist/i.test(a.path || '') ? '/Demo/docs/the heist [doc]\n--- page 1/1 ---\nThe vault door groaned open. Mira slipped inside first, counting the guards\' footsteps above.' : `${a.path} [doc]\n--- page 1/1 ---\n(short notes)`,
   'project.list': () => '- /Demo (9 items)\n- /Fire Queen (12 items)',
-  'bible.list': () => '- [Kael] character: a tall elf with silver hair and green eyes\n- [Mira] character: a young woman with a dark braid and a grey cloak\nWrite [Name] in a prompt to insert an entry\'s text.',
-  'bible.get': a => /mira/i.test(JSON.stringify(a)) ? '[Mira] character: a young woman with a dark braid and a grey cloak' : '[Kael] character: a tall elf with silver hair and green eyes. Personality: stern, loyal, dry humour.',
+  'library.list': () => '- [Kael] character: a tall elf with silver hair and green eyes\n- [Mira] character: a young woman with a dark braid and a grey cloak\nWrite [Name] in a prompt to insert an entry\'s text.',
+  'library.get': a => /mira/i.test(JSON.stringify(a)) ? '[Mira] character: a young woman with a dark braid and a grey cloak' : '[Kael] character: a tall elf with silver hair and green eyes. Personality: stern, loyal, dry humour.',
   'comic.read': () => 'Comic "Night Shift": 1 page(s), 4 panels, 0 drawn.\nPage 1 (layout 4): panels 1-4 empty.',
   'gallery.list': () => '- /Demo/throne room/img 1 [image 512x768]\n- /Demo/throne room/img 2 [image 512x768]\n(6 images)',
 };
@@ -2920,7 +2927,7 @@ const DIAG_CASES = [
   { name: 'Delete with a list arg', user: 'Delete /Demo/docs/old notes please.', expect: p => findTool(p.call?.name)?.name === 'fs.delete' && !!p.call.args },
   { name: 'Make an image', user: 'Make me an image of a fire queen on an obsidian throne.', expect: p => ['prompt.compose', 'image.generate'].includes(findTool(p.call?.name)?.name) && !!p.call.args },
   { name: 'Generate after compose', user: 'Make me an image of a fire queen on an obsidian throne.', prior: '<call>prompt.compose {"idea": "a fire queen on an obsidian throne"}</call>\n<result tool="prompt.compose">Prompt:\nA detailed digital painting. A regal queen with flowing red hair and a crown of flames sits on a jagged obsidian throne. It\'s a world-class masterpiece.</result>', expect: p => findTool(p.call?.name)?.name === 'image.generate' && /queen/i.test(JSON.stringify(p.call.args || '')) },
-  { name: 'Save a character', user: 'Save a character called Kael: a tall elf with silver hair and green eyes.', expect: p => findTool(p.call?.name)?.name === 'bible.save' && /kael/i.test(JSON.stringify(p.call.args || '')) },
+  { name: 'Save a character', user: 'Save a character called Kael: a tall elf with silver hair and green eyes.', expect: p => findTool(p.call?.name)?.name === 'library.save' && /kael/i.test(JSON.stringify(p.call.args || '')) },
   { name: 'Tag the last batch', user: 'Rate the last batch 4 stars.', expect: p => findTool(p.call?.name)?.name === 'image.update' && /last/i.test(JSON.stringify(p.call.args || '')) },
   { name: 'Tag a folder', user: 'Can you tag the images in the throne room folder?', expect: p => ['gallery.auto_tag', 'vision.tag'].includes(findTool(p.call?.name)?.name) && /throne/i.test(JSON.stringify(p.call.args || '')) },
   { name: 'Vision: read an image', vision: 'raw', user: 'Describe this test image in one sentence. Mention its main colour and any text in it.', expect: p => /red/i.test(p.text) || /hello/i.test(p.text) },
@@ -3205,8 +3212,8 @@ function projectSheet() {
     cur && { icon: '◆', label: 'Project settings', onClick: () => UI.go({ screen: 'project', id: cur }) },
     { sep: true }, { section: 'Workspace' },
     { icon: '▤', label: 'All files', onClick: () => UI.go({ screen: 'files', id: 'root' }) },
-    { icon: '▣', label: 'Library', onClick: () => UI.go({ screen: 'files', id: 'library' }) },
-    { icon: 'book', label: 'Library bible', onClick: () => UI.go({ screen: 'biblelist', id: 'library' }) },
+    { icon: '▣', label: 'Shared (profiles, shared library)', onClick: () => UI.go({ screen: 'files', id: 'library' }) },
+    { icon: 'book', label: 'Shared library', onClick: () => UI.go({ screen: 'biblelist', id: 'library' }) },
     { icon: '▦', label: 'Gallery (all projects)', onClick: () => UI.go({ screen: 'gallery', id: 'root' }) },
     { icon: 'activity', label: 'Jobs', meta: running ? running + ' running' : '', onClick: () => UI.go({ screen: 'jobs' }) },
     { icon: '⌫', label: 'Trash', meta: inTrash ? String(inTrash) : '', onClick: () => UI.go({ screen: 'files', id: 'trash' }) },
@@ -3232,13 +3239,13 @@ function createTiles(done, extra = []) {
     ['doc', '#4ec9b0', 'Writer', 'Stories, notes', id => newDocFlow(id)],
     ['comic', '#e8a87c', 'Comics', 'Plan, draw, letter', id => newComicFlow(id)],
     ['users', '#f28b9b', 'Roleplay', 'Chat as characters', id => newRoleplayFlow(id)],
-    ['book', '#dcdcaa', 'Bible', 'Characters, styles', id => UI.go({ screen: 'biblelist', id })],
+    ['book', '#dcdcaa', 'Library', 'Characters, styles', id => UI.go({ screen: 'biblelist', id })],
     ...extra].map(tile));
 }
 function createSheet() {
   let m; const p = FS.get(curProjectId());
   m = Modal.open({ title: 'Create' + (p ? ' in ' + p.name : ''), body: createTiles(() => m.close(), [
-    ['user', '#f28b9b', 'Character', 'A bible entry', id => newBibleFlow(id, 'character')],
+    ['user', '#f28b9b', 'Character', 'A library entry', id => newBibleFlow(id, 'character')],
     ['folder', '#dcb67a', 'Folder', 'In this project', id => newFolderFlow(id)],
     ['upload', '#9cdcfe', 'Upload', 'Images from device', id => uploadFlow(id)],
     ['project', '#4daafc', 'Project', 'A new workspace', () => newProjectFlow()]]) });
@@ -3247,7 +3254,7 @@ function searchSheet() {
   const input = h('input', { type: 'search', placeholder: 'Search names and tags…' }); const res = h('div', { style: { marginTop: '8px' } }); let m;
   const draw = () => {
     res.innerHTML = ''; const q = norm(input.value);
-    if (!q) { res.append(h('div', { class: 'hint' }, 'Finds files, chats, images and bible entries in every project and the Library.')); return; }
+    if (!q) { res.append(h('div', { class: 'hint' }, 'Finds files, chats, images and library entries in every project and in Shared.')); return; }
     const hits = [...FS.nodes.values()].filter(n => !['root', 'trash'].includes(n.id) && !FS.inTrash(n.id) && (norm(n.name).includes(q) || (n.tags || []).some(t => norm(t).includes(q))))
       .sort((a, b) => (b.updated || 0) - (a.updated || 0)).slice(0, 40);
     if (!hits.length) res.append(h('div', { class: 'empty' }, 'Nothing found.'));
@@ -3494,7 +3501,7 @@ SCREENS.chat = {
       } else if (!path.length) {
         const sug = ['What can you do?', 'Make an image of a fire queen on an obsidian throne', 'Save a character called Kael: a tall elf with silver hair, green eyes and a dark green cloak', 'Write a doc called brief with a 3-line plan for a fire queen splash art', 'Remember that I like dark fantasy styles'];
         inner.append(h('div', { class: 'card' }, h('div', { style: { marginBottom: '8px' } }, 'New chat in ', h('b', null, FS.projectOf(s.id)?.name || '')),
-          h('div', { class: 'hint' }, 'The assistant can use the app\'s tools for you: files, projects, images, prompts, the bible, instructions. Every tool call shows as a card you can tap to inspect. Deleting and changing instructions always ask first (you can change that in ', h('a', { href: '#', onclick: e => { e.preventDefault(); permMenu(s); } }, 'permissions'), ').'),
+          h('div', { class: 'hint' }, 'The assistant can use the app\'s tools for you: files, projects, images, prompts, the library, instructions. Every tool call shows as a card you can tap to inspect. Deleting and changing instructions always ask first (you can change that in ', h('a', { href: '#', onclick: e => { e.preventDefault(); permMenu(s); } }, 'permissions'), ').'),
           h('div', { class: 'row wrap', style: { marginTop: '10px' } }, sug.map(t => h('button', { class: 'small', style: { whiteSpace: 'normal', textAlign: 'left', height: 'auto', padding: '6px 8px' }, onclick: () => { ta.value = t; ta.dispatchEvent(new Event('input')); ta.focus(); } }, t)))));
       }
       for (const m of path) inner.append(m.role === 'user' ? renderUserMsg(s, m) : renderAssistantMsg(s, m));
@@ -3604,7 +3611,7 @@ SCREENS.session = {
       const pdesc = autosaveTextarea(rpd().persona.description, async t => setRp({ persona: { ...rpd().persona, description: t } }), 2, 'Who you play (optional)');
       screenWrap(main,
         field('Title', name),
-        field('Characters', list, 'Played by the AI. Their personality & voice come from the bible entry.'),
+        field('Characters', list, 'Played by the AI. Their personality & voice come from their library entry.'),
         h('div', { class: 'row' }, h('div', { class: 'label grow' }, 'Scenario'), scen.st), scen.ta,
         field('You play', pname), pdesc.ta,
         h('div', { class: 'row' }, h('div', { class: 'label grow' }, 'Extra instructions'), instr.st), instr.ta,
@@ -3721,7 +3728,7 @@ async function newItemMenu(folder) {
     items.push({ icon: '▸', label: 'New folder', onClick: async () => { const t = await Modal.prompt({ title: 'New folder', label: 'Name' }); if (t && t.trim()) { await FS.create({ parentId: folder.id, type: 'folder', name: t.trim() }); UI.render(); } } });
     items.push({ icon: '≡', label: 'New document', onClick: async () => { const t = await Modal.prompt({ title: 'New document', label: 'Name' }); if (t && t.trim()) { const d = await FS.create({ parentId: folder.id, type: 'doc', name: t.trim(), data: { text: '' } }); openNode(d.id); } } });
     items.push({ icon: '❝', label: 'New prompt recipe', onClick: async () => { const t = await Modal.prompt({ title: 'New prompt recipe', label: 'Name' }); if (t && t.trim()) { const target = folder.type === 'project' ? await Projects.folder(folder.id, 'prompts') : folder; const d = await FS.create({ parentId: target.id, type: 'prompt', name: t.trim(), data: { prompt: '', negative: '', notes: '' } }); openNode(d.id); } } });
-    items.push({ icon: '☻', label: 'New bible entry…', onClick: () => Modal.menu('New bible entry', BIBLE_KINDS.map(k => ({ icon: TYPE_ICON[k], label: TYPE_LABEL[k], onClick: () => newBibleFlow(FS.projectOf(folder.id)?.id, k, !FS.projectOf(folder.id)) }))) });
+    items.push({ icon: '☻', label: 'New library entry…', onClick: () => Modal.menu('New library entry', BIBLE_KINDS.map(k => ({ icon: TYPE_ICON[k], label: TYPE_LABEL[k], onClick: () => newBibleFlow(FS.projectOf(folder.id)?.id, k, !FS.projectOf(folder.id)) }))) });
     items.push({ icon: '⤒', label: 'Upload images', onClick: () => uploadFlow(folder.id) });
     const proj = FS.projectOf(folder.id); if (proj) items.push({ icon: '✦', label: 'New chat', onClick: () => newSession(proj.id) }, { icon: '☻', label: 'New roleplay', onClick: () => newRoleplayFlow(proj.id) }, { icon: '▥', label: 'New comic', onClick: () => newComicFlow(proj.id) }, { icon: '◩', label: 'Image studio', onClick: () => UI.go({ screen: 'studio', id: proj.id }) });
   }
@@ -3886,7 +3893,7 @@ function charPicker(projectId, selected = []) {
 }
 async function needCharacters(projectId) {
   if (Bible.entries(projectId, 'character').length) return true;
-  if (await Modal.confirm({ title: 'No characters yet', body: 'Roleplay uses characters from the bible. Create one now? Give it a personality & voice so it has something to play.', okLabel: 'New character' })) newBibleFlow(projectId, 'character');
+  if (await Modal.confirm({ title: 'No characters yet', body: 'Roleplay uses characters from the library. Create one now? Give it a personality & voice so it has something to play.', okLabel: 'New character' })) newBibleFlow(projectId, 'character');
   return false;
 }
 async function newRoleplayFlow(projectId, preselect = []) {
@@ -3937,7 +3944,7 @@ SCREENS.settings = {
     drawGrants();
     const numSet = (key, min, max, step = 1) => { const el = h('input', { type: 'number', min, max, step, value: SETTINGS[key], onchange: async () => { SETTINGS[key] = clamp(Number(el.value) || DEFAULT_SETTINGS[key], min, max); el.value = SETTINGS[key]; await saveSettings(); } }); return el; };
     const withImages = h('input', { type: 'checkbox', checked: true });
-    const scopeSel = h('select', null, h('option', { value: 'all' }, 'Everything'), h('option', { value: 'library' }, 'Library (profiles)'), FS.projects().map(p => h('option', { value: p.id }, 'Project: ' + p.name)));
+    const scopeSel = h('select', null, h('option', { value: 'all' }, 'Everything'), h('option', { value: 'library' }, 'Shared (profiles, shared library)'), FS.projects().map(p => h('option', { value: p.id }, 'Project: ' + p.name)));
     const exportBtns = h('div', { class: 'row wrap', style: { marginTop: '6px' } },
       h('button', { class: 'primary', onclick: async () => { try { toast('Preparing export…'); Data.download(await Data.exportData(scopeSel.value, { images: withImages.checked })); } catch (e) { toast(e.message, 'err'); } } }, 'Download'),
       navigator.share ? h('button', { onclick: async () => { try { if (!await Data.share(await Data.exportData(scopeSel.value, { images: withImages.checked }))) toast('Sharing files is not supported here; use Download.', 'err'); } catch (e) { if (e.name !== 'AbortError') toast(e.message, 'err'); } } }, 'Share…') : null);
@@ -4109,12 +4116,12 @@ function checkModal(prompt, negative, projectId) {
   Modal.open({ title: 'Prompt check', body: h('div', null,
     h('div', { class: 'hint' }, `About ${c.tokens} of 512 tokens (estimate).`),
     c.issues.map(([k, t]) => h('div', { class: 'issue ' + k }, (k === 'ok' ? '✓ ' : k === 'err' ? '✗ ' : '! ') + t)),
-    c.used.length ? h('div', null, h('div', { class: 'label' }, 'Prompt sent to the model (bible entries expanded)'), h('div', { class: 'mono-pre hint' }, c.expanded)) : null) });
+    c.used.length ? h('div', null, h('div', { class: 'label' }, 'Prompt sent to the model (library entries expanded)'), h('div', { class: 'mono-pre hint' }, c.expanded)) : null) });
 }
 function bibleInsertMenu(projectId, onPick) {
   const es = Bible.entries(projectId);
-  if (!es.length) { toast('No bible entries yet. Add characters, styles, places or variables in Bible.'); return; }
-  Modal.menu('Insert a bible reference', es.map(n => ({ icon: TYPE_ICON[n.type], label: `[${n.name}] — ${trunc(Bible.text(n), 50)}`, onClick: () => onPick(n) })));
+  if (!es.length) { toast('No library entries yet. Add characters, styles, places or variables in the Library.'); return; }
+  Modal.menu('Insert a library reference', es.map(n => ({ icon: TYPE_ICON[n.type], label: `[${n.name}] — ${trunc(Bible.text(n), 50)}`, onClick: () => onPick(n) })));
 }
 function insertAtCursor(ta, text) {
   const s = ta.selectionStart ?? ta.value.length, e = ta.selectionEnd ?? s;
@@ -4141,13 +4148,13 @@ SCREENS.studio = {
     const p = FS.get(v.id); const d = studioDraft(p); const lb = Images.lastBatch(p.id);
     return `Image studio of ${P(p.id)}; prompt draft: "${trunc(d.prompt, 400)}"${d.negative ? '; has a negative prompt' : ''}; ${d.count}× ${d.resolution}, guidance ${d.guidance}, seed ${d.seed === '' || d.seed == null ? 'random' : d.seed}${d.styles.length ? '; styles: ' + d.styles.join(', ') : ''}${lb ? '; last batch: ' + P(lb.id) : ''}`;
   },
-  more(v) { return [{ icon: '▦', label: 'Gallery', onClick: () => UI.go({ screen: 'gallery', id: v.id }) }, { icon: '☻', label: 'Bible', onClick: () => UI.go({ screen: 'biblelist', id: v.id }) }, { icon: '▸', label: 'Generations folder', onClick: async () => openNode((await Projects.folder(v.id, 'generations')).id) }]; },
+  more(v) { return [{ icon: '▦', label: 'Gallery', onClick: () => UI.go({ screen: 'gallery', id: v.id }) }, { icon: 'book', label: 'Library', onClick: () => UI.go({ screen: 'biblelist', id: v.id }) }, { icon: '▸', label: 'Generations folder', onClick: async () => openNode((await Projects.folder(v.id, 'generations')).id) }]; },
   render(v, main) {
     const p = FS.get(v.id); const d = studioDraft(p);
     const save = debounce(async () => { await FS.update(p.id, { data: { studio: { ...d } } }); UI.lastContext = SCREENS.studio.context(v); }, 500);
     const idea = h('textarea', { rows: 2, placeholder: 'Rough idea, e.g. "Kael in a misty forest at dawn, painterly"' });
     const composeBtn = h('button', null, 'Write prompt');
-    const pta = h('textarea', { rows: 7, value: d.prompt, placeholder: 'Prompt… write [Name] to use a bible entry' });
+    const pta = h('textarea', { rows: 7, value: d.prompt, placeholder: 'Prompt… write [Name] to use a library entry' });
     const meter = h('span', { class: 'dim', style: { fontSize: '11px' } });
     const updMeter = () => { meter.textContent = `~${t5Tokens(Bible.expand(pta.value, p.id).text)}/512 tokens`; };
     pta.addEventListener('input', () => { d.prompt = pta.value; updMeter(); save(); });
@@ -4163,7 +4170,7 @@ SCREENS.studio = {
       h('button', { class: 'small', onclick: () => checkModal(pta.value, d.negative, p.id) }, 'Check'),
       h('button', { class: 'small', onclick: () => Modal.menu('Recipes', [
         { icon: '⤓', label: 'Save as recipe…', onClick: () => savePromptFlow(p.id, d) },
-        ...recipesOf(p.id).slice(0, 30).map(r => ({ icon: '❝', label: `Load: ${r.name}${FS.projectOf(r.id) ? '' : ' (library)'}`, onClick: () => { Object.assign(d, recipeToDraft(r.data)); save.flush(); UI.render(); } })),
+        ...recipesOf(p.id).slice(0, 30).map(r => ({ icon: '❝', label: `Load: ${r.name}${FS.projectOf(r.id) ? '' : ' (shared)'}`, onClick: () => { Object.assign(d, recipeToDraft(r.data)); save.flush(); UI.render(); } })),
       ]) }, 'Recipes'),
       h('button', { class: 'small', onclick: () => copyText(pta.value) }, 'Copy'), undoBtn, h('span', { class: 'spacer' }), meter);
     const styleRow = h('div', { class: 'row wrap', style: { marginTop: '8px' } });
@@ -4229,7 +4236,7 @@ SCREENS.studio = {
     UI.cleanup = () => { Jobs.listeners.delete(lis); save.flush(); };
     updMeter(); drawResults();
     screenWrap(main,
-      h('details', { class: 'box', open: !d.prompt }, h('summary', null, 'Idea → prompt (AI writes it)'), h('div', { class: 'in' }, idea, h('div', { class: 'row', style: { marginTop: '6px' } }, composeBtn, h('span', { class: 'hint' }, 'Bible entries named in the idea are used.')))),
+      h('details', { class: 'box', open: !d.prompt }, h('summary', null, 'Idea → prompt (AI writes it)'), h('div', { class: 'in' }, idea, h('div', { class: 'row', style: { marginTop: '6px' } }, composeBtn, h('span', { class: 'hint' }, 'Library entries named in the idea are used.')))),
       h('div', { class: 'label' }, 'Prompt'), pta, tools, styleRow, setBox,
       h('div', { class: 'row', style: { marginTop: '6px' } }, genBtn, h('button', { style: { minHeight: '44px' }, onclick: () => askAssistant(p.id, SCREENS.studio.context(v)) }, 'Ask assistant')),
       results);
@@ -4368,7 +4375,7 @@ SCREENS.prompt = {
     const n = FS.get(v.id); const proj = FS.projectOf(n.id);
     if (FS.inTrash(n.id)) { screenWrap(main, h('div', { class: 'card' }, 'This recipe is in Trash.', h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { onclick: () => itemMenu(n) }, 'Restore…')))); return; }
     const name = h('input', { type: 'text', value: n.name, onchange: async () => { await FS.update(n.id, { name: name.value }); name.value = n.name; UI.refreshChrome(); } });
-    const pr = autosaveTextarea(n.data.prompt || '', async t => { await FS.update(n.id, { data: { prompt: t } }); }, 8, 'Prompt… [Name] inserts a bible entry');
+    const pr = autosaveTextarea(n.data.prompt || '', async t => { await FS.update(n.id, { data: { prompt: t } }); }, 8, 'Prompt… [Name] inserts a library entry');
     const ng = autosaveTextarea(n.data.negative || '', async t => { await FS.update(n.id, { data: { negative: t } }); }, 3, 'Negative prompt (optional)');
     const nt = autosaveTextarea(n.data.notes || '', async t => { await FS.update(n.id, { data: { notes: t } }); }, 2, 'Notes');
     const seedIn = h('input', { type: 'number', value: n.data.seed ?? '', placeholder: 'random', onchange: async () => { await FS.update(n.id, { data: { seed: seedIn.value === '' ? null : Number(seedIn.value) } }); } });
@@ -4391,31 +4398,31 @@ SCREENS.prompt = {
 };
 
 async function newBibleFlow(projectId, kind, library) {
-  const name = await Modal.prompt({ title: `New ${kind}${library ? ' (Library)' : ''}`, label: 'Name', placeholder: kind === 'variable' ? 'e.g. HERO_OUTFIT' : kind === 'character' ? 'e.g. Kael' : '' });
+  const name = await Modal.prompt({ title: `New ${kind}${library ? ' (shared)' : ''}`, label: 'Name', placeholder: kind === 'variable' ? 'e.g. HERO_OUTFIT' : kind === 'character' ? 'e.g. Kael' : '' });
   if (!name || !name.trim()) return;
   try { const { node } = await Bible.save(library ? null : projectId, { kind, name: name.trim(), library }); openNode(node.id); } catch (e) { toast(e.message, 'err'); }
 }
 SCREENS.biblelist = {
-  title(v) { return { t1: 'Bible', t2: v.id === 'library' ? 'Library (shared)' : FS.get(v.id).name }; },
-  context(v) { return `Bible of ${v.id === 'library' ? 'the Library' : P(v.id)}`; },
+  title(v) { return { t1: v.id === 'library' ? 'Shared library' : 'Library', t2: v.id === 'library' ? 'used by every project' : FS.get(v.id).name }; },
+  context(v) { return v.id === 'library' ? 'The shared library (used by every project)' : `Library of ${P(v.id)}`; },
   render(v, main) {
     const pid = v.id === 'library' ? null : v.id;
-    const parts = [h('div', { class: 'hint', style: { marginTop: 0 } }, 'Characters, styles, places and variables. Write [Name] in a prompt to insert an entry\'s text. ' + (pid ? 'Library entries are shared by all projects; a project entry with the same name wins.' : 'These are shared by all projects.'))];
+    const parts = [h('div', { class: 'hint', style: { marginTop: 0 } }, 'Characters, styles, places and variables. Write [Name] in a prompt to insert an entry\'s text. ' + (pid ? 'Shared entries are used by every project; a project entry with the same name wins.' : 'These are shared by all projects.'))];
     for (const kind of BIBLE_KINDS) {
       const es = Bible.entries(pid, kind);
       parts.push(h('div', { class: 'row', style: { marginTop: '12px' } }, h('div', { class: 'label grow', style: { margin: 0 } }, TYPE_LABEL[kind] + 's'),
-        h('button', { class: 'small', onclick: () => pid ? Modal.menu(`New ${kind}`, [{ icon: '◆', label: 'In this project', onClick: () => newBibleFlow(pid, kind) }, { icon: '▣', label: 'In the Library (all projects)', onClick: () => newBibleFlow(pid, kind, true) }]) : newBibleFlow(null, kind, true) }, '+ New')));
+        h('button', { class: 'small', onclick: () => pid ? Modal.menu(`New ${kind}`, [{ icon: '◆', label: 'In this project', onClick: () => newBibleFlow(pid, kind) }, { icon: '▣', label: 'Shared (all projects)', onClick: () => newBibleFlow(pid, kind, true) }]) : newBibleFlow(null, kind, true) }, '+ New')));
       parts.push(es.length ? h('div', { class: 'list', style: { marginTop: '6px' } }, es.map(n => h('div', { class: 'li', onclick: () => openNode(n.id) },
         typeTile(n),
-        h('div', { class: 'grow' }, h('div', { class: 'nm ellipsis' }, `[${n.name}]`, Bible.scope(n) === 'library' && pid ? h('span', { class: 'dim' }, ' · library') : null), h('div', { class: 'meta ellipsis' }, Bible.text(n) || '(empty)'))))) : h('div', { class: 'hint' }, 'None yet.'));
+        h('div', { class: 'grow' }, h('div', { class: 'nm ellipsis' }, `[${n.name}]`, Bible.scope(n) === 'library' && pid ? h('span', { class: 'dim' }, ' · shared') : null), h('div', { class: 'meta ellipsis' }, Bible.text(n) || '(empty)'))))) : h('div', { class: 'hint' }, 'None yet.'));
     }
-    if (pid) parts.push(h('div', { class: 'row wrap', style: { marginTop: '14px' } }, h('button', { onclick: () => UI.go({ screen: 'biblelist', id: 'library' }) }, 'Library bible'), h('button', { onclick: () => askAssistant(pid, SCREENS.biblelist.context(v)) }, 'Ask assistant')));
+    if (pid) parts.push(h('div', { class: 'row wrap', style: { marginTop: '14px' } }, h('button', { onclick: () => UI.go({ screen: 'biblelist', id: 'library' }) }, 'Shared library'), h('button', { onclick: () => askAssistant(pid, SCREENS.biblelist.context(v)) }, 'Ask assistant')));
     screenWrap(main, parts);
   },
 };
 SCREENS.bible = {
-  title(v) { const n = FS.get(v.id); return { t1: n.name, t2: `${TYPE_LABEL[n.type]} · ${Bible.scope(n)}` }; },
-  context(v) { const n = FS.get(v.id); return `Bible ${n.type} ${P(n.id)} (open in the editor)`; },
+  title(v) { const n = FS.get(v.id); return { t1: n.name, t2: `${TYPE_LABEL[n.type]} · ${Bible.scope(n) === 'library' ? 'shared' : 'project'}` }; },
+  context(v) { const n = FS.get(v.id); return `Library ${n.type} ${P(n.id)} (open in the editor)`; },
   more(v) { const n = FS.get(v.id); return [{ icon: '⋯', label: 'File actions…', onClick: () => itemMenu(n) }]; },
   render(v, main) {
     const n = FS.get(v.id); const kind = n.type; const proj = FS.projectOf(n.id);
@@ -4475,10 +4482,10 @@ function styleMenu(projectId, onPick) {
   const styles = Bible.entries(projectId, 'style');
   Modal.menu('Comic style', [{ icon: '↺', label: 'Default comic style', onClick: () => onPick('') },
     ...styles.map(s => ({ icon: TYPE_ICON.style, label: s.name, onClick: () => onPick(s.name) })),
-    { icon: '+', label: 'New style in the bible…', onClick: () => newBibleFlow(projectId, 'style') }]);
+    { icon: '+', label: 'New style in the library…', onClick: () => newBibleFlow(projectId, 'style') }]);
 }
 async function planFlow(n) {
-  const story = await Modal.prompt({ title: 'Plan from a story', label: 'The AI splits it into pages and panels with scenes, captions and dialogue. Characters from the bible are recognised by name; everyone else gets a fixed look on the cast sheet.', value: n.data.story || '', placeholder: 'What happens, in a few sentences or a full script…', multiline: true, okLabel: 'Plan' });
+  const story = await Modal.prompt({ title: 'Plan from a story', label: 'The AI splits it into pages and panels with scenes, captions and dialogue. Characters in the library are recognised by name; everyone else gets a fixed look on the cast sheet.', value: n.data.story || '', placeholder: 'What happens, in a few sentences or a full script…', multiline: true, okLabel: 'Plan' });
   if (!story || !story.trim()) return;
   if (!LLM.available()) return toast('The AI text plugin is not available here.', 'err');
   const empty = (n.data.pages || []).every(pg => pg.panels.every(pn => !pn.scene && !pn.imageId));
@@ -4546,12 +4553,12 @@ SCREENS.comic = {
       const bible = new Map(); for (const pg of n.data.pages) for (const pn of pg.panels) for (const nm of pn.characters || []) { const l = Comics.lookOf(n, nm); if (l?.from === 'bible') bible.set(l.id, l); }
       const rows = [];
       for (const b of bible.values()) rows.push(h('div', { class: 'li', onclick: () => openNode(b.id) }, typeTile('character'),
-        h('div', { class: 'grow' }, h('div', { class: 'nm' }, b.name, h('span', { class: 'dim', style: { fontWeight: 400 } }, ' · from the bible')), h('div', { class: 'meta', style: { whiteSpace: 'normal' } }, trunc(b.look, 200)))));
+        h('div', { class: 'grow' }, h('div', { class: 'nm' }, b.name, h('span', { class: 'dim', style: { fontWeight: 400 } }, ' · from the library')), h('div', { class: 'meta', style: { whiteSpace: 'normal' } }, trunc(b.look, 200)))));
       for (const c of cast) rows.push(h('div', { class: 'li', onclick: () => editLook(c.name, c.look) }, typeTile('character'),
         h('div', { class: 'grow' }, h('div', { class: 'nm' }, c.name), h('div', { class: 'meta', style: { whiteSpace: 'normal' } }, c.look)),
         ib('dots', 'More', e => { e.stopPropagation(); Modal.menu(c.name, [
           { icon: '✎', label: 'Edit look', onClick: () => editLook(c.name, c.look) },
-          { icon: 'book', label: 'Save to the project bible (use in other comics and images)', onClick: async () => { try { await Bible.save(proj?.id, { kind: 'character', name: c.name, text: c.look }); await Comics.setLook(n, c.name, ''); drawCast(); toast(`${c.name} is now in the bible.`); } catch (err) { toast(err.message, 'err'); } } },
+          { icon: 'book', label: 'Save to the project library (use in other comics and images)', onClick: async () => { try { await Bible.save(proj?.id, { kind: 'character', name: c.name, text: c.look }); await Comics.setLook(n, c.name, ''); drawCast(); toast(`${c.name} is now in the library.`); } catch (err) { toast(err.message, 'err'); } } },
           { icon: '✕', label: 'Remove', danger: true, onClick: async () => { await Comics.setLook(n, c.name, ''); drawCast(); } }]); })));
       for (const m of miss) rows.push(h('div', { class: 'li', onclick: () => editLook(m, '') }, typeTile('character'),
         h('div', { class: 'grow' }, h('div', { class: 'nm' }, m), h('div', { class: 'meta yellow' }, 'No look yet: the AI writes one before drawing, or tap to write it'))));
@@ -4570,7 +4577,7 @@ SCREENS.comic = {
     Jobs.listeners.add(lis); UI.cleanup = () => Jobs.listeners.delete(lis);
     draw(); drawCast();
     screenWrap(main, field('Name', name),
-      field('Style', h('div', { class: 'row' }, h('div', { class: 'grow' }, style), h('button', { onclick: () => styleMenu(proj?.id, async val => { n.data.style = val; style.value = val; await Comics.save(n); }) }, 'Styles…')), 'Applied to every panel. A bible style name, or any style text.'),
+      field('Style', h('div', { class: 'row' }, h('div', { class: 'grow' }, style), h('button', { onclick: () => styleMenu(proj?.id, async val => { n.data.style = val; style.value = val; await Comics.save(n); }) }, 'Styles…')), 'Applied to every panel. A library style name, or any style text.'),
       castBox,
       h('div', { class: 'hint', style: { marginTop: '6px' } }, 'Tap a panel to edit its scene, characters, caption and dialogue, and to pick its image.'), dyn);
   },
@@ -4593,9 +4600,9 @@ SCREENS.panel = {
       chars.innerHTML = '';
       const known = Bible.entries(proj?.id, 'character'); const has = new Set((pn.characters || []).map(normKey));
       for (const c of known) chars.append(h('span', { class: 'chip' + (has.has(normKey(c.name)) ? ' on' : ''), onclick: async () => { const k = normKey(c.name); pn.characters = has.has(k) ? pn.characters.filter(x => normKey(x) !== k) : [...(pn.characters || []), c.name]; await save(); drawChars(); } }, '☻ ' + c.name));
-      for (const nm of pn.characters || []) if (!known.some(c => normKey(c.name) === normKey(nm))) chars.append(h('span', { class: 'chip', title: 'Not in the bible', onclick: async () => { pn.characters = pn.characters.filter(x => x !== nm); await save(); drawChars(); } }, h('span', { class: 'yellow' }, '? '), nm, ' ✕'));
+      for (const nm of pn.characters || []) if (!known.some(c => normKey(c.name) === normKey(nm))) chars.append(h('span', { class: 'chip', title: 'Not in the library', onclick: async () => { pn.characters = pn.characters.filter(x => x !== nm); await save(); drawChars(); } }, h('span', { class: 'yellow' }, '? '), nm, ' ✕'));
       chars.append(h('span', { class: 'chip', onclick: () => newBibleFlow(proj?.id, 'character') }, '+ new'));
-      if (!known.length) chars.append(h('span', { class: 'hint' }, 'Characters saved in the bible look the same in every panel.'));
+      if (!known.length) chars.append(h('span', { class: 'hint' }, 'Characters saved in the library look the same in every panel.'));
     };
     drawChars();
     const dyn = h('div');
