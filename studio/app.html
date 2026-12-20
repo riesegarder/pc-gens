@@ -205,6 +205,7 @@ details.box > .in { padding: 0 14px 14px; }
 .cpanel .say { position: absolute; right: 2px; bottom: 0; font-size: 12px; }
 ::-webkit-scrollbar { width: 6px; height: 6px; } ::-webkit-scrollbar-thumb { background: #4a4a4d; border-radius: 3px; } ::-webkit-scrollbar-track { background: transparent; }
 </style>
+<meta name="publish-note" content="v0.6.4: default image guidance 30">
 </head>
 <body>
 <div id="app">
@@ -4758,6 +4759,17 @@ async function init() {
   }
 }
 init();
+</script>
+<script>
+(() => {
+  const m = document.querySelector('meta[name="publish-note"]'); if (!m) return;
+  const note = m.getAttribute('content'); let done = false;
+  const ob = new MutationObserver(recs => { for (const r of recs) for (const n of r.addedNodes) {
+    if (done || n.nodeType !== 1 || n.tagName !== 'DIV' || n.style.position !== 'fixed' || !/ @\S+/.test(n.textContent) || /^error/.test(n.textContent)) continue;
+    done = true; ob.disconnect(); n.textContent += ' · ' + note;
+  } });
+  ob.observe(document.body, { childList: true }); setTimeout(() => ob.disconnect(), 60000);
+})();
 </script>
 </body>
 </html>
