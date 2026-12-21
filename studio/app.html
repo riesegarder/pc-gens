@@ -146,6 +146,8 @@ a { color: var(--accent); }
 #composer .tools { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; max-width: 760px; margin: 0 auto; scrollbar-width: none; }
 #composer .tools .chip { min-height: 36px; cursor: pointer; flex-shrink: 0; white-space: nowrap; }
 #composer .attach { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+#composer .attach .strip { display: flex; gap: 6px; overflow-x: auto; flex: 1 1 100%; min-width: 0; padding-bottom: 2px; }
+#composer .attach .strip > .chip { flex-shrink: 0; }
 #composer .inrow { display: flex; gap: 8px; align-items: flex-end; max-width: 760px; margin: 0 auto; }
 .queue { max-width: 760px; margin: 0 auto; }
 .qrow { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 2px 2px 2px 10px; margin-bottom: 6px; border: 1px dashed var(--border2); border-radius: 12px; background: var(--bg2); font-size: 13px; color: var(--fg); cursor: pointer; }
@@ -236,7 +238,7 @@ details.box > .in { padding: 0 14px 14px; }
 .cpanel .say { position: absolute; right: 2px; bottom: 0; font-size: 12px; }
 ::-webkit-scrollbar { width: 6px; height: 6px; } ::-webkit-scrollbar-thumb { background: #4a4a4d; border-radius: 3px; } ::-webkit-scrollbar-track { background: transparent; }
 </style>
-<meta name="publish-note" content="v0.6.7: queue messages while a reply runs, attach several images">
+<meta name="publish-note" content="v0.6.8: attach up to 20 images per message">
 </head>
 <body>
 <div id="app">
@@ -256,7 +258,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.6.7';
+const APP_VERSION = '0.6.8';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -2682,7 +2684,7 @@ const Engine = {
   flushQueue(session) {
     const q = this.queued(session.id); if (!q.length || RUNS.has(session.id)) return;
     QUEUE.delete(session.id); saveQueue();
-    const text = q.map(x => x.text).join('\n\n'); const context = q.map(x => x.context).filter(Boolean).join('; ') || null; const images = [...new Set(q.flatMap(x => x.images || []))].slice(0, 4);
+    const text = q.map(x => x.text).join('\n\n'); const context = q.map(x => x.context).filter(Boolean).join('; ') || null; const images = [...new Set(q.flatMap(x => x.images || []))].slice(0, MAX_ATTACH);
     this.send(session, text, context, images).catch(e => { console.error(e); toast(e.message, 'err'); });
   },
   afterRun(session, amsg) {
@@ -3223,7 +3225,7 @@ function sessionsOf(projectId) {
   return FS.descendants(projectId).filter(n => n.type === 'session').sort((a, b) => (b.data.lastActive || b.updated) - (a.data.lastActive || a.updated));
 }
 function assistantSessions(projectId) { return sessionsOf(projectId).filter(s => !Sessions.isRoleplay(s)); }
-const MAX_ATTACH = 4;
+const MAX_ATTACH = 20;
 function attachImages(sessionId, ids) {
   UI.pendingImages = UI.pendingImages || new Map();
   const had = (UI.pendingImages.get(sessionId) || []).filter(id => FS.get(id)?.type === 'image');
@@ -3568,9 +3570,11 @@ SCREENS.chat = {
     const renderAttach = () => {
       attach.innerHTML = '';
       if (UI.pendingContext) attach.append(h('span', { class: 'chip on', style: { maxWidth: '100%' } }, h('span', { class: 'ellipsis' }, '⧉ ' + UI.pendingContext), h('button', { class: 'ghost small', style: { minHeight: '22px' }, onclick: () => { UI.pendingContext = null; renderAttach(); } }, '✕')));
-      for (const id of pend()) { const im = h('img', { class: 'lthumb', alt: '' }); setImgSrc(im, FS.get(id).data.blobId);
-        attach.append(h('span', { class: 'chip on', style: { padding: '2px 2px 2px 2px' } }, im, h('button', { class: 'ghost small', style: { minHeight: '22px' }, 'aria-label': 'Remove', onclick: () => setPend(pend().filter(x => x !== id)) }, '✕'))); }
-      if (pend().length > 1) attach.append(h('span', { class: 'hint' }, 'The assistant sees the first image directly; the others by name (it can look at them with its vision tools).'));
+      const ps = pend(); const strip = h('div', { class: 'strip' });
+      for (const id of ps) { const im = h('img', { class: 'lthumb', alt: '' }); setImgSrc(im, FS.get(id).data.blobId);
+        strip.append(h('span', { class: 'chip on', style: { padding: '2px 2px 2px 2px' } }, im, h('button', { class: 'ghost small', style: { minHeight: '22px' }, 'aria-label': 'Remove', onclick: () => setPend(pend().filter(x => x !== id)) }, '✕'))); }
+      if (ps.length) attach.append(strip);
+      if (ps.length > 1) attach.append(h('span', { class: 'hint', style: { margin: 0 } }, `${ps.length} images. The assistant sees the first one directly and the others by name (it can open them with its vision tools).`));
     };
     const basePh = ta.placeholder;
     const updateSend = () => { const run = Engine.isRunning(s.id); if (sendBtn._run === run) return; sendBtn._run = run; stopBtn.style.display = run ? '' : 'none'; sendBtn.setAttribute('aria-label', run ? 'Queue message' : 'Send'); ta.placeholder = run ? 'Queue a message…' : basePh; renderQueue(); };
