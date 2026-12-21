@@ -49,6 +49,9 @@ a { color: var(--accent); }
 .label { font-size: 12px; font-weight: 600; color: var(--dim); margin: 18px 0 8px; }
 .hint { font-size: 13px; color: var(--dim); margin: 4px 0; line-height: 1.45; }
 .mono-pre { white-space: pre-wrap; word-break: break-word; }
+.tcbadge { position: absolute; left: 4px; top: 4px; font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 8px; background: rgba(20,60,35,.9); color: #8fe3a8; }
+.tcbadge.miss { background: rgba(70,45,10,.9); color: #f0c674; }
+.tcbadge.best { background: #0078d4; color: #fff; }
 .vbox { margin-top: 10px; padding: 10px 12px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg2); }
 .vhead { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--fg2); margin-bottom: 8px; }
 .vhead .dim { font-weight: 400; font-size: 12px; }
@@ -251,7 +254,7 @@ details.box > .in { padding: 0 14px 14px; }
 .cpanel .say { position: absolute; right: 2px; bottom: 0; font-size: 12px; }
 ::-webkit-scrollbar { width: 6px; height: 6px; } ::-webkit-scrollbar-thumb { background: #4a4a4d; border-radius: 3px; } ::-webkit-scrollbar-track { background: transparent; }
 </style>
-<meta name="publish-note" content="v0.7.2: characters only show what the shot shows">
+<meta name="publish-note" content="v0.7.3: fewer mixed-up details, check takes">
 </head>
 <body>
 <div id="app">
@@ -271,7 +274,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.7.1';
+const APP_VERSION = '0.7.3';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -413,7 +416,7 @@ const DB = {
 };
 
 const DEFAULT_SETTINGS = { defaultPermMode: 'auto', budget: 6000, lastSessionId: null,
-  imgCount: 2, imgGuidance: 30, imgResolution: '512x768', keepBatches: 30, imgParallel: 2, diagParallel: 3 };
+  imgCount: 2, imgGuidance: 30, imgResolution: '512x768', keepBatches: 30, imgParallel: 2, diagParallel: 3, charStyle: 'sentences', checkTakes: false };
 let SETTINGS = { ...DEFAULT_SETTINGS };
 let GRANTS = [];
 async function loadKV() {
@@ -1540,13 +1543,64 @@ const Chars = {
     if (!fr) for (const [k, re] of FRAMING_WORDS) { const m = re.exec(plain); if (m) { fr = k; frWhy = '"' + m[0] + '"'; break; } }
     return { framing: fr || 'full', frWhy, states: STATE_RULES.filter(r => r.re.test(plain)) };
   },
-  fitText(text, projectId, { framing } = {}) {
-    const sh = this.shot(text, framing); const notes = [];
-    const out = String(text || '').replace(REF_RE, (m, inner) => {
-      const ref = this.parseRef(inner, projectId); if (!ref || ref.n.type !== 'character') return m;
-      const r = this.fitOne(ref, sh, inner); if (r.note) notes.push(r.note); return r.text;
-    });
-    return { text: out, notes };
+  fitText(text, projectId, { framing, style } = {}) {
+    style = style || SETTINGS.charStyle || 'sentences';
+    const src = String(text || ''); const sh = this.shot(src, framing); const notes = [];
+    const ids = new Set(); for (const mm of src.matchAll(REF_RE)) { const r = this.parseRef(mm[1], projectId); if (r && r.n.type === 'character') ids.add(r.n.id); }
+    if (!ids.size) return { text: src, notes };
+    if (style === 'text') {
+      const out = src.replace(REF_RE, (m, inner) => {
+        const ref = this.parseRef(inner, projectId); if (!ref || ref.n.type !== 'character') return m;
+        const r = this.fitOne(ref, sh, inner); if (r.note) notes.push(r.note); return r.text;
+      });
+      return { text: out, notes };
+    }
+    const solo = ids.size === 1, done = new Set();
+    const bits = src.split(/((?<=[.!?])\s+|\n+)/);
+    for (let i = 0; i < bits.length; i += 2) {
+      const traits = [];
+      bits[i] = bits[i].replace(REF_RE, (m, inner, off, whole) => {
+        const ref = this.parseRef(inner, projectId); if (!ref || ref.n.type !== 'character') return m;
+        const r = this.fitOne(ref, sh, inner); if (r.note) notes.push(r.note);
+        const filled = PART_KEYS.filter(k => r.parts[k]).length;
+        if (filled < 2) return r.text;
+        const sn = this.sentences(r.kept, ref.n.name, solo);
+        if (!done.has(ref.n.id)) { traits.push(...sn.traits); done.add(ref.n.id); }
+        const before = whole.slice(0, off).trim();
+        return before && !/[.!?:]$/.test(before) ? sn.inline.replace(/^(A|An|The)\b/, w => w.toLowerCase()) : sn.inline;
+      });
+      if (traits.length) bits[i] = bits[i].replace(/\s*$/, '') + (/[.!?]$/.test(bits[i].trim()) ? ' ' : '. ') + traits.join(' ');
+    }
+    return { text: bits.join(''), notes };
+  },
+  anchor(body, name) {
+    const b = this.clauses(body)[0] || '';
+    const core = b.replace(/^(a|an|the)\s+/i, '').split(/\s+(?:in (?:his|her|their) |with |who |of |aged |from )/i)[0].trim();
+    return core && core.split(/\s+/).length <= 6 ? 'The ' + core : name;
+  },
+  pronoun(t) {
+    const w = ' ' + norm(t) + ' ';
+    const she = / (woman|girl|she|her|female|queen|princess|lady|mother|wife|witch|goddess|sister|daughter|maiden|heroine) /.test(w);
+    const he = / (man|boy|he|his|male|king|prince|gentleman|guy|father|husband|lord|wizard|god|brother|son|hero) /.test(w);
+    return she && !he ? 'She' : he && !she ? 'He' : null;
+  },
+  sentences(kept, name, solo) {
+    const inline = kept.body || name;
+    const subj = this.anchor(kept.body, name); const pr = solo ? this.pronoun(kept.body || '') : null;
+    const traits = []; let first = true;
+    const list = xs => xs.length < 2 ? xs[0] : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
+    for (const k of PART_KEYS) {
+      if (k === 'body' || !kept[k]) continue;
+      const groups = new Map();
+      for (const frag0 of k === 'accessories' || k === 'face' ? this.clauses(kept[k]) : [kept[k]]) {
+        const frag = frag0.trim().replace(/[.,;]+$/, ''); if (!frag) continue;
+        if (/^(he|she|they|his|her|their|wears|has|is)\b/i.test(frag)) { traits.push(frag[0].toUpperCase() + frag.slice(1) + '.'); continue; }
+        const v = ['top', 'bottom', 'footwear'].includes(k) || /\b(glasses|spectacles|hats?|cap|crown|tiara|circlet|earrings?|mask|helmet|headband|veil|makeup|lipstick|necklace|bracelets?|rings?|amulet|pendant|scarf|gloves)\b/i.test(frag) ? 'wears' : 'has';
+        groups.set(v, [...(groups.get(v) || []), frag]);
+      }
+      for (const [v, frs] of groups) { const S = first || !pr ? subj : pr; first = false; traits.push(`${S} ${v} ${list(frs)}.`); }
+    }
+    return { inline, traits };
   },
   visibleFor(n, text, projectId, framing) {
     let inner = n.name;
@@ -1562,7 +1616,7 @@ const Chars = {
     for (const st of sh.states) for (const k of st.drop) if (!why.has(k)) why.set(k, st.why);
     for (const k of ref.drops) why.set(k, `[${inner}]`);
     for (const k of ref.adds) why.delete(k);
-    const pieces = [], dropped = [], included = [];
+    const pieces = [], dropped = [], included = [], kept = {};
     let changed = false;
     for (const k of PART_KEYS) {
       const cl = this.clauses(parts[k]); if (!cl.length) continue;
@@ -1572,11 +1626,11 @@ const Chars = {
         keep = cl.filter(c => !ref.dropWords.some(w => this.hit(c, w)));
         if (keep.length < cl.length) { changed = true; for (const w of ref.dropWords) if (cl.some(c => this.hit(c, w))) dropped.push({ word: w, why: `[${inner}]` }); }
       }
-      if (keep.length) included.push(k);
+      if (keep.length) { included.push(k); kept[k] = keep.join(', '); }
       pieces.push(...keep);
     }
     const t = pieces.join(', ');
-    return { text: changed ? (t ? t[0].toUpperCase() + t.slice(1) : '') : Bible.text(n), note: dropped.length ? { name: n.name, dropped } : null, included, why };
+    return { text: changed ? (t ? t[0].toUpperCase() + t.slice(1) : '') : Bible.text(n), note: dropped.length ? { name: n.name, dropped } : null, included, why, kept, parts };
   },
   notesLine(notes) {
     return (notes || []).map(x => { const by = new Map(); for (const d of x.dropped) by.set(d.why, [...(by.get(d.why) || []), d.part ? PART_SHORT[d.part] : `"${d.word}"`]); return `${x.name}: ` + [...by].map(([w, ps]) => `${ps.join(', ')} left out (${w})`).join('; '); }).join(' · ');
@@ -1775,6 +1829,7 @@ const CHROMA_GUIDE = `Perchance's image model (Chroma, based on FLUX) works best
 - Never use the word "photorealistic". For photos write "A RAW DSLR photograph" and describe the lighting precisely.
 - Describe characters by appearance: the model does not know obscure named characters.
 - Say what IS there instead of what is not ("an empty room", not "no furniture").
+- Keep every detail tied to its own thing, or it spreads to other things (a white shirt comes out striped, blue eyes turn the hair blue, a sword appears twice, two people swap clothes): give each person and each important object its own sentence; put each colour or material right before its noun and never list several coloured things in one comma list; use limiting words (plain, solid, only, a single, entirely); say which hand holds what and that the other hand is empty; with two or more people, place them (on the left / on the right) and describe each one in separate sentences that start with who it is; give strong effects (fire, neon, glow, rain, smoke) their own sentence and say exactly what they touch.
 - Stay under about 300 words (the hard limit is 512 tokens).`;
 const STANDARD_NEGATIVE = 'This is a low quality, blurry image with jpeg artifacts and a low resolution. This is a bad drawing with distorted proportions, broken anatomy, malformed hands, extra fingers, missing fingers, extra limbs and a deformed face. The composition is boring and cluttered, the lighting is flat and weak, and the colours are dull and muddy. There is text, a watermark, a signature or a logo in the image. This is an amateurish, unfinished sketch with messy lines.';
 const t5Tokens = s => Math.ceil(String(s || '').split(/\s+/).filter(Boolean).reduce((n, w) => n + Math.max(1, Math.ceil(w.replace(/[^\p{L}\p{N}]/gu, '').length / 4)) + (/[.,!?;:]$/.test(w) ? 1 : 0), 0));
@@ -1791,6 +1846,29 @@ function lookCovered(prompt, look) {
   const p = ' ' + norm(prompt) + ' '; return words.filter(w => p.includes(' ' + w + ' ')).length / words.length >= 0.75;
 }
 const VARIANT_KEEP = t => /\{[^{}]*\|[^{}]*\}|\[[^\[\]\n]{1,60}\]/.test(String(t || '')) ? '\nThe text contains variant blocks like {a|b|c} and/or [Name] references: copy every one of them into the prompt exactly as written (same braces, bars, brackets and options), each in the place where it fits. They are filled in later, one option per image.\n' : '';
+const BLEED_FIX = 'Stop details from bleeding into each other. Give each person and each important object its own short sentence that starts with what it is. Put each colour or material right before its noun. Add limiting words where they help (plain, solid, only, a single). If several people appear, place each one (on the left, on the right, in the background) and describe them in separate sentences. Give strong effects (fire, neon, glow, rain, smoke) their own sentence that says what they touch. Keep every detail, the style and the quality sentences.';
+const COLOR_WORDS = 'red|crimson|scarlet|maroon|orange|amber|yellow|golden|gold|green|emerald|teal|cyan|turquoise|blue|navy|azure|purple|violet|lavender|magenta|pink|white|black|grey|gray|silver|brown|beige|tan|copper|bronze|ivory';
+const COLOR_RE = new RegExp('\\b(' + COLOR_WORDS + ')\\b', 'gi');
+const SPREAD_RE = /\b(fire|flames?|burning|neon|glowing|glow|lava|blood|bloody|lightning|smoke|rain|snow|rainbow|sparkles?|glitter)\b/i;
+function bleedRisks(text, template = '', projectId = null) {
+  const out = [];
+  const sents = String(text || '').split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(Boolean);
+  for (const s of sents) {
+    const cols = [...new Set((s.match(COLOR_RE) || []).map(c => c.toLowerCase()))];
+    if (cols.length >= 3) out.push(`one sentence has ${cols.length} colours (${cols.join(', ')}): "${trunc(s, 60)}". Give each coloured thing its own sentence.`);
+    else if ((s.match(/,/g) || []).length >= 6) out.push(`a long comma list: "${trunc(s, 60)}". Split it into sentences, one thing each.`);
+    const sp = SPREAD_RE.exec(s);
+    if (sp && (cols.length >= 1 || (s.match(/,/g) || []).length >= 2) && s.split(/\s+/).length > 8) out.push(`"${sp[0]}" tends to spread to everything near it. Give it its own sentence that says what it touches.`);
+  }
+  const chars = new Map();
+  for (const sent of String(template || '').split(/(?<=[.!?])\s+|\n+/)) {
+    const here = [...new Set([...sent.matchAll(REF_RE)].map(m => Chars.parseRef(m[1], projectId)).filter(r => r && r.n.type === 'character').map(r => r.n.name))];
+    here.forEach(nm => chars.set(nm, true));
+    if (here.length >= 2) out.push(`${here.map(x => '[' + x + ']').join(' and ')} share a sentence, so they may swap features. Give each their own sentence.`);
+  }
+  if (chars.size >= 2 && !/\b(left|right|foreground|background|behind|beside|next to|opposite|facing each other)\b/i.test(text)) out.push('several characters but no positions: place each one (on the left, on the right, in the background).');
+  return [...new Set(out)].slice(0, 5);
+}
 const PromptKit = {
   bibleFor(text, names, projectId) {
     const found = new Map();
@@ -1823,6 +1901,7 @@ const PromptKit = {
     if (!out) throw new Error('The AI returned an empty prompt. Try again.');
     return out;
   },
+  async unbleed(prompt) { return this.refine(prompt, BLEED_FIX); },
   check(prompt, negative, projectId, framing) {
     const issues = [];
     const prep = Variants.prepare(prompt, projectId, { framing });
@@ -1841,10 +1920,12 @@ const PromptKit = {
     const nt = t5Tokens(negative);
     if (negative && negative.trim() && nt < 70) issues.push(['warn', `Negative prompt is short (~${nt} tokens): keep it empty or 70+ tokens, short ones lower quality.`]);
     if (/[{}]/.test(ex.text)) issues.push(['warn', 'There is a { or } without its partner, so it is sent as a plain character.']);
+    const bleed = bleedRisks(ex.text, prompt, projectId);
+    for (const b of bleed) issues.push(['warn', 'Bleed risk: ' + b]);
     if (lr.fit.length) issues.push(['ok', 'Not in the shot, so left out: ' + Chars.notesLine(lr.fit) + '.']);
     if (prep.groups.length) issues.push(['ok', `Variants: ${prep.groups.length} group${prep.groups.length > 1 ? 's' : ''}, ${Variants.combos(prep)} combinations (token count uses the longest options).`]);
     if (!issues.some(x => x[0] !== 'ok')) issues.push(['ok', 'Looks good.']);
-    return { tokens: tok, issues, expanded: prep.has ? Variants.render(prep).text : ex.text, used: ex.used, variants: prep.has };
+    return { tokens: tok, issues, bleed: bleed.length, expanded: prep.has || lr.fit.length || ex.used.length ? Variants.render(prep).text : ex.text, used: ex.used, variants: prep.has };
   },
 };
 function recipeSettings(d) { return `seed ${d.seed ?? 'random'}, guidance ${d.guidance ?? SETTINGS.imgGuidance}, ${d.resolution || SETTINGS.imgResolution}`; }
@@ -1857,6 +1938,7 @@ function imageInfo(n) {
   return [`${d.w || '?'}x${d.h || '?'}${d.rating ? ', rated ' + d.rating + '/5' : ''}, ${d.source === 'upload' ? 'uploaded' : 'generated'} ${fmtAgo(n.created)}`,
     d.prompt ? 'Prompt: ' + trunc(d.prompt, 900) : null, d.template && d.template !== d.prompt ? 'Written as: ' + trunc(d.template, 300) : null,
     d.picks?.length ? 'Variant picks: ' + d.picks.map(p => `${p.label} = ${p.value}`).join('; ') : null,
+    d.takeCheck ? `Take check: ${d.takeCheck.score}/${d.takeCheck.total}${d.bestTake ? ' (best in its batch)' : ''}${d.takeCheck.misses.length ? '; missed: ' + d.takeCheck.misses.join(' ') : ''}` : null,
     d.negative ? 'Negative: ' + trunc(d.negative, 200) : null, d.source !== 'upload' ? 'Settings: ' + recipeSettings(d) : null,
     d.notes ? 'Notes: ' + d.notes : null].filter(Boolean).join('\n');
 }
@@ -1955,6 +2037,7 @@ JOB_KINDS.generate = async (job, ctx) => {
     }
   };
   await Promise.all(Array.from({ length: clamp(SETTINGS.imgParallel || 2, 1, 4) }, worker));
+  if (SETTINGS.checkTakes && LLM.available() && st.items.length && !ctx.cancelled()) { try { startTakeCheck(st.items.map(x => x.id)); } catch (e) { } }
   const pruned = await Images.prune(a.projectId);
   if (!st.items.length && st.errors.length && !ctx.cancelled()) throw new Error('Image generation failed: ' + st.errors[0]);
   return { batchId: batch.id, ids: st.items.map(x => x.id), failed: a.count - st.items.length, pruned };
@@ -1973,6 +2056,7 @@ async function runGeneration(opts, ctx) {
   if (j.args.unknown?.length) notes.push(`Unknown library references left as words: ${j.args.unknown.join(', ')}.`);
   if (j.args.used?.length) notes.push(`Expanded library entries: ${j.args.used.join(', ')}.`);
   if (j.args.styles?.length) notes.push(`Styles added: ${j.args.styles.join(', ')}.`);
+  if (SETTINGS.checkTakes && ids.length) notes.push('The takes are being checked against the prompt in the background (image.check_takes shows the scores).');
   if (j.args.fit?.length) notes.push(`Not in the shot, so left out: ${Chars.notesLine(j.args.fit)}.`);
   if (j.args.every && j.args.combos > j.args.count) notes.push(`${j.args.count} of ${j.args.combos} combinations, picked at random.`);
   const used = j.args.items ? `Prompt written as (variants rolled per image, picks listed above): ${trunc(j.args.template, 500)}` : `Prompt used: ${trunc(j.args.prompt, 500)}`;
@@ -2050,6 +2134,9 @@ defTool({ name: 'prompt.refine', toolset: 'prompt', category: 'generate', summar
     const c = PromptKit.check(out, '', ctx.projectId);
     return { summary: `Prompt:\n${out}\n\nCheck: ${checkSummary(c)}`, data: { promptCard: { prompt: out, negative: src.node?.data?.negative || '' } } };
   } });
+defTool({ name: 'prompt.fix_bleed', toolset: 'prompt', category: 'generate', summary: 'Rewrite an image prompt so details stop bleeding into each other (colours on the wrong thing, swapped clothes, doubled objects). Keeps {…} variants and [Name] references.',
+  args: [{ n: 'prompt', t: 'string', req: true }], describe: a => trunc(a.prompt, 50),
+  async run(a, ctx) { const src = promptArg(a.prompt, ctx); const t = await PromptKit.unbleed(src.text); const risks = bleedRisks(Variants.render(Variants.prepare(t, ctx.projectId)).text, t, ctx.projectId); return { summary: `Prompt:\n${t}${risks.length ? '\nStill at risk: ' + risks.join(' ') : ''}` }; } });
 defTool({ name: 'prompt.check', toolset: 'prompt', category: 'read', summary: 'Check a prompt: length vs the 512-token limit, unknown [references], wording problems.',
   args: [{ n: 'prompt', t: 'string', req: true }, { n: 'negative', t: 'string' }], describe: a => trunc(a.prompt, 50),
   run(a, ctx) { const src = promptArg(a.prompt, ctx); return { summary: checkSummary(PromptKit.check(src.text, a.negative ?? src.node?.data?.negative ?? '', ctx.projectId)) }; } });
@@ -2074,6 +2161,14 @@ defTool({ name: 'image.generate', toolset: 'image', category: 'generate', summar
     const proj = ctxProject(ctx); if (!proj) throw new Error('No current project.');
     const src = promptArg(a.prompt, ctx); const r = src.node?.data || {};
     return runGeneration({ projectId: proj.id, prompt: src.text, count: a.count, every: a.every, sameSeed: a.same_seed, framing: String(a.framing || '').toLowerCase().replace(/^(head|close.?up)$/, 'face').replace(/^upper.*/, 'upper').replace(/^full.*/, 'full'), seed: a.seed ?? r.seed, negative: a.negative ?? r.negative, guidance: a.guidance ?? r.guidance, resolution: a.resolution || r.resolution, styles: a.styles }, ctx);
+  } });
+defTool({ name: 'image.check_takes', toolset: 'image', category: 'read', summary: 'Check images against their prompts: yes/no questions about the key details (colours on the right things, counts, who holds what, pose), answered by looking. Scores each take and marks the best. e.g. {"images": ["last"]}',
+  args: [{ n: 'images', t: 'array', req: true }], describe: a => (a.images || []).join(', '),
+  async run(a, ctx) {
+    const ns = imageRefs(a.images, ctx); const { job, done } = startTakeCheck(ns.map(n => n.id), { sessionId: ctx.session?.id || null });
+    ctx.onJob && ctx.onJob(job.id); const j = await done;
+    if (j.status === 'error') throw new Error(j.error || 'The check failed.');
+    return { summary: j.result?.summary || 'Stopped.', data: { images: j.result?.ids || [] } };
   } });
 defTool({ name: 'image.variants', toolset: 'image', category: 'generate', summary: 'Make variations of an image. mode "seed" = same prompt, new seeds; "reword" = rewrite the prompt (optional feedback) then generate.',
   args: [{ n: 'image', t: 'string', req: true }, { n: 'mode', t: 'string' }, { n: 'count', t: 'number' }, { n: 'feedback', t: 'string' }],
@@ -2185,6 +2280,62 @@ const Vision = {
     return { score, reason: trunc(t.replace(/SCORE:\s*[1-5]\s*(\/\s*5)?/i, '').trim(), 160) };
   },
 };
+const Takes = {
+  async questions(prompt, race = p => p) {
+    const instruction = `Here is an image prompt:\n"${prompt}"\n\nWrite 3 to 6 short yes/no questions that check whether an image matches the most important visible details of this prompt, above all details that often get mixed up: each colour on the right thing, the right number of people and objects, who wears or holds what, the pose and the framing. Each question must be answerable by looking at the image, and "yes" must mean the image is right. Output only a JSON array of strings.`;
+    const r = await race(LLM.run({ instruction, retries: 3 }));
+    let qs = null; const m = /\[[\s\S]*\]/.exec(r.text || '');
+    if (m) { try { qs = JSON.parse(m[0]); } catch (e) { qs = null; } }
+    if (!Array.isArray(qs)) qs = String(r.text || '').split('\n').map(l => l.replace(/^[\s\-*•\d.)]+/, '').trim()).filter(l => l.endsWith('?'));
+    qs = qs.map(q => String(q).trim()).filter(Boolean).slice(0, 6);
+    if (!qs.length) throw new Error('No questions came back.');
+    return qs;
+  },
+  async answer(n, qs, race = p => p) {
+    const t = await race(Vision.ask(n, 'Here is an image:\n', `\n\nAnswer each question about this image with yes or no. Judge only what you can see.\n${qs.map((q, i) => `${i + 1}. ${q}`).join('\n')}\nReply with one line per question: the number, then yes or no.`));
+    const ans = qs.map(() => null);
+    for (const l of t.split('\n')) { const m = /^\D*(\d+)\D+?\b(yes|no)\b/i.exec(l); if (m && ans[m[1] - 1] === null) ans[m[1] - 1] = m[2].toLowerCase() === 'yes'; }
+    if (ans.every(x => x === null)) throw new Error('No yes/no answers in the reply.');
+    return ans;
+  },
+};
+JOB_KINDS.take_check = async (job, ctx) => {
+  const a = job.args, st = job.state; st.qs = st.qs || {}; st.done = st.done || {}; st.errors = st.errors || [];
+  const ids = a.ids.filter(id => FS.get(id)?.type === 'image');
+  for (let i = 0; i < ids.length && !ctx.cancelled(); i++) {
+    const n = FS.get(ids[i]); if (!n || st.done[n.id]) continue;
+    const prompt = n.data.prompt || ''; if (!prompt) { st.done[n.id] = 'skip'; continue; }
+    await ctx.progress(i, ids.length, `${n.name}: ${st.qs[prompt] ? 'looking' : 'writing questions'}…`);
+    let err = null;
+    for (let t = 0; t < 2 && !ctx.cancelled(); t++) {
+      try {
+        if (!st.qs[prompt]) { st.qs[prompt] = await Takes.questions(prompt, ctx.race); await ctx.save(); }
+        const qs = st.qs[prompt]; const ans = await Takes.answer(n, qs, ctx.race);
+        const score = ans.filter(x => x === true).length;
+        await FS.update(n.id, { data: { takeCheck: { score, total: qs.length, misses: qs.filter((q, k) => ans[k] !== true), at: Date.now() } } });
+        st.done[n.id] = score; err = null; break;
+      } catch (e) { err = e; if (ctx.cancelled()) break; await sleep(800); }
+    }
+    if (err) st.errors.push(`${n.name}: ${err.message}`);
+    await ctx.save();
+  }
+  const byFolder = new Map();
+  for (const id of ids) { const n = FS.get(id); if (n?.data.takeCheck) byFolder.set(n.parentId, [...(byFolder.get(n.parentId) || []), n]); }
+  const lines = [];
+  for (const list of byFolder.values()) {
+    const rate = n => n.data.takeCheck.score / (n.data.takeCheck.total || 1);
+    const best = list.reduce((b, n) => rate(n) > rate(b) ? n : b, list[0]);
+    for (const n of list) await FS.update(n.id, { data: { bestTake: n.id === best.id && list.length > 1 } });
+    for (const n of list) { const tc = FS.get(n.id).data.takeCheck; lines.push(`- ${n.name}: ${tc.score}/${tc.total}${n.id === best.id && list.length > 1 ? ' (best)' : ''}${tc.misses.length ? ' — missed: ' + tc.misses.join(' ') : ''}`); }
+  }
+  await ctx.progress(ids.length, ids.length, ctx.cancelled() ? 'stopped' : 'done');
+  return { summary: `Checked ${lines.length} take${lines.length === 1 ? '' : 's'} against the prompt:\n${lines.join('\n')}${st.errors.length ? `\n${st.errors.length} failed (${trunc(st.errors[0], 100)}).` : ''}${ctx.cancelled() ? '\nStopped early.' : ''}`, ids };
+};
+function startTakeCheck(ids, extra = {}) {
+  ids = ids.filter(id => FS.get(id)?.type === 'image' && FS.get(id).data.prompt);
+  if (!ids.length) throw new Error('No generated images to check.');
+  return Jobs.start('take_check', `Check ${ids.length} take${ids.length === 1 ? '' : 's'}`, { ids }, extra);
+}
 JOB_KINDS.vision_batch = async (job, ctx) => {
   const a = job.args, st = job.state;
   st.i = st.i || 0; st.out = st.out || {}; st.errors = st.errors || [];
@@ -2947,7 +3098,12 @@ Rules:
 - {a|b^3} makes b three times as likely. {1-5} is a random number. {a} writes "a" or "an" to fit the next word.
 - A library variable with one value per line is a list: [POSES] picks one line per image, the same line everywhere in that prompt.
 - The result lists each image's picks. To keep a pick the user liked, write that option as plain text in the next prompt.
-- With prompt.compose, put the {…} blocks in the idea; they are kept. text.generate takes count and the same syntax for varied texts.
+- With prompt.compose, put the {…} blocks in the idea; they are kept.
+
+# Details mixing up (bleed)
+- The image model lets details spread: colours land on the wrong thing, two people swap clothes, objects double. Write prompts with one sentence per person or important object, each colour right before its noun, limiting words (plain, solid, only, a single), positions for several people.
+- If the user says details mix up, call prompt.fix_bleed on the prompt, then generate the new prompt.
+- image.check_takes {"images": ["last"]} looks at each image, scores it against the prompt and marks the best take; use it when the user wants the best one picked or asks which images are right. text.generate takes count and the same syntax for varied texts.
 - The user sees generated images in the chat. You cannot see them unless you use a vision tool.
 
 # Attachments and vision
@@ -3407,6 +3563,7 @@ const DIAG_CASES = [
   { name: 'Delete with a list arg', user: 'Delete /Demo/docs/old notes please.', expect: p => findTool(p.call?.name)?.name === 'fs.delete' && !!p.call.args },
   { name: 'Make an image', user: 'Make me an image of a fire queen on an obsidian throne.', expect: p => ['prompt.compose', 'image.generate'].includes(findTool(p.call?.name)?.name) && !!p.call.args },
   { name: 'Generate after compose', user: 'Make me an image of a fire queen on an obsidian throne.', prior: '<call>prompt.compose {"idea": "a fire queen on an obsidian throne"}</call>\n<result tool="prompt.compose">Prompt:\nA detailed digital painting. A regal queen with flowing red hair and a crown of flames sits on a jagged obsidian throne. It\'s a world-class masterpiece.</result>', expect: p => findTool(p.call?.name)?.name === 'image.generate' && /queen/i.test(JSON.stringify(p.call.args || '')) },
+  { name: 'Fix details that mix up', user: 'The colours keep mixing up with this prompt: "A woman with black hair, blue eyes, a white shirt, a red scarf and a green bag." The shirt comes out striped and the hair blue. Fix the prompt.', expect: p => ['prompt.fix_bleed', 'prompt.refine'].includes(findTool(p.call?.name)?.name) },
   { name: 'Varied batch in one call', user: 'Generate 4 images of a red fox, each in a different place: a snowy forest, a beach, a city rooftop and a desert. One batch please, use that as the prompt directly.', expect: p => { const n = findTool(p.call?.name)?.name; const t = JSON.stringify(p.call?.args || ''); return (n === 'image.generate' || n === 'prompt.compose') && /\{[^{}]*\|[^{}]*\}/.test(t); } },
   { name: 'Save a character', user: 'Save a character called Kael: a tall elf with silver hair and green eyes.', expect: p => findTool(p.call?.name)?.name === 'library.save' && /kael/i.test(JSON.stringify(p.call.args || '')) },
   { name: 'Tag the last batch', user: 'Rate the last batch 4 stars.', expect: p => findTool(p.call?.name)?.name === 'image.update' && /last/i.test(JSON.stringify(p.call.args || '')) },
@@ -4531,6 +4688,8 @@ SCREENS.settings = {
       field('Resolution (default)', (() => { const sel = h('select', { onchange: async () => { SETTINGS.imgResolution = sel.value; await saveSettings(); } }, RESOLUTIONS.map(r => h('option', { value: r, selected: SETTINGS.imgResolution === r }, r))); return sel; })()),
       field('Keep generation batches', numSet('keepBatches', 1, 500), 'Older batches in each project\'s generations/ folder are deleted automatically. Saved copies are never deleted.'),
       field('Images generated at the same time', numSet('imgParallel', 1, 4)),
+      field('Characters in prompts', seg([['sentences', 'Own sentences'], ['text', 'As written']], SETTINGS.charStyle || 'sentences', async val => { SETTINGS.charStyle = val; await saveSettings(); }), 'Own sentences ties each detail to its character ("The tall elf man has bright blue eyes."), so colours and clothes mix up less.'),
+      field('Check takes after generating', seg([[false, 'Off'], [true, 'On']], !!SETTINGS.checkTakes, async val => { SETTINGS.checkTakes = val; await saveSettings(); }), 'After each batch the AI looks at every image, answers yes/no questions from the prompt and marks the best take. One AI call per image.'),
       h('div', { class: 'label' }, 'Export'), scopeSel, h('label', { class: 'row', style: { marginTop: '6px' } }, withImages, h('span', null, 'Include images (bigger file)')), exportBtns,
       h('div', { class: 'label' }, 'Import'), h('button', { onclick: () => fileIn.click() }, 'Choose file…'), fileIn,
       h('div', { class: 'label' }, 'Storage'), storage,
@@ -4640,7 +4799,8 @@ function thumbEl(id, { list, onClick, selected } = {}) {
   if (!n || n.type !== 'image') return h('div', { class: 'thumb missing' }, 'deleted');
   const img = h('img', { alt: n.name }); setImgSrc(img, n.data.blobId);
   return h('div', { class: 'thumb' + (selected ? ' sel' : ''), onclick: onClick || (() => openImage(id, list)) }, img,
-    n.data.rating ? h('span', { class: 'badge' }, '★' + n.data.rating) : null, selected != null ? h('span', { class: 'ck' }) : null);
+    n.data.rating ? h('span', { class: 'badge' }, '★' + n.data.rating) : null, selected != null ? h('span', { class: 'ck' }) : null,
+    n.data.takeCheck ? h('span', { class: 'tcbadge' + (n.data.bestTake ? ' best' : n.data.takeCheck.score < n.data.takeCheck.total ? ' miss' : ''), title: n.data.takeCheck.misses.length ? 'Missed: ' + n.data.takeCheck.misses.join(' ') : 'Matches the prompt' }, (n.data.bestTake ? 'best ' : '') + n.data.takeCheck.score + '/' + n.data.takeCheck.total) : null);
 }
 function imageGrid(ids, { small, pending = 0 } = {}) {
   const g = h('div', { class: 'grid' + (small ? ' small' : '') }, ids.map(id => thumbEl(id, { list: ids })));
@@ -4671,9 +4831,11 @@ function recipeToDraft(d) {
   if (d.resolution) out.resolution = d.resolution;
   return out;
 }
-function checkModal(prompt, negative, projectId, framing) {
+function checkModal(prompt, negative, projectId, framing, onFix) {
   const c = PromptKit.check(prompt, negative, projectId, framing);
-  Modal.open({ title: 'Prompt check', body: h('div', null,
+  let m;
+  const fixBtn = onFix ? h('button', { class: c.bleed ? 'primary' : '', onclick: () => busy(fixBtn, 'Rewriting…', async () => { const t = await PromptKit.unbleed(prompt); m && m.close(); onFix(t); toast('Rewritten to keep details apart. Undo is next to Refine.'); }) }, 'Fix bleed (AI)') : null;
+  m = Modal.open({ title: 'Prompt check', foot: fixBtn ? [h('button', { onclick: () => m.close() }, 'Close'), fixBtn] : undefined, body: h('div', null,
     h('div', { class: 'hint' }, `About ${c.tokens} of 512 tokens (estimate).`),
     c.issues.map(([k, t]) => h('div', { class: 'issue ' + k }, (k === 'ok' ? '✓ ' : k === 'err' ? '✗ ' : '! ') + t)),
     c.used.length || c.variants ? h('div', null, h('div', { class: 'label' }, c.variants ? 'One example of the prompt sent to the model' : 'Prompt sent to the model (library entries expanded)'), h('div', { class: 'mono-pre hint' }, c.expanded)) : null) });
@@ -4743,8 +4905,9 @@ SCREENS.studio = {
     const updMeter = () => {
       const r = Variants.render(prep, {}, { longest: true });
       meter.textContent = `~${t5Tokens(r.text + (fr() ? ' ' + FRAMINGS[fr()].text : ''))}/512 tokens`;
-      shotNote.textContent = r.fit.length ? 'Not in the shot: ' + Chars.notesLine(r.fit) : '';
-      shotNote.style.display = r.fit.length ? '' : 'none';
+      const bl = pta.value.trim() ? bleedRisks(r.text, pta.value, p.id) : [];
+      shotNote.textContent = [r.fit.length ? 'Not in the shot: ' + Chars.notesLine(r.fit) : '', bl.length ? `${bl.length} bleed risk${bl.length > 1 ? 's' : ''} (details may mix): tap Check.` : ''].filter(Boolean).join(' ');
+      shotNote.style.display = shotNote.textContent ? '' : 'none';
       drawParts();
     };
     const genCount = () => d.every && prep.groups.length ? Math.min(Variants.combos(prep, d.locks), MAX_COMBOS) : d.count;
@@ -4759,7 +4922,7 @@ SCREENS.studio = {
     const tools = h('div', { class: 'row wrap', style: { marginTop: '6px' } },
       h('button', { class: 'small', onclick: () => bibleInsertMenu(p.id, n => insertAtCursor(pta, `[${n.name}]`)) }, '+ [ref]'),
       refineBtn,
-      h('button', { class: 'small', onclick: () => checkModal(pta.value, d.negative, p.id, FRAMINGS[d.framing] ? d.framing : null) }, 'Check'),
+      h('button', { class: 'small', onclick: () => checkModal(pta.value, d.negative, p.id, FRAMINGS[d.framing] ? d.framing : null, t => setPrompt(t)) }, 'Check'),
       h('button', { class: 'small', onclick: () => Modal.menu('Recipes', [
         { icon: '⤓', label: 'Save as recipe…', onClick: () => savePromptFlow(p.id, d) },
         ...recipesOf(p.id).slice(0, 30).map(r => ({ icon: '❝', label: `Load: ${r.name}${FS.projectOf(r.id) ? '' : ' (shared)'}`, onClick: () => { Object.assign(d, recipeToDraft(r.data)); save.flush(); UI.render(); } })),
@@ -4856,10 +5019,11 @@ SCREENS.studio = {
         h('button', { class: 'small', onclick: () => openNode(lb.id) }, 'Folder')), imageGrid(ids),
         h('div', { class: 'row wrap', style: { marginTop: '6px' } },
           h('button', { class: 'small', onclick: async () => { try { const { dest, out } = await saveImagesTo(Images.inFolder(lb.id), null, userCtx(p.id)); toast(`Saved ${out.length} to ${P(dest.id)}`); } catch (e) { toast(e.message, 'err'); } } }, 'Save all to images/'),
+          h('button', { class: 'small', onclick: () => { try { startTakeCheck(ids); toast('Checking the takes against the prompt…'); } catch (e) { toast(e.message, 'err'); } } }, 'Check takes'),
           h('button', { class: 'small', onclick: () => UI.go({ screen: 'gallery', id: lb.id }) }, 'Select…'),
           h('button', { class: 'small', onclick: () => UI.go({ screen: 'gallery', id: p.id, gen: true }) }, 'All generations')));
     };
-    const lis = j => { if (!j || (j.kind === 'generate' && j.args?.projectId === p.id)) drawResults(); };
+    const lis = j => { if (!j || (j.kind === 'generate' && j.args?.projectId === p.id) || (j.kind === 'take_check' && j.status !== 'running')) drawResults(); };
     Jobs.listeners.add(lis);
     UI.cleanup = () => { Jobs.listeners.delete(lis); save.flush(); };
     updMeter(); drawVariants(); drawResults();
@@ -5000,6 +5164,7 @@ SCREENS.image = {
       d.prompt ? h('div', { class: 'row', style: { marginTop: '6px' } }, h('button', { class: 'small', onclick: () => copyText(d.prompt) }, 'Copy prompt'), h('button', { class: 'small', onclick: () => savePromptFlow(proj?.id, recipeToDraft(d)) }, 'Save as recipe')) : null,
       h('table', { class: 'kv', style: { marginTop: '8px' } },
         d.template && d.template !== d.prompt ? h('tr', null, h('td', null, 'Written as'), h('td', null, d.template)) : null,
+        d.takeCheck ? h('tr', null, h('td', null, 'Take check'), h('td', null, `${d.takeCheck.score}/${d.takeCheck.total}${d.bestTake ? ' (best in batch)' : ''}${d.takeCheck.misses.length ? '\nMissed: ' + d.takeCheck.misses.join('\n') : ''}`)) : null,
         d.picks?.length ? h('tr', null, h('td', null, 'Variants'), h('td', null, d.picks.map(pk => `${pk.label} = ${pk.value}`).join('\n'))) : null,
         d.negative ? h('tr', null, h('td', null, 'Negative'), h('td', null, trunc(d.negative, 300))) : null,
         d.seed != null ? h('tr', null, h('td', null, 'Seed'), h('td', null, String(d.seed))) : null,
