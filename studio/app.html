@@ -251,7 +251,7 @@ details.box > .in { padding: 0 14px 14px; }
 .cpanel .say { position: absolute; right: 2px; bottom: 0; font-size: 12px; }
 ::-webkit-scrollbar { width: 6px; height: 6px; } ::-webkit-scrollbar-thumb { background: #4a4a4d; border-radius: 3px; } ::-webkit-scrollbar-track { background: transparent; }
 </style>
-<meta name="publish-note" content="v0.7.1: {a|b} variants for varied image batches">
+<meta name="publish-note" content="v0.7.2: characters only show what the shot shows">
 </head>
 <body>
 <div id="app">
@@ -1406,21 +1406,25 @@ const Bible = {
   find(name, projectId) { const k = normKey(name); return this.entries(projectId).find(n => normKey(n.name) === k) || null; },
   text(n) { return String(n.data[BIBLE_FIELD[n.type]] || '').trim(); },
   scope(n) { return FS.projectOf(n.id) ? 'project' : 'library'; },
-  expand(text, projectId, { keepLists = false } = {}) {
+  expand(text, projectId, { keepLists = false, keepChars = false, framing = null } = {}) {
     const used = [], missing = new Set(); let out = String(text || '');
+    const refOf = inner => Chars.parseRef(inner, projectId);
     for (let pass = 0; pass < 3; pass++) {
       let changed = false;
-      out = out.replace(/\[([^\[\]\n]{1,60})\]/g, (m, name) => {
-        const n = this.find(name, projectId); if (!n) { missing.add(name.trim()); return m; }
-        if (!used.includes(n.name)) used.push(n.name);
-        const items = listItems(n);
-        if (items.length > 1) { if (keepLists) return m; changed = true; return '{' + items.join('|') + '}'; }
-        changed = true; return this.text(n);
+      out = out.replace(REF_RE, (m, inner) => {
+        const ref = refOf(inner); if (!ref) { missing.add(inner.trim()); return m; }
+        const n = ref.n; if (!used.includes(n.name)) used.push(n.name);
+        if (n.type === 'character') return m;
+        const items = listItems(n).filter(x => !ref.dropWords.some(w => Chars.hit(x, w)));
+        if (items.length > 1) { if (keepLists && !ref.dropWords.length) return m; changed = true; return '{' + items.join('|') + '}'; }
+        changed = true; return Chars.dropWords(items.length === 1 && listItems(n).length > 1 ? items[0] : this.text(n), ref.dropWords);
       });
       if (!changed) break;
     }
-    out = out.replace(/\[([^\[\]\n]{1,60})\]/g, (m, name) => keepLists && listItems(this.find(name, projectId)).length > 1 ? m : name);
-    return { text: out, used, unknown: [...missing].filter(u => !used.some(x => normKey(x) === normKey(u))) };
+    let notes = [];
+    if (!keepChars) { const f = Chars.fitText(out, projectId, { framing }); out = f.text; notes = f.notes; }
+    out = out.replace(REF_RE, (m, inner) => { const ref = refOf(inner); return ref && ((keepChars && ref.n.type === 'character') || (keepLists && listItems(ref.n).length > 1)) ? m : inner; });
+    return { text: out, used, notes, unknown: [...missing].filter(u => !used.some(x => normKey(x) === normKey(u))) };
   },
   async save(projectId, { kind, name, text, personality, notes, position, library, shared }) {
     library = library || shared;
@@ -1437,19 +1441,200 @@ const Bible = {
     if (position != null) data.position = position === 'start' ? 'start' : 'end';
     if (ex) {
       if (ex.type !== kind) throw new Error(`"${ex.name}" already exists as a ${ex.type}.`);
-      await FS.update(ex.id, { data }); return { node: ex, created: false };
+      await FS.update(ex.id, { data }); if (kind === 'character') await Chars.ensureAll().catch(e => console.warn(e)); return { node: ex, created: false };
     }
     const n = await FS.create({ parentId: folder.id, type: kind, name, data: { [BIBLE_FIELD[kind]]: '', ...data } });
+    if (kind === 'character') await Chars.ensureAll().catch(e => console.warn(e));
     return { node: n, created: true };
   },
 };
 function bibleInfo(n) {
   const lines = [`${TYPE_LABEL[n.type]} "${n.name}" (${Bible.scope(n)})`, `${BIBLE_FIELD[n.type]}: ${Bible.text(n) || '(empty)'}`];
+  if (n.type === 'character' && Bible.text(n)) { const ps = Chars.parts(n); lines.push('parts (left out when not in the shot): ' + PART_KEYS.filter(k => ps[k]).map(k => `${k}: ${ps[k]}`).join(' | ')); }
   if (n.data.personality) lines.push('personality & voice: ' + n.data.personality);
   if (n.type === 'style') lines.push('added at the ' + (n.data.position === 'start' ? 'start' : 'end') + ' of prompts');
   if (n.data.notes) lines.push('notes: ' + n.data.notes);
   return lines.join('\n');
 }
+
+const PART_KEYS = ['body', 'face', 'eyes', 'hair', 'top', 'bottom', 'footwear', 'accessories'];
+const PART_LABEL = { body: 'Body & age', face: 'Face & head', eyes: 'Eyes', hair: 'Hair', top: 'Top (upper clothes, arms)', bottom: 'Bottom (legs, lower clothes)', footwear: 'Feet (shoes, boots)', accessories: 'Extras (jewellery, props, tail, wings)' };
+const PART_HINT = { body: 'build, age, height, skin', face: 'face, facial hair, glasses, hat, earrings', eyes: 'eye colour and shape', hair: 'hair colour, length, style', top: 'shirt, coat, armour, gloves', bottom: 'trousers, skirt, belt', footwear: 'boots, shoes', accessories: 'necklace, weapon, bag, tattoos' };
+const FRAMINGS = { face: { label: 'Face', drop: ['top', 'bottom', 'footwear', 'accessories'], text: 'A close-up shot of the face.' },
+  upper: { label: 'Upper body', drop: ['bottom', 'footwear'], text: 'An upper-body shot, framed from the waist up.' },
+  knees: { label: 'Knees up', drop: ['footwear'], text: 'A three-quarter shot, framed from the knees up.' },
+  full: { label: 'Full body', drop: [], text: 'A full-body shot showing the whole figure from head to toe.' } };
+const FRAMING_WORDS = [
+  ['full', /\b(full[- ]body|full[- ]length|head to toe|whole body|entire body|full figure)\b/i],
+  ['face', /\b(extreme close[- ]?up|close[- ]?up|headshot|head shot|face only|portrait of (his|her|their|the) face|face close[- ]?up)\b/i],
+  ['knees', /\b(cowboy shot|three[- ]quarter shot|knees? up|from the knees up|thighs? up)\b/i],
+  ['upper', /\b(upper[- ]body|waist[- ]up|from the waist up|half[- ]body|bust|chest[- ]up|shoulders? up|portrait|medium shot|torso)\b/i]];
+const STATE_RULES = [
+  { re: /\b(eyes (are )?closed|closed eyes|eyes shut|shut eyes|sleeping|asleep|blinking|eyes squeezed shut)\b/i, drop: ['eyes'], why: 'eyes closed' },
+  { re: /\b(from behind|back view|seen from (the )?back|rear view|back to the (viewer|camera)|facing away)\b/i, drop: ['face', 'eyes'], why: 'seen from behind' },
+  { re: /\b(wearing|with|in|under) (a |an |the |his |her |their )?(helmet|hood up|hooded|full[- ]face mask)\b/i, drop: ['hair'], why: 'head covered' },
+  { re: /\b(barefoot|bare feet|bare-footed)\b/i, drop: ['footwear'], why: 'barefoot' },
+  { re: /\b(shirtless|topless|bare[- ]chested)\b/i, drop: ['top'], why: 'shirtless' }];
+const PART_RULES = [
+  ['footwear', /\b(boots?|shoes?|sneakers?|trainers|sandals?|heels|slippers?|socks?|footwear|loafers|clogs)\b/i],
+  ['bottom', /\b(trousers|pants|jeans|skirts?|shorts|leggings|stockings|tights|kilt|belt|hips?|legs?|thighs?|breeches|slacks)\b/i],
+  ['top', /\b(shirts?|t-shirt|blouse|tunic|jacket|coat|cloak|cape|vest|waistcoat|hoodie|sweater|jumper|tops?|dress|gown|robes?|armou?r|breastplate|chainmail|gloves?|gauntlets?|sleeves?|sleeveless|collar|scarf|corset|bodice|uniform|suit|kimono|apron|tank|cardigan|overalls|arms?|hands?|shoulders?)\b/i],
+  ['accessories', /\b(necklace|pendant|amulet|rings?|bracelets?|bangles?|watch|swords?|daggers?|knives|knife|blades?|axe|staff|wand|bow|quiver|shield|bag|satchel|backpack|pouch|holster|guns?|pistol|rifle|tattoos?|wings?|tail)\b/i],
+  ['face', /\b(face|facial|cheeks?|cheekbones|jaw|jawline|nose|lips|mouth|freckles|scars?|beard|stubble|moustache|mustache|goatee|ears?|brows?|eyebrows|eyelashes|lashes|makeup|lipstick|eyeliner|expression|smile|teeth|fangs|chin|forehead|complexion|glasses|spectacles|monocle|hats?|cap|crown|tiara|circlet|headband|earrings?|piercings?|mask|veil|horns?)\b/i],
+  ['hair', /\b(hair|haired|braids?|braided|ponytail|pigtails|bangs|fringe|curls|curly|bun|locks|mohawk|bald|dreadlocks|undercut)\b/i],
+  ['eyes', /\b(eyes?|eyed|irises|pupils|gaze)\b/i]];
+const REF_RE = /\[([^\[\]\n]{1,60})\]/g;
+const PART_ALIAS = { head: 'face', shoes: 'footwear', feet: 'footwear', boots: 'footwear', legs: 'bottom', trousers: 'bottom', pants: 'bottom', clothes: 'top', shirt: 'top', props: 'accessories', extras: 'accessories', body: 'body' };
+const PART_SHORT = { body: 'Body', face: 'Face', eyes: 'Eyes', hair: 'Hair', top: 'Top', bottom: 'Bottom', footwear: 'Feet', accessories: 'Extras' };
+const Chars = {
+  classify(clause) { for (const [k, re] of PART_RULES) if (re.test(clause)) return k; return 'body'; },
+  ruleSplit(text) {
+    const parts = Object.fromEntries(PART_KEYS.map(k => [k, []]));
+    const clauses = String(text || '').split(/[.;,\n]+|\s+(?:with|wearing|who has|dressed in)\s+/i).map(x => x && x.trim()).filter(Boolean);
+    for (const c of clauses) {
+      const halves = c.split(/\s+and\s+/i);
+      if (halves.length > 1 && halves.every(x => this.classify(x) !== 'body') && new Set(halves.map(x => this.classify(x))).size > 1) halves.forEach(x => parts[this.classify(x)].push(x.trim()));
+      else parts[this.classify(c)].push(c);
+    }
+    return Object.fromEntries(PART_KEYS.map(k => [k, parts[k].join(', ')]));
+  },
+  join(parts, keys = PART_KEYS) {
+    const t = keys.map(k => String(parts[k] || '').trim().replace(/[.,;]+$/, '')).filter(Boolean).join(', ');
+    return t ? t[0].toUpperCase() + t.slice(1) : '';
+  },
+  fresh(n) { return n.data.parts && n.data.partsFrom === Bible.text(n); },
+  parts(n) { return this.fresh(n) ? n.data.parts : this.ruleSplit(Bible.text(n)); },
+  parseRef(inner, projectId) {
+    const none = { framing: null, drops: [], adds: [], dropWords: [], addWords: [], name: null };
+    let n = Bible.find(inner, projectId); if (n) return { n, ...none, name: inner.trim() };
+    const m = /^(.+?)(?:\s*:\s*(face|head|upper|knees|full))?((?:\s+[-+]\s*[\p{L}\p{N}'-]+)+|)\s*$/iu.exec(inner);
+    if (!m || (!m[2] && !m[3])) return null;
+    n = Bible.find(m[1], projectId); if (!n) return null;
+    const isChar = n.type === 'character'; if (m[2] && !isChar) return null;
+    const out = { n, ...none, name: m[1].trim(), drops: [], adds: [], dropWords: [], addWords: [] };
+    out.framing = m[2] ? (m[2].toLowerCase() === 'head' ? 'face' : m[2].toLowerCase()) : null;
+    for (const [, sign, w0] of (m[3] || '').matchAll(/([-+])\s*([\p{L}\p{N}'-]+)/gu)) {
+      const w = w0.toLowerCase(), k = PART_ALIAS[w] || w;
+      if (isChar && PART_KEYS.includes(k)) (sign === '-' ? out.drops : out.adds).push(k);
+      else (sign === '-' ? out.dropWords : out.addWords).push(w);
+    }
+    return out;
+  },
+  clauses(t) { return String(t || '').split(/[.;,\n]+|\s+(?:and|with|wearing)\s+(?=(?:a|an|the|his|her|their|its|some|two|three|several)\b)/i).map(x => x.trim()).filter(Boolean); },
+  hit(clause, w) { return new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(e?s)?\\b', 'i').test(clause); },
+  dropWords(text, words) {
+    if (!words.length) return text;
+    const cl = this.clauses(text), keep = cl.filter(c => !words.some(w => this.hit(c, w)));
+    if (keep.length === cl.length) return text;
+    const t = keep.join(', '); return t ? t[0].toUpperCase() + t.slice(1) : '';
+  },
+  refWith(ref, key, on) {
+    const adds = new Set(ref.adds), drops = new Set(ref.drops);
+    adds.delete(key); drops.delete(key);
+    if (on === 'add') adds.add(key); else if (on === 'drop') drops.add(key);
+    return ref.name + (ref.framing ? ':' + ref.framing : '') + [...[...adds].map(k => ' +' + k), ...ref.addWords.map(w => ' +' + w), ...[...drops].map(k => ' -' + k), ...ref.dropWords.map(w => ' -' + w)].join('');
+  },
+  shot(text, framing) {
+    const plain = String(text || '').replace(REF_RE, ' ');
+    let fr = framing && FRAMINGS[framing] ? framing : null, frWhy = fr ? 'framing set' : '';
+    if (!fr) for (const [k, re] of FRAMING_WORDS) { const m = re.exec(plain); if (m) { fr = k; frWhy = '"' + m[0] + '"'; break; } }
+    return { framing: fr || 'full', frWhy, states: STATE_RULES.filter(r => r.re.test(plain)) };
+  },
+  fitText(text, projectId, { framing } = {}) {
+    const sh = this.shot(text, framing); const notes = [];
+    const out = String(text || '').replace(REF_RE, (m, inner) => {
+      const ref = this.parseRef(inner, projectId); if (!ref || ref.n.type !== 'character') return m;
+      const r = this.fitOne(ref, sh, inner); if (r.note) notes.push(r.note); return r.text;
+    });
+    return { text: out, notes };
+  },
+  visibleFor(n, text, projectId, framing) {
+    let inner = n.name;
+    for (const m of String(text || '').matchAll(REF_RE)) { const r = this.parseRef(m[1], projectId); if (r && r.n.id === n.id) { inner = m[1]; break; } }
+    return this.fitOne(this.parseRef(inner, projectId) || { n, framing: null, drops: [] }, this.shot(text, framing), inner);
+  },
+  fitOne(ref, sh, inner) {
+    const n = ref.n, parts = this.parts(n);
+    const fr = ref.framing || sh.framing;
+    const why = new Map();
+    const frLabel = FRAMINGS[fr].label.toLowerCase();
+    for (const k of FRAMINGS[fr].drop) why.set(k, ref.framing ? `[${inner}]` : (sh.frWhy && sh.frWhy.replace(/"/g, '').toLowerCase() !== frLabel ? `${frLabel}: ${sh.frWhy}` : frLabel));
+    for (const st of sh.states) for (const k of st.drop) if (!why.has(k)) why.set(k, st.why);
+    for (const k of ref.drops) why.set(k, `[${inner}]`);
+    for (const k of ref.adds) why.delete(k);
+    const pieces = [], dropped = [], included = [];
+    let changed = false;
+    for (const k of PART_KEYS) {
+      const cl = this.clauses(parts[k]); if (!cl.length) continue;
+      let keep;
+      if (why.has(k)) { keep = cl.filter(c => ref.addWords.some(w => this.hit(c, w))); changed = true; if (keep.length < cl.length) dropped.push({ part: k, why: why.get(k) }); }
+      else {
+        keep = cl.filter(c => !ref.dropWords.some(w => this.hit(c, w)));
+        if (keep.length < cl.length) { changed = true; for (const w of ref.dropWords) if (cl.some(c => this.hit(c, w))) dropped.push({ word: w, why: `[${inner}]` }); }
+      }
+      if (keep.length) included.push(k);
+      pieces.push(...keep);
+    }
+    const t = pieces.join(', ');
+    return { text: changed ? (t ? t[0].toUpperCase() + t.slice(1) : '') : Bible.text(n), note: dropped.length ? { name: n.name, dropped } : null, included, why };
+  },
+  notesLine(notes) {
+    return (notes || []).map(x => { const by = new Map(); for (const d of x.dropped) by.set(d.why, [...(by.get(d.why) || []), d.part ? PART_SHORT[d.part] : `"${d.word}"`]); return `${x.name}: ` + [...by].map(([w, ps]) => `${ps.join(', ')} left out (${w})`).join('; '); }).join(' · ');
+  },
+  async setParts(n, parts, by) {
+    const clean = Object.fromEntries(PART_KEYS.map(k => [k, String(parts[k] || '').trim()]));
+    await FS.update(n.id, { data: { parts: clean, partsFrom: Bible.text(n), partsBy: by } });
+  },
+  async editPart(n, key, value) {
+    const parts = { ...this.parts(n), [key]: value };
+    const text = this.join(parts);
+    await FS.update(n.id, { data: { appearance: text, parts: parts, partsFrom: text, partsBy: 'you' } });
+  },
+  needsAI(n) { return !FS.inTrash(n.id) && Bible.text(n) && this.fresh(n) && n.data.partsBy === 'rules' && n.data.partsAiTried !== Bible.text(n); },
+  async ensureAll() {
+    const chars = [...FS.nodes.values()].filter(n => n.type === 'character' && !FS.inTrash(n.id));
+    for (const n of chars) if (Bible.text(n) && !this.fresh(n)) await this.setParts(n, this.ruleSplit(Bible.text(n)), 'rules');
+    for (const j of Jobs.list.values()) if (j.kind === 'char_split' && j.status === 'interrupted') { j.status = 'cancelled'; await Jobs.save(j); }
+    if (!LLM.available() || !chars.some(n => this.needsAI(n))) return;
+    if ([...Jobs.list.values()].some(j => j.kind === 'char_split' && j.status === 'running')) return;
+    Jobs.start('char_split', 'Split characters into parts', {});
+  },
+  async aiSplit(text, race = p => p) {
+    const instruction = `Sort this character description into parts for image prompts. Use the original wording, word for word: only cut it into pieces, never add, change or drop details.
+Parts:
+- body: build, age, height, gender, species, skin
+- face: face, facial hair, ears, makeup, scars on the face, glasses, hats and other headwear, earrings
+- eyes: eye colour and shape
+- hair: hair colour, length and style
+- top: upper-body clothing, arms, hands, gloves
+- bottom: trousers, skirts, belts, legs
+- footwear: shoes, boots, socks
+- accessories: jewellery not on the head, weapons, bags, tattoos, wings, tails
+Description:
+"${text}"
+Answer with only a JSON object with exactly these keys: {"body": "", "face": "", "eyes": "", "hair": "", "top": "", "bottom": "", "footwear": "", "accessories": ""}. Use "" for a part the description does not mention.`;
+    const r = await race(LLM.run({ instruction, retries: 3 }));
+    const m = /\{[\s\S]*\}/.exec(r.text || ''); if (!m) return null;
+    let o; try { o = JSON.parse(m[0]); } catch (e) { return null; }
+    const parts = Object.fromEntries(PART_KEYS.map(k => [k, typeof o[k] === 'string' ? o[k].trim() : '']));
+    const words = norm(text).split(' ').filter(w => w.length > 3), got = ' ' + norm(this.join(parts)) + ' ';
+    if (!words.length || words.filter(w => got.includes(' ' + w + ' ')).length / words.length < 0.85) return null;
+    return parts;
+  },
+};
+JOB_KINDS.char_split = async (job, ctx) => {
+  let done = 0, kept = 0;
+  for (let round = 0; round < 50 && !ctx.cancelled(); round++) {
+    const n = [...FS.nodes.values()].find(x => x.type === 'character' && Chars.needsAI(x)); if (!n) break;
+    const text = Bible.text(n);
+    await ctx.progress(done, done + 1, `splitting ${n.name}…`);
+    let parts = null; try { parts = await Chars.aiSplit(text, ctx.race); } catch (e) { if (ctx.cancelled()) break; }
+    const cur = FS.get(n.id); if (!cur) continue;
+    if (parts && Bible.text(cur) === text && cur.data.partsBy === 'rules') { await Chars.setParts(cur, parts, 'ai'); done++; }
+    else { await FS.update(cur.id, { data: { partsAiTried: text } }); kept++; }
+  }
+  return { summary: `Split ${done} character${done === 1 ? '' : 's'} with the AI${kept ? `; ${kept} kept the quick split` : ''}.` };
+};
 
 const MAX_COMBOS = 16;
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -1496,9 +1681,9 @@ const Variants = {
     }
     flush(); return out;
   },
-  prepare(template, projectId) {
-    const ex = Bible.expand(template, projectId, { keepLists: true });
-    const listOf = name => { const n = Bible.find(name, projectId); const it = listItems(n); return it.length > 1 ? { name: n.name, items: it.map(t => Bible.expand(t, projectId, { keepLists: true }).text) } : null; };
+  prepare(template, projectId, { framing = null } = {}) {
+    const ex = Bible.expand(template, projectId, { keepLists: true, keepChars: true });
+    const listOf = name => { const n = Bible.find(name, projectId); const it = listItems(n); return it.length > 1 ? { name: n.name, items: it.map(t => Bible.expand(t, projectId, { keepLists: true, keepChars: true }).text) } : null; };
     const ast = this.parse(ex.text, listOf);
     const groups = [], seen = new Map(); let ci = 0;
     for (const nd of ast) {
@@ -1508,7 +1693,7 @@ const Variants = {
       const g = { key: nd.key, label: nd.list ? '[' + nd.list + ']' : trunc(nd.opts.map(o => o.raw.trim()).join(' | '), 60), opts: nd.opts.map(o => o.raw.trim()), w: nd.opts.map(o => o.w) };
       seen.set(nd.key, g); groups.push(g);
     }
-    return { ast, groups, has: ast.some(x => typeof x !== 'string'), used: ex.used, unknown: ex.unknown };
+    return { ast, groups, has: ast.some(x => typeof x !== 'string'), used: ex.used, unknown: ex.unknown, projectId, framing };
   },
   allowed(g, locks) {
     const L = locks && locks[g.key]; const all = g.opts.map((_, i) => i);
@@ -1568,7 +1753,12 @@ const Variants = {
       text = text.replace(/\u0001([aA])\u0001(\s*)(\S*)/g, (m, a, sp, w) => (startsWithVowelSound(w) ? a + 'n' : a) + sp + w)
         .replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([,.;:!?])/g, '$1').replace(/([,.;:])\1+/g, '$1').replace(/^[ \t]+|[ \t]+$/gm, '');
     }
-    return { text, picks };
+    let fit = [];
+    if (prep.projectId !== undefined) {
+      const f = Chars.fitText(text, prep.projectId, { framing: prep.framing }); text = f.text; fit = f.notes;
+      text = text.replace(REF_RE, (m, inner) => { const r = Chars.parseRef(inner, prep.projectId); return r && r.n.type === 'character' ? m : inner; });
+    }
+    return { text, picks, fit };
   },
   roll(text, projectId) { const p = this.prepare(text, projectId); return this.render(p).text; },
   picksLine(picks) { return (picks || []).map(p => p.value).join(' · '); },
@@ -1613,7 +1803,9 @@ const PromptKit = {
     const ex = Bible.expand(idea, projectId, { keepLists: true });
     const lk = new Set((looks || []).map(l => normKey(l.name)));
     const refs = this.bibleFor(idea, [...(characters || []), ...(style ? [style] : [])], projectId).filter(n => !lk.has(normKey(n.name)));
-    let refText = refs.length ? '\nUse these saved descriptions exactly where they apply:\n' + refs.map(n => `- ${TYPE_LABEL[n.type]} "${n.name}": ${Bible.text(n)}`).join('\n') + '\n' : '';
+    const descOf = n => n.type === 'character' ? Chars.visibleFor(n, idea, projectId).text : Bible.text(n);
+    let refText = refs.length ? '\nUse these saved descriptions exactly where they apply:\n' + refs.map(n => `- ${TYPE_LABEL[n.type]} "${n.name}": ${descOf(n)}`).join('\n') + '\n' : '';
+    if (refs.some(n => n.type === 'character')) refText += 'Character descriptions above only include what this shot shows. The idea wins over them: describe only what the framing shows, and keep what the idea asks for (for example closed eyes) even where a description says otherwise.\n';
     if (looks?.length) refText += '\nThese appear in the image. Describe each one using its description below word for word (keep every detail: age, hair, clothes, colours). The image model does not know names, so never rely on a name alone, and do not change or add to their looks:\n' + looks.map(l => `- ${l.name}: ${l.look}`).join('\n') + '\n';
     const styleNode = style ? Bible.find(style, projectId) : null;
     const styleLine = style ? `\nStyle: ${styleNode ? Bible.text(styleNode) : style}\n` : '';
@@ -1631,10 +1823,11 @@ const PromptKit = {
     if (!out) throw new Error('The AI returned an empty prompt. Try again.');
     return out;
   },
-  check(prompt, negative, projectId) {
+  check(prompt, negative, projectId, framing) {
     const issues = [];
-    const prep = Variants.prepare(prompt, projectId);
-    const ex = { text: Variants.render(prep, {}, { longest: true }).text, unknown: prep.unknown, used: prep.used };
+    const prep = Variants.prepare(prompt, projectId, { framing });
+    const lr = Variants.render(prep, {}, { longest: true });
+    const ex = { text: lr.text, unknown: prep.unknown, used: prep.used };
     const tok = t5Tokens(ex.text);
     if (!String(prompt || '').trim()) issues.push(['err', 'The prompt is empty.']);
     if (tok > 512) issues.push(['err', `About ${tok} tokens: over the model's 512-token limit, the end will be cut off.`]);
@@ -1648,6 +1841,7 @@ const PromptKit = {
     const nt = t5Tokens(negative);
     if (negative && negative.trim() && nt < 70) issues.push(['warn', `Negative prompt is short (~${nt} tokens): keep it empty or 70+ tokens, short ones lower quality.`]);
     if (/[{}]/.test(ex.text)) issues.push(['warn', 'There is a { or } without its partner, so it is sent as a plain character.']);
+    if (lr.fit.length) issues.push(['ok', 'Not in the shot, so left out: ' + Chars.notesLine(lr.fit) + '.']);
     if (prep.groups.length) issues.push(['ok', `Variants: ${prep.groups.length} group${prep.groups.length > 1 ? 's' : ''}, ${Variants.combos(prep)} combinations (token count uses the longest options).`]);
     if (!issues.some(x => x[0] !== 'ok')) issues.push(['ok', 'Looks good.']);
     return { tokens: tok, issues, expanded: prep.has ? Variants.render(prep).text : ex.text, used: ex.used, variants: prep.has };
@@ -1705,9 +1899,10 @@ function prepareGeneration(opts) {
   const proj = FS.get(opts.projectId); if (!proj || proj.type !== 'project') throw new Error('Images are generated inside a project.');
   if (!T2I.available()) throw new Error('The text-to-image plugin is not loaded (is the lists panel set up?).');
   const template = String(opts.prompt || '').trim(); if (!template) throw new Error('The prompt is empty.');
-  const prep = Variants.prepare(template, proj.id);
+  const framing = FRAMINGS[opts.framing] ? opts.framing : null;
+  const prep = Variants.prepare(template, proj.id, { framing });
   const styleNodes = (opts.styles || []).map(s => FS.get(s) || Bible.find(s, proj.id)).filter(n => n && n.type === 'style' && Bible.text(n));
-  const styled = t => { let f = t.trim(); for (const st of styleNodes) f = st.data.position === 'start' ? Bible.text(st) + ' ' + f : f + ' ' + Bible.text(st); return f; };
+  const styled = t => { let f = t.trim(); if (framing) f += ' ' + FRAMINGS[framing].text; for (const st of styleNodes) f = st.data.position === 'start' ? Bible.text(st) + ' ' + f : f + ' ' + Bible.text(st); return f; };
   let seed = opts.seed === '' || opts.seed == null || Number(opts.seed) < 0 || isNaN(Number(opts.seed)) ? null : Math.floor(Number(opts.seed));
   const sameSeed = !!opts.sameSeed;
   if (sameSeed && seed == null) seed = Math.floor(Math.random() * 2147483647);
@@ -1717,9 +1912,10 @@ function prepareGeneration(opts) {
   let count = clamp(Math.floor(Number(opts.count) || SETTINGS.imgCount || 2), 1, 8);
   const plan = Variants.plan(prep, count, { every, locks });
   if (every) count = plan.choices.length;
-  const items = prep.has ? plan.choices.map(ch => { const r = Variants.render(prep, ch, { locks }); return { prompt: styled(r.text), picks: r.picks }; }) : null;
+  const items = prep.has ? plan.choices.map(ch => { const r = Variants.render(prep, ch, { locks }); return { prompt: styled(r.text), picks: r.picks, fit: r.fit }; }) : null;
+  const one = items ? null : Variants.render(prep);
   const usedLocks = Object.fromEntries(prep.groups.filter(g => Variants.isLocked(g, locks)).map(g => [g.key, Variants.allowed(g, locks).map(i => g.opts[i])]));
-  return { projectId: proj.id, template, prompt: items ? items[0].prompt : styled(Variants.render(prep).text), items, every, combos: plan.total, locks: usedLocks, sameSeed,
+  return { projectId: proj.id, template, prompt: items ? items[0].prompt : styled(one.text), fit: items ? items[0].fit : one.fit, framing, items, every, combos: plan.total, locks: usedLocks, sameSeed,
     negative: Variants.roll(opts.negative || '', proj.id).trim(), seed,
     guidance: clamp(Number(opts.guidance) || SETTINGS.imgGuidance || 30, 1, 30), resolution: res,
     count, styles: styleNodes.map(n => n.name), unknown: prep.unknown, used: prep.used };
@@ -1777,6 +1973,7 @@ async function runGeneration(opts, ctx) {
   if (j.args.unknown?.length) notes.push(`Unknown library references left as words: ${j.args.unknown.join(', ')}.`);
   if (j.args.used?.length) notes.push(`Expanded library entries: ${j.args.used.join(', ')}.`);
   if (j.args.styles?.length) notes.push(`Styles added: ${j.args.styles.join(', ')}.`);
+  if (j.args.fit?.length) notes.push(`Not in the shot, so left out: ${Chars.notesLine(j.args.fit)}.`);
   if (j.args.every && j.args.combos > j.args.count) notes.push(`${j.args.count} of ${j.args.combos} combinations, picked at random.`);
   const used = j.args.items ? `Prompt written as (variants rolled per image, picks listed above): ${trunc(j.args.template, 500)}` : `Prompt used: ${trunc(j.args.prompt, 500)}`;
   return { summary: `Generated ${ids.length} image${ids.length === 1 ? '' : 's'} in ${batch ? P(batch.id) : '(batch deleted)'}:\n${lines.join('\n')}\n${used}${notes.length ? '\n' + notes.join('\n') : ''}\n(The user can see the images in the chat.)`,
@@ -1823,11 +2020,12 @@ defTool({ name: 'library.save', toolset: 'bible', category: 'write', summary: 'C
   describe: a => `${a.kind} ${a.name}`,
   async run(a, ctx) {
     const { node, created } = await Bible.save(ctx.projectId, a);
-    return { summary: `${created ? 'Created' : 'Updated'} ${node.type} ${P(node.id)}. Use it in prompts as [${node.name}].`, open: node.id };
+    const split = node.type === 'character' && Bible.text(node) ? ' Its appearance is split into parts automatically, so prompts only include what the shot shows.' : '';
+    return { summary: `${created ? 'Created' : 'Updated'} ${node.type} ${P(node.id)}. Use it in prompts as [${node.name}].${split}`, open: node.id };
   } });
 defTool({ name: 'library.expand', toolset: 'bible', category: 'read', summary: 'Show text with [Name] library references replaced by their saved text.',
   args: [{ n: 'text', t: 'string', req: true }], describe: a => trunc(a.text, 50),
-  run(a, ctx) { const ex = Bible.expand(a.text, ctx.projectId); return { summary: `${ex.text}${ex.used.length ? '\nExpanded: ' + ex.used.join(', ') : ''}${ex.unknown.length ? '\nUnknown: ' + ex.unknown.join(', ') : ''}` }; } });
+  run(a, ctx) { const ex = Bible.expand(a.text, ctx.projectId); return { summary: `${ex.text}${ex.used.length ? '\nExpanded: ' + ex.used.join(', ') : ''}${ex.notes.length ? '\nNot in the shot, so left out: ' + Chars.notesLine(ex.notes) : ''}${ex.unknown.length ? '\nUnknown: ' + ex.unknown.join(', ') : ''}` }; } });
 
 function promptArg(v, ctx) {
   const s = String(v || '').trim();
@@ -1869,13 +2067,13 @@ defTool({ name: 'prompt.save', toolset: 'prompt', category: 'write', summary: 'S
     return { summary: `Saved recipe ${P(n.id)}.`, open: n.id };
   } });
 
-defTool({ name: 'image.generate', toolset: 'image', category: 'generate', summary: 'Generate images from a prompt (or a saved recipe path). [Name] library references are expanded. {a|b|c} variants are picked per image, so one call gives varied images. every=true: one image per combination (max 16, count ignored). same_seed=true: one seed for all. Saves a batch in generations/.',
-  args: [{ n: 'prompt', t: 'string', req: true }, { n: 'count', t: 'number' }, { n: 'every', t: 'boolean' }, { n: 'same_seed', t: 'boolean' }, { n: 'seed', t: 'number' }, { n: 'negative', t: 'string' }, { n: 'guidance', t: 'number' }, { n: 'resolution', t: 'string' }, { n: 'styles', t: 'array' }],
+defTool({ name: 'image.generate', toolset: 'image', category: 'generate', summary: 'Generate images from a prompt (or a saved recipe path). [Name] library references are expanded (characters: only the parts in the shot; framing = face|upper|knees|full sets the shot). {a|b|c} variants are picked per image, so one call gives varied images. every=true: one image per combination (max 16, count ignored). same_seed=true: one seed for all. Saves a batch in generations/.',
+  args: [{ n: 'prompt', t: 'string', req: true }, { n: 'count', t: 'number' }, { n: 'every', t: 'boolean' }, { n: 'same_seed', t: 'boolean' }, { n: 'framing', t: 'string' }, { n: 'seed', t: 'number' }, { n: 'negative', t: 'string' }, { n: 'guidance', t: 'number' }, { n: 'resolution', t: 'string' }, { n: 'styles', t: 'array' }],
   describe: a => `${a.every ? 'every combination of' : (a.count || SETTINGS.imgCount) + '×'} ${trunc(a.prompt, 50)}`,
   async run(a, ctx) {
     const proj = ctxProject(ctx); if (!proj) throw new Error('No current project.');
     const src = promptArg(a.prompt, ctx); const r = src.node?.data || {};
-    return runGeneration({ projectId: proj.id, prompt: src.text, count: a.count, every: a.every, sameSeed: a.same_seed, seed: a.seed ?? r.seed, negative: a.negative ?? r.negative, guidance: a.guidance ?? r.guidance, resolution: a.resolution || r.resolution, styles: a.styles }, ctx);
+    return runGeneration({ projectId: proj.id, prompt: src.text, count: a.count, every: a.every, sameSeed: a.same_seed, framing: String(a.framing || '').toLowerCase().replace(/^(head|close.?up)$/, 'face').replace(/^upper.*/, 'upper').replace(/^full.*/, 'full'), seed: a.seed ?? r.seed, negative: a.negative ?? r.negative, guidance: a.guidance ?? r.guidance, resolution: a.resolution || r.resolution, styles: a.styles }, ctx);
   } });
 defTool({ name: 'image.variants', toolset: 'image', category: 'generate', summary: 'Make variations of an image. mode "seed" = same prompt, new seeds; "reword" = rewrite the prompt (optional feedback) then generate.',
   args: [{ n: 'image', t: 'string', req: true }, { n: 'mode', t: 'string' }, { n: 'count', t: 'number' }, { n: 'feedback', t: 'string' }],
@@ -2738,6 +2936,9 @@ Rules:
 # Images
 - To make an image from an idea, call prompt.compose first, then image.generate with the prompt it returns. If the user gives an exact prompt, generate it directly.
 - Library entries (characters, styles, places, variables) are referenced in prompts as [Name]; they are expanded automatically. library.list shows them.
+- A character reference only includes the parts of the character the shot shows. Framing words in the prompt (close-up, upper body, waist up, full body) and states (eyes closed, from behind, barefoot, wearing a helmet, shirtless) leave parts out by themselves, or pass framing: face|upper|knees|full. So "[Kael], upper body, eyes closed" never shows boots or blue eyes.
+- By hand: [Kael:upper] sets the framing, -part leaves a part out, +part keeps it: [Kael:face +footwear -eyes]. Parts: body, face, eyes, hair, top, bottom, footwear, accessories. A word works too: +tail keeps the bits that mention a tail, -ring drops them. -word also works on places, styles and variables: [Tavern -fireplace].
+- Framing words also steer the camera, so for a pose that needs the face close but the feet or tail visible (leaning towards the viewer), skip "close-up" and write the pose, or use [Name:face +footwear +tail].
 - "last" means the most recent generation batch, e.g. {"images": ["last"]}.
 
 # Variants (one call, many different images)
@@ -3134,7 +3335,7 @@ const Data = {
       await this.putBlobs(d.blobs, false);
       await DB.putMany('nodes', d.nodes); await DB.putMany('messages', msgs);
       if (d.kv) { if (d.kv.settings) { SETTINGS = { ...DEFAULT_SETTINGS, ...d.kv.settings }; await saveSettings(); } if (d.kv.grants) { GRANTS = d.kv.grants; await saveGrants(); } }
-      await FS.load(); await ensureSystem(); return `Replaced everything with ${d.nodes.length} items and ${msgs.length} messages.`;
+      await FS.load(); await ensureSystem(); setTimeout(() => Chars.ensureAll().catch(e => console.warn(e)), 500); return `Replaced everything with ${d.nodes.length} items and ${msgs.length} messages.`;
     }
     const idMap = new Map(); const msgMap = new Map();
     for (const n of d.nodes) idMap.set(n.id, FS.isSystem(n.id) ? n.id : (FS.nodes.has(n.id) ? uid(n.type.slice(0, 2) + '_') : n.id));
@@ -3922,7 +4123,7 @@ function autosaveTextarea(value, onSave, rows = 8, placeholder = '') {
   ta.addEventListener('input', () => { st.textContent = '…'; save(); });
   ta.addEventListener('blur', () => save.flush());
   UI.cleanup = (prev => () => { prev && prev(); save.flush(); })(UI.cleanup);
-  return { ta, st, save };
+  return { ta, st, save, set: v => { ta.value = v; last = v; } };
 }
 function profileSelect(value, onChange) {
   const sel = h('select', { onchange: () => onChange(sel.value) }, FS.children('lib-profiles').filter(p => p.type === 'profile').map(p => h('option', { value: p.id, selected: p.id === value }, p.name)));
@@ -4452,7 +4653,7 @@ function anyProjectId(prefer) {
   return fromStack?.id || FS.projects()[0]?.id || null;
 }
 function studioDraft(p) {
-  const d = { prompt: '', negative: '', seed: '', guidance: SETTINGS.imgGuidance, resolution: SETTINGS.imgResolution, count: SETTINGS.imgCount, styles: [], every: false, locks: {}, sameSeed: false, ...(p.data.studio || {}) };
+  const d = { prompt: '', negative: '', seed: '', guidance: SETTINGS.imgGuidance, resolution: SETTINGS.imgResolution, count: SETTINGS.imgCount, styles: [], every: false, locks: {}, sameSeed: false, framing: 'auto', ...(p.data.studio || {}) };
   if (!d.locks || typeof d.locks !== 'object') d.locks = {};
   d.styles = (d.styles || []).filter(nm => Bible.find(nm, p.id)?.type === 'style');
   return d;
@@ -4470,8 +4671,8 @@ function recipeToDraft(d) {
   if (d.resolution) out.resolution = d.resolution;
   return out;
 }
-function checkModal(prompt, negative, projectId) {
-  const c = PromptKit.check(prompt, negative, projectId);
+function checkModal(prompt, negative, projectId, framing) {
+  const c = PromptKit.check(prompt, negative, projectId, framing);
   Modal.open({ title: 'Prompt check', body: h('div', null,
     h('div', { class: 'hint' }, `About ${c.tokens} of 512 tokens (estimate).`),
     c.issues.map(([k, t]) => h('div', { class: 'issue ' + k }, (k === 'ok' ? '✓ ' : k === 'err' ? '✗ ' : '! ') + t)),
@@ -4507,7 +4708,7 @@ SCREENS.studio = {
     const p = FS.get(v.id); const d = studioDraft(p); const lb = Images.lastBatch(p.id);
     const pr = Variants.prepare(d.prompt, p.id);
     const vinfo = pr.groups.length ? `; variants: ${pr.groups.length} group(s), ${Variants.combos(pr, d.locks)} combination(s), ${d.every ? 'every combination' : 'random per image'}${pr.groups.some(g => Variants.isLocked(g, d.locks)) ? ', some locked' : ''}` : '';
-    return `Image studio of ${P(p.id)}; prompt draft: "${trunc(d.prompt, 400)}"${vinfo}${d.negative ? '; has a negative prompt' : ''}; ${d.count}× ${d.resolution}, guidance ${d.guidance}, seed ${d.seed === '' || d.seed == null ? 'random' : d.seed}${d.styles.length ? '; styles: ' + d.styles.join(', ') : ''}${lb ? '; last batch: ' + P(lb.id) : ''}`;
+    return `Image studio of ${P(p.id)}; prompt draft: "${trunc(d.prompt, 400)}"${vinfo}${FRAMINGS[d.framing] ? '; framing: ' + d.framing : ''}${d.negative ? '; has a negative prompt' : ''}; ${d.count}× ${d.resolution}, guidance ${d.guidance}, seed ${d.seed === '' || d.seed == null ? 'random' : d.seed}${d.styles.length ? '; styles: ' + d.styles.join(', ') : ''}${lb ? '; last batch: ' + P(lb.id) : ''}`;
   },
   more(v) { return [{ icon: '▦', label: 'Gallery', onClick: () => UI.go({ screen: 'gallery', id: v.id }) }, { icon: 'book', label: 'Library', onClick: () => UI.go({ screen: 'biblelist', id: v.id }) }, { icon: '▸', label: 'Generations folder', onClick: async () => openNode((await Projects.folder(v.id, 'generations')).id) }]; },
   render(v, main) {
@@ -4517,10 +4718,37 @@ SCREENS.studio = {
     const composeBtn = h('button', null, 'Write prompt');
     const pta = h('textarea', { rows: 7, value: d.prompt, placeholder: 'Prompt… [Name] uses a library entry, {a|b|c} picks one option per image' });
     const meter = h('span', { class: 'dim', style: { fontSize: '11px' } });
-    let prep = Variants.prepare(d.prompt, p.id);
-    const updMeter = () => { meter.textContent = `~${t5Tokens(Variants.render(prep, {}, { longest: true }).text)}/512 tokens`; };
+    const fr = () => FRAMINGS[d.framing] ? d.framing : null;
+    let prep = Variants.prepare(d.prompt, p.id, { framing: fr() });
+    const shotNote = h('div', { class: 'hint', style: { marginTop: '4px' } });
+    const partsBar = h('div');
+    const drawParts = () => {
+      partsBar.innerHTML = ''; const seen = new Set(); const sh = Chars.shot(pta.value, fr());
+      for (const mm of pta.value.matchAll(REF_RE)) {
+        const ref = Chars.parseRef(mm[1], p.id); if (!ref || ref.n.type !== 'character' || seen.has(ref.n.id)) continue; seen.add(ref.n.id);
+        const fit = Chars.fitOne(ref, sh, mm[1]); const ps = Chars.parts(ref.n);
+        const keys = PART_KEYS.filter(k => Chars.clauses(ps[k]).length); if (!keys.length) continue;
+        const toggle = (k, on) => {
+          const auto = Chars.fitOne({ ...ref, adds: ref.adds.filter(x => x !== k), drops: ref.drops.filter(x => x !== k) }, sh, mm[1]).why.has(k);
+          const next = Chars.refWith(ref, k, on === !auto ? null : on ? 'add' : 'drop');
+          const i = pta.value.indexOf(mm[0]); if (i < 0) return;
+          pta.value = pta.value.slice(0, i) + '[' + next + ']' + pta.value.slice(i + mm[0].length); pta.dispatchEvent(new Event('input'));
+          setTimeout(drawParts, 0);
+        };
+        partsBar.append(h('div', { class: 'vgroup' }, h('div', { class: 'vlabel' }, h('span', { class: 'mono' }, ref.n.name)),
+          h('div', { class: 'row wrap' }, keys.map(k => { const on = !fit.why.has(k); return h('span', { class: 'chip' + (on ? ' on' : ''), role: 'button', 'aria-pressed': String(on), title: on ? 'Included' : 'Left out: ' + fit.why.get(k), onclick: () => toggle(k, !on) }, (on ? '✓ ' : '') + PART_SHORT[k]); }))));
+      }
+      if (partsBar.childNodes.length) partsBar.prepend(h('div', { class: 'hint', style: { marginTop: '6px' } }, 'Parts in this shot (tap to include or leave out):'));
+    };
+    const updMeter = () => {
+      const r = Variants.render(prep, {}, { longest: true });
+      meter.textContent = `~${t5Tokens(r.text + (fr() ? ' ' + FRAMINGS[fr()].text : ''))}/512 tokens`;
+      shotNote.textContent = r.fit.length ? 'Not in the shot: ' + Chars.notesLine(r.fit) : '';
+      shotNote.style.display = r.fit.length ? '' : 'none';
+      drawParts();
+    };
     const genCount = () => d.every && prep.groups.length ? Math.min(Variants.combos(prep, d.locks), MAX_COMBOS) : d.count;
-    const reprep = debounce(() => { prep = Variants.prepare(pta.value, p.id); rollOut.innerHTML = ''; updMeter(); drawVariants(); drawResults(); }, 300);
+    const reprep = debounce(() => { prep = Variants.prepare(pta.value, p.id, { framing: fr() }); rollOut.innerHTML = ''; updMeter(); drawVariants(); drawResults(); }, 300);
     pta.addEventListener('input', () => { d.prompt = pta.value; reprep(); save(); });
     let undo = null;
     const undoBtn = h('button', { class: 'small', style: { display: 'none' }, onclick: () => { if (undo == null) return; pta.value = undo; undo = null; undoBtn.style.display = 'none'; pta.dispatchEvent(new Event('input')); } }, 'Undo');
@@ -4531,7 +4759,7 @@ SCREENS.studio = {
     const tools = h('div', { class: 'row wrap', style: { marginTop: '6px' } },
       h('button', { class: 'small', onclick: () => bibleInsertMenu(p.id, n => insertAtCursor(pta, `[${n.name}]`)) }, '+ [ref]'),
       refineBtn,
-      h('button', { class: 'small', onclick: () => checkModal(pta.value, d.negative, p.id) }, 'Check'),
+      h('button', { class: 'small', onclick: () => checkModal(pta.value, d.negative, p.id, FRAMINGS[d.framing] ? d.framing : null) }, 'Check'),
       h('button', { class: 'small', onclick: () => Modal.menu('Recipes', [
         { icon: '⤓', label: 'Save as recipe…', onClick: () => savePromptFlow(p.id, d) },
         ...recipesOf(p.id).slice(0, 30).map(r => ({ icon: '❝', label: `Load: ${r.name}${FS.projectOf(r.id) ? '' : ' (shared)'}`, onClick: () => { Object.assign(d, recipeToDraft(r.data)); save.flush(); UI.render(); } })),
@@ -4637,7 +4865,10 @@ SCREENS.studio = {
     updMeter(); drawVariants(); drawResults();
     screenWrap(main,
       h('details', { class: 'box', open: !d.prompt }, h('summary', null, 'Idea → prompt (AI writes it)'), h('div', { class: 'in' }, idea, h('div', { class: 'row', style: { marginTop: '6px' } }, composeBtn, h('span', { class: 'hint' }, 'Library entries named in the idea are used.')))),
-      h('div', { class: 'label' }, 'Prompt'), pta, tools, vbox, styleRow, setBox,
+      h('div', { class: 'label' }, 'Prompt'), pta, tools, partsBar, shotNote,
+      h('div', { class: 'label' }, 'Framing'), seg([['auto', 'Auto'], ['face', 'Face'], ['upper', 'Upper'], ['knees', 'Knees'], ['full', 'Full']], FRAMINGS[d.framing] ? d.framing : 'auto', val => { d.framing = val; save(); reprep.flush(); }),
+      h('div', { class: 'hint' }, 'Characters only include what the shot shows. Auto reads words like "close-up" or "upper body" in the prompt.'),
+      vbox, styleRow, setBox,
       h('div', { class: 'row', style: { marginTop: '6px' } }, genBtn, h('button', { style: { minHeight: '44px' }, onclick: () => askAssistant(p.id, SCREENS.studio.context(v)) }, 'Ask assistant')),
       results);
     if (v.autoGenerate) { v.autoGenerate = false; setTimeout(doGenerate, 50); }
@@ -4781,6 +5012,43 @@ SCREENS.image = {
   },
 };
 
+function partsEditor(n, main1) {
+  const box = h('div', { class: 'vbox' });
+  const status = h('span', { class: 'dim' });
+  const fields = h('div');
+  const focused = () => fields.contains(document.activeElement);
+  const draw = () => {
+    const cur = FS.get(n.id); if (!cur) return;
+    const by = cur.data.partsBy, text = Bible.text(cur);
+    const aiRunning = [...Jobs.list.values()].some(j => j.kind === 'char_split' && j.status === 'running');
+    status.textContent = !text ? 'empty' : !Chars.fresh(cur) || by === 'rules' ? (aiRunning ? 'AI is splitting…' : 'quick split') : by === 'ai' ? 'split by AI' : 'edited by you';
+    if (focused()) return;
+    fields.innerHTML = '';
+    const ps = Chars.parts(cur);
+    for (const k of PART_KEYS) {
+      const f = autosaveTextarea(ps[k] || '', async t => { await Chars.editPart(FS.get(n.id), k, t); main1.set(Bible.text(FS.get(n.id))); draw(); }, 1, PART_HINT[k]);
+      f.ta.style.minHeight = '40px';
+      fields.append(h('div', { class: 'row', style: { marginTop: '8px' } }, h('div', { class: 'label grow', style: { margin: 0 } }, PART_LABEL[k]), f.st), f.ta);
+    }
+  };
+  main1.ta.addEventListener('input', debounce(() => setTimeout(draw, 800), 900));
+  main1.ta.addEventListener('change', () => setTimeout(() => Chars.ensureAll().catch(e => console.warn(e)), 900));
+  const lis = j => { if (!j || j.kind === 'char_split') draw(); };
+  Jobs.listeners.add(lis);
+  UI.cleanup = (prev => () => { prev && prev(); Jobs.listeners.delete(lis); Chars.ensureAll().catch(e => console.warn(e)); })(UI.cleanup);
+  const again = h('button', { class: 'small', onclick: async () => {
+    if (!LLM.available()) return toast('The AI text plugin is not loaded.', 'err');
+    const cur = FS.get(n.id); if (!Bible.text(cur)) return toast('Write the appearance first.');
+    await Chars.setParts(cur, Chars.ruleSplit(Bible.text(cur)), 'rules'); await FS.update(cur.id, { data: { partsAiTried: '' } });
+    await Chars.ensureAll(); draw();
+  } }, 'Split again');
+  box.append(h('div', { class: 'vhead' }, icon('user'), h('span', { class: 'grow' }, 'Parts'), status, again),
+    h('div', { class: 'hint' }, 'Split from the appearance automatically. Prompts leave out parts the shot does not show (a close-up has no boots; eyes closed has no eye colour). Write [' + n.name + ':upper] or [' + n.name + ' -eyes] to choose by hand.'),
+    fields);
+  draw();
+  return box;
+}
+
 SCREENS.prompt = {
   title(v) { const n = FS.get(v.id); return { t1: n.name, t2: 'Prompt recipe · ' + P(n.parentId) }; },
   context(v) { const n = FS.get(v.id); return `Prompt recipe ${P(n.id)} (open in the editor): "${trunc(n.data.prompt, 300)}"`; },
@@ -4856,6 +5124,7 @@ SCREENS.bible = {
     const notes = autosaveTextarea(n.data.notes || '', async t => { await FS.update(n.id, { data: { notes: t } }); }, 2, 'Notes');
     screenWrap(main, field('Name', name), h('div', { class: 'hint' }, 'Use in prompts as ', ref),
       h('div', { class: 'row' }, h('div', { class: 'label grow' }, BIBLE_FIELD_LABEL[kind]), main1.st), main1.ta,
+      kind === 'character' ? partsEditor(n, main1) : null,
       kind === 'variable' ? h('div', { class: 'hint' }, 'One value per line makes a list: each image picks one line (add ^2 at the end of a line to make it twice as likely). {a|b|c} works inside values too.') : null,
       kind === 'style' ? field('Position', seg([['end', 'End of prompt'], ['start', 'Start of prompt']], n.data.position || 'end', async val => { await FS.update(n.id, { data: { position: val } }); }), 'Where the text goes when this style is switched on in the Image studio.') : null,
       pers ? h('div', null, h('div', { class: 'row' }, h('div', { class: 'label grow' }, 'Personality & voice'), pers.st), pers.ta) : null,
@@ -5204,6 +5473,7 @@ async function init() {
       SETTINGS.lastSessionId = s.id; await saveSettings(); UI.expanded.add(p.id);
     }
     UI.go({ screen: 'home' }, { noPush: true });
+    setTimeout(() => Chars.ensureAll().catch(e => console.warn(e)), 1500);
     if (!LLM.available()) toast('AI text plugin not found: the assistant will not work until the lists panel imports it.', 'err');
   } catch (e) {
     console.error(e);
