@@ -164,6 +164,33 @@ a { color: var(--accent); }
 .menu-item:active { background: var(--bg3); }
 .menu-item.danger, .menu-item.danger .mi { color: var(--red); }
 .menu-sep { height: 1px; background: var(--line); margin: 6px 0; }
+.pcard { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r2); padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.pcard .top { display: flex; align-items: center; gap: 12px; }
+.pcard .pav { width: 44px; height: 44px; border-radius: 12px; font-size: 18px; }
+.pcard .nm { font-size: 17px; font-weight: 600; color: var(--fg2); }
+.pcard .sub { font-size: 12.5px; color: var(--dim); margin-top: 2px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.grid2 > button { min-height: 42px; }
+.cap { font-size: 12px; font-weight: 600; color: var(--dim); margin: 16px 4px 6px; }
+.grp { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r2); overflow: hidden; }
+.grp .menu-item { border-radius: 0; border-top: 1px solid var(--line); padding: 0 12px 0 14px; }
+.grp .menu-item:first-child { border-top: 0; }
+.grp .menu-item .sub { display: block; font-size: 12px; color: var(--dim); margin-top: 1px; }
+.grp .menu-item .chev { color: var(--dim); opacity: .7; }
+.pill { font-size: 12px; color: var(--accent); background: #1d3a57; border-radius: 999px; padding: 3px 8px; }
+.scope { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; padding: 3px; background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; }
+.scope button { min-height: 38px; border: 0; border-radius: 9px; color: var(--dim); background: transparent; padding: 0 8px; }
+.scope button.on { background: #3a3a3e; color: var(--fg2); font-weight: 600; }
+.kcard { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r2); overflow: hidden; margin-top: 12px; }
+.khead { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 6px 0 14px; }
+.khead .kt { font-weight: 600; color: var(--fg2); }
+.khead .kn { flex: 1; font-size: 13px; color: var(--dim); }
+.khead .kadd { color: var(--accent); background: var(--bg3); border: 0; }
+.krow { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 14px; border-top: 1px solid var(--line); cursor: pointer; }
+.krow:active { background: var(--bg3); }
+.krow .nm { color: var(--fg2); font-weight: 500; }
+.krow .meta { font-size: 12.5px; color: var(--dim); margin-top: 2px; }
+.tag { font-size: 11px; font-weight: 500; color: var(--fg); background: #333336; border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: 1px; }
 #toast-root { position: fixed; left: 0; right: 0; bottom: 96px; display: flex; flex-direction: column; align-items: center; gap: 6px; z-index: 90; pointer-events: none; }
 .toast { background: #3a3a3d; color: var(--fg2); padding: 10px 14px; border-radius: var(--r); font-size: 13px; max-width: 90vw; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
 .toast.err { background: #5a1d1d; color: var(--red); }
@@ -205,7 +232,7 @@ details.box > .in { padding: 0 14px 14px; }
 .cpanel .say { position: absolute; right: 2px; bottom: 0; font-size: 12px; }
 ::-webkit-scrollbar { width: 6px; height: 6px; } ::-webkit-scrollbar-thumb { background: #4a4a4d; border-radius: 3px; } ::-webkit-scrollbar-track { background: transparent; }
 </style>
-<meta name="publish-note" content="v0.6.5: fix centered text on the real Perchance page">
+<meta name="publish-note" content="v0.6.6: new project menu and library layout">
 </head>
 <body>
 <div id="app">
@@ -225,7 +252,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.6.5';
+const APP_VERSION = '0.6.6';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -447,7 +474,7 @@ function glyph(g) { return ICONS[g] || GLYPH_ICON[g] ? icon(g, { cls: 'sm' }) : 
 function ib(name, label, onclick, cls = 'ghost') { return h('button', { class: cls + ' icon', 'aria-label': label, title: label, onclick }, icon(name)); }
 const TYPE_STYLE = { root: ['folder', '#dcb67a'], folder: ['folder', '#dcb67a'], project: ['project', '#4daafc'], library: ['library', '#9cdcfe'], trash: ['trash', '#9d9d9d'], doc: ['doc', '#4ec9b0'],
   session: ['chat', '#4fc1ff'], roleplay: ['users', '#f28b9b'], profile: ['user', '#9cdcfe'], image: ['image', '#c586c0'], prompt: ['wand', '#c586c0'], character: ['user', '#f28b9b'],
-  style: ['palette', '#dcdcaa'], place: ['pin', '#dcdcaa'], variable: ['braces', '#dcdcaa'], comic: ['comic', '#e8a87c'] };
+  style: ['palette', '#dcdcaa'], place: ['pin', '#6ccf9d'], variable: ['braces', '#9cdcfe'], comic: ['comic', '#e8a87c'] };
 function tintTile(name, color, sm = true) { return h('span', { class: 'tile' + (sm ? ' sm' : ''), style: { background: `color-mix(in srgb, ${color} 16%, transparent)`, color } }, icon(name, { cls: sm ? 'sm' : '' })); }
 function typeKey(n) { return typeof n === 'string' ? n : n.type === 'session' && n.data?.kind === 'roleplay' ? 'roleplay' : n.type; }
 function typeTile(n, sm = true) { const [ic, c] = TYPE_STYLE[typeKey(n)] || ['doc', '#9d9d9d']; return tintTile(ic, c, sm); }
@@ -3205,27 +3232,46 @@ function drawBnav(tab) {
     t('files', 'folder', 'Files', { screen: 'files', id: pid || 'root' }), t('gallery', 'gallery', 'Gallery', { screen: 'gallery', id: pid || 'root' }));
 }
 function projectSheet() {
-  const cur = curProjectId();
+  const cur = curProjectId(); const p = cur && FS.get(cur);
+  let m; const go = fn => () => { m.close(); fn(); };
   const switchTo = id => {
     SETTINGS.currentProjectId = id; saveSettings();
     const scr = UI.view?.screen; UI.tab(['chats', 'files', 'gallery'].includes(scr) ? { screen: scr, id } : { screen: 'home' });
   };
+  const switchMenu = () => Modal.menu('Switch project', [
+    ...FS.projects().map(x => ({ tile: projAv(x), label: x.name, meta: x.id === cur ? 'current' : '', onClick: () => switchTo(x.id) })),
+    { sep: true }, { icon: '+', label: 'New project', onClick: newProjectFlow }]);
+  const row = (ic, label, fn, { sub, meta, pill } = {}) => h('div', { class: 'menu-item', role: 'button', tabindex: 0, onclick: go(fn) },
+    h('span', { class: 'mi' }, icon(ic, { cls: 'sm' })),
+    h('span', { class: 'grow' }, label, sub ? h('span', { class: 'sub' }, sub) : null),
+    pill ? h('span', { class: 'pill' }, pill) : meta ? h('span', { class: 'dim', style: { fontSize: '12.5px' } }, meta) : null,
+    icon('right', { cls: 'sm chev' }));
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const running = [...Jobs.list.values()].filter(j => j.status === 'running').length; const inTrash = FS.children('trash').length;
-  Modal.menu('Studio · v' + APP_VERSION, [
-    { section: 'Projects' },
-    ...FS.projects().map(p => ({ tile: projAv(p), label: p.name, meta: p.id === cur ? 'current' : '', onClick: () => switchTo(p.id) })),
-    { icon: '+', label: 'New project', onClick: newProjectFlow },
-    cur && { icon: '◆', label: 'Project settings', onClick: () => UI.go({ screen: 'project', id: cur }) },
-    { sep: true }, { section: 'Workspace' },
-    { icon: '▤', label: 'All files', onClick: () => UI.go({ screen: 'files', id: 'root' }) },
-    { icon: '▣', label: 'Shared (profiles, shared library)', onClick: () => UI.go({ screen: 'files', id: 'library' }) },
-    { icon: 'book', label: 'Shared library', onClick: () => UI.go({ screen: 'biblelist', id: 'library' }) },
-    { icon: '▦', label: 'Gallery (all projects)', onClick: () => UI.go({ screen: 'gallery', id: 'root' }) },
-    { icon: 'activity', label: 'Jobs', meta: running ? running + ' running' : '', onClick: () => UI.go({ screen: 'jobs' }) },
-    { icon: '⌫', label: 'Trash', meta: inTrash ? String(inTrash) : '', onClick: () => UI.go({ screen: 'files', id: 'trash' }) },
-    { icon: 'flask', label: 'Diagnostics', onClick: () => UI.go({ screen: 'diagnostics' }) },
-    { icon: '⚙', label: 'Settings', onClick: () => UI.go({ screen: 'settings' }) },
-  ]);
+  let card;
+  if (p) {
+    const kids = FS.descendants(p.id); const chats = kids.filter(n => n.type === 'session').length; const comics = kids.filter(n => n.type === 'comic').length;
+    card = h('div', { class: 'pcard' },
+      h('div', { class: 'top' }, projAv(p), h('div', { class: 'grow', style: { minWidth: 0 } }, h('div', { class: 'nm ellipsis' }, p.name), h('div', { class: 'sub' }, chats || comics ? [plural(chats, 'chat'), comics ? plural(comics, 'comic') : ''].filter(Boolean).join(' · ') : 'Empty project')),
+        FS.projects().length > 1 ? h('button', { class: 'small', onclick: () => { m.close(); switchMenu(); } }, 'Switch', icon('down', { cls: 'sm' })) : null),
+      h('div', { class: 'grid2' }, h('button', { onclick: go(newProjectFlow) }, icon('plus', { cls: 'sm' }), 'New project'), h('button', { onclick: go(() => UI.go({ screen: 'project', id: cur })) }, icon('project', { cls: 'sm' }), 'Edit project')));
+  } else card = h('div', { class: 'pcard' }, h('div', { class: 'sub' }, 'No project yet.'), h('button', { class: 'primary', onclick: go(newProjectFlow) }, icon('plus', { cls: 'sm' }), 'New project'));
+  const libCount = p ? BIBLE_KINDS.reduce((a, k) => a + Bible.entries(cur, k).length, 0) : 0;
+  const body = h('div', null, card,
+    p ? [h('div', { class: 'cap' }, 'This project'), h('div', { class: 'grp' },
+      row('folder', 'Files', () => UI.tab({ screen: 'files', id: cur })),
+      row('book', 'Library', () => UI.go({ screen: 'biblelist', id: cur }), { meta: libCount ? plural(libCount, 'entry').replace('entrys', 'entries') : '' }),
+      row('gallery', 'Gallery', () => UI.tab({ screen: 'gallery', id: cur })))] : null,
+    h('div', { class: 'cap' }, 'Everywhere'), h('div', { class: 'grp' },
+      row('users', 'Shared', () => UI.go({ screen: 'files', id: 'library' }), { sub: 'Library for all projects, profiles, prompts' }),
+      row('folder', 'All files', () => UI.go({ screen: 'files', id: 'root' })),
+      row('gallery', 'All images', () => UI.go({ screen: 'gallery', id: 'root' })),
+      row('activity', 'Jobs', () => UI.go({ screen: 'jobs' }), { pill: running ? running + ' running' : '' }),
+      row('trash', 'Trash', () => UI.go({ screen: 'files', id: 'trash' }), { meta: inTrash ? String(inTrash) : '' })),
+    h('div', { class: 'grid2', style: { marginTop: '16px' } },
+      h('button', { onclick: go(() => UI.go({ screen: 'diagnostics' })) }, icon('flask', { cls: 'sm' }), 'Diagnostics'),
+      h('button', { onclick: go(() => UI.go({ screen: 'settings' })) }, icon('settings', { cls: 'sm' }), 'App settings')));
+  m = Modal.open({ title: 'Studio · v' + APP_VERSION, body });
 }
 async function ensureProjectId() { return curProjectId() || (await Projects.create('Sandbox')).id; }
 async function newDocFlow(pid) {
@@ -4409,20 +4455,27 @@ async function newBibleFlow(projectId, kind, library) {
   try { const { node } = await Bible.save(library ? null : projectId, { kind, name: name.trim(), library }); openNode(node.id); } catch (e) { toast(e.message, 'err'); }
 }
 SCREENS.biblelist = {
-  title(v) { return { t1: v.id === 'library' ? 'Shared library' : 'Library', t2: v.id === 'library' ? 'used by every project' : FS.get(v.id).name }; },
+  title(v) { return { t1: 'Library', t2: '' }; },
   context(v) { return v.id === 'library' ? 'The shared library (used by every project)' : `Library of ${P(v.id)}`; },
+  more(v) { return [{ icon: 'sparkle', label: 'Ask the assistant', onClick: () => askAssistant(v.id === 'library' ? anyProjectId() : v.id, SCREENS.biblelist.context(v)) }]; },
   render(v, main) {
     const pid = v.id === 'library' ? null : v.id;
-    const parts = [h('div', { class: 'hint', style: { marginTop: 0 } }, 'Characters, styles, places and variables. Write [Name] in a prompt to insert an entry\'s text. ' + (pid ? 'Shared entries are used by every project; a project entry with the same name wins.' : 'These are shared by all projects.'))];
+    const projId = pid || (v.from && FS.get(v.from) ? v.from : curProjectId()); const proj = projId && FS.get(projId);
+    const parts = [];
+    if (proj) parts.push(h('div', { class: 'scope', role: 'tablist' },
+      h('button', { role: 'tab', 'aria-selected': String(!!pid), class: pid ? 'on ellipsis' : 'ellipsis', onclick: () => pid || UI.go({ screen: 'biblelist', id: proj.id }, { replace: true }) }, proj.name),
+      h('button', { role: 'tab', 'aria-selected': String(!pid), class: pid ? '' : 'on', onclick: () => pid && UI.go({ screen: 'biblelist', id: 'library', from: proj.id }, { replace: true }) }, 'Shared · all projects')));
+    const all = BIBLE_KINDS.flatMap(k => Bible.entries(pid, k)); const ex = (all.find(n => n.type === 'character') || all[0])?.name || 'Name';
+    parts.push(h('div', { class: 'hint', style: { margin: proj ? '10px 2px 0' : '0 2px' } }, 'Type ', h('code', null, `[${ex}]`), ' in any prompt to drop in that entry\'s text. ',
+      pid ? 'Shared entries show here too, marked shared.' : 'These work in every project; a project entry with the same name wins.'));
     for (const kind of BIBLE_KINDS) {
-      const es = Bible.entries(pid, kind);
-      parts.push(h('div', { class: 'row', style: { marginTop: '12px' } }, h('div', { class: 'label grow', style: { margin: 0 } }, TYPE_LABEL[kind] + 's'),
-        h('button', { class: 'small', onclick: () => pid ? Modal.menu(`New ${kind}`, [{ icon: '◆', label: 'In this project', onClick: () => newBibleFlow(pid, kind) }, { icon: '▣', label: 'Shared (all projects)', onClick: () => newBibleFlow(pid, kind, true) }]) : newBibleFlow(null, kind, true) }, '+ New')));
-      parts.push(es.length ? h('div', { class: 'list', style: { marginTop: '6px' } }, es.map(n => h('div', { class: 'li', onclick: () => openNode(n.id) },
-        typeTile(n),
-        h('div', { class: 'grow' }, h('div', { class: 'nm ellipsis' }, `[${n.name}]`, Bible.scope(n) === 'library' && pid ? h('span', { class: 'dim' }, ' · shared') : null), h('div', { class: 'meta ellipsis' }, Bible.text(n) || '(empty)'))))) : h('div', { class: 'hint' }, 'None yet.'));
+      const es = Bible.entries(pid, kind); const [ic, c] = TYPE_STYLE[kind]; const label = TYPE_LABEL[kind][0].toUpperCase() + TYPE_LABEL[kind].slice(1) + 's';
+      parts.push(h('div', { class: 'kcard' },
+        h('div', { class: 'khead' }, icon(ic, { cls: 'sm', color: c }), h('span', { class: 'kt' }, label), h('span', { class: 'kn' }, es.length ? String(es.length) : 'none yet'),
+          h('button', { class: 'icon kadd', 'aria-label': `New ${TYPE_LABEL[kind]}${pid ? '' : ' (shared)'}`, onclick: () => newBibleFlow(pid, kind, !pid) }, icon('plus'))),
+        es.map(n => h('div', { class: 'krow', role: 'button', tabindex: 0, onclick: () => openNode(n.id) }, typeTile(n, false),
+          h('div', { class: 'grow', style: { minWidth: 0 } }, h('div', { class: 'nm ellipsis' }, n.name, Bible.scope(n) === 'library' && pid ? h('span', { class: 'tag' }, 'shared') : null), h('div', { class: 'meta ellipsis' }, Bible.text(n) || '(empty)'))))));
     }
-    if (pid) parts.push(h('div', { class: 'row wrap', style: { marginTop: '14px' } }, h('button', { onclick: () => UI.go({ screen: 'biblelist', id: 'library' }) }, 'Shared library'), h('button', { onclick: () => askAssistant(pid, SCREENS.biblelist.context(v)) }, 'Ask assistant')));
     screenWrap(main, parts);
   },
 };
