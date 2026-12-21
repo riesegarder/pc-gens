@@ -156,6 +156,10 @@ a { color: var(--accent); }
 #composer textarea { resize: none; min-height: 44px; max-height: 40vh; padding: 11px 16px; border-radius: 22px; background: var(--bg2); border-color: var(--border); }
 #composer .round { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 22px; flex-shrink: 0; }
 #composer .attachbtn { background: var(--bg2); border-color: var(--border); }
+#composer .micbtn { background: transparent; border-color: transparent; color: var(--dim); }
+#composer .micbtn.on { background: #5a1d1d; border-color: #8a2b2b; color: #ffb3a8; animation: micpulse 1.4s ease-in-out infinite; }
+@keyframes micpulse { 50% { box-shadow: 0 0 0 6px rgba(244, 135, 113, .18); } }
+@media (prefers-reduced-motion: reduce) { #composer .micbtn.on { animation: none; } }
 
 #modal-root .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 80; display: flex; align-items: flex-end; justify-content: center; }
 .sheet { background: #202021; border: 1px solid var(--border); border-radius: 16px 16px 0 0; width: 100%; max-width: 560px;
@@ -238,7 +242,7 @@ details.box > .in { padding: 0 14px 14px; }
 .cpanel .say { position: absolute; right: 2px; bottom: 0; font-size: 12px; }
 ::-webkit-scrollbar { width: 6px; height: 6px; } ::-webkit-scrollbar-thumb { background: #4a4a4d; border-radius: 3px; } ::-webkit-scrollbar-track { background: transparent; }
 </style>
-<meta name="publish-note" content="v0.6.9: attachments as paths, chat history search">
+<meta name="publish-note" content="v0.7.0: dictation button in chat">
 </head>
 <body>
 <div id="app">
@@ -258,7 +262,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.6.9';
+const APP_VERSION = '0.7.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -438,6 +442,7 @@ const ICONS = {
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
   send: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   clip: '<path d="m21 11-8.6 8.6a5 5 0 0 1-7-7l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
   retry: '<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>',
@@ -3583,6 +3588,27 @@ SCREENS.chat = {
     const sendBtn = h('button', { class: 'primary send round', 'aria-label': 'Send' }, icon('send'));
     const stopBtn = h('button', { class: 'danger round stopbtn', 'aria-label': 'Stop', style: { display: 'none' }, onclick: () => Engine.stop(s.id) }, icon('stop'));
     const queueEl = h('div', { class: 'queue' });
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const micBtn = SR ? h('button', { class: 'round micbtn', 'aria-label': 'Dictate', 'aria-pressed': 'false' }, icon('mic')) : null;
+    let rec = null, dictating = false, gen = 0;
+    const stopDictation = discard => { if (discard) gen++; dictating = false; micBtn?.classList.remove('on'); micBtn?.setAttribute('aria-pressed', 'false'); micBtn?.setAttribute('aria-label', 'Dictate'); try { rec && rec.stop(); } catch (e) { } };
+    const listen = () => {
+      const base = ta.value.trim() ? ta.value.replace(/\s*$/, ' ') : ''; let heard = ''; const mine = gen;
+      rec = new SR(); rec.lang = navigator.language || 'en-US'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+      rec.onresult = e => { if (mine !== gen) return; let fin = '', mid = ''; for (const res of e.results) (res.isFinal ? (fin += res[0].transcript) : (mid += res[0].transcript)); heard = fin; ta.value = base + fin + mid; ta.dispatchEvent(new Event('input')); };
+      rec.onerror = e => {
+        if (e.error === 'no-speech' || e.error === 'aborted') return;
+        stopDictation();
+        toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'The microphone is blocked: allow it for perchance.org in your browser\'s site settings.' : e.error === 'network' ? 'Dictation needs an internet connection.' : 'Dictation stopped (' + e.error + ').', 'err');
+      };
+      rec.onend = () => { if (mine !== gen) { rec = null; return; } ta.value = (base + heard).replace(/\s+$/, heard ? ' ' : ''); ta.dispatchEvent(new Event('input')); rec = null; if (dictating) { try { listen(); } catch (e) { stopDictation(); } } };
+      rec.start();
+    };
+    if (micBtn) micBtn.onclick = () => {
+      if (dictating) return stopDictation();
+      try { dictating = true; micBtn.classList.add('on'); micBtn.setAttribute('aria-pressed', 'true'); micBtn.setAttribute('aria-label', 'Stop dictating'); listen(); }
+      catch (e) { stopDictation(); toast('Dictation is not available here: ' + e.message, 'err'); }
+    };
     const clipBtn = h('button', { class: 'round attachbtn', 'aria-label': 'Attach' }, icon('clip'));
     UI.pendingImages = UI.pendingImages || new Map();
     const pend = () => (UI.pendingImages.get(s.id) || []).filter(id => isAttachable(FS.get(id)));
@@ -3602,7 +3628,7 @@ SCREENS.chat = {
       chip('image', 'Image', () => prefill('Make an image of ')), chip('pen', 'Write', () => prefill('Write a document called ')),
       chip('comic', 'Comic', () => prefill('Plan a comic about ')), chip('users', 'Roleplay', () => newRoleplayFlow(FS.projectOf(s.id)?.id)),
       chip('star', 'Remember', () => prefill('Remember that ')));
-    const composer = h('div', { id: 'composer' }, tools, h('div', { style: { maxWidth: '760px', margin: '0 auto' } }, attach), queueEl, h('div', { class: 'inrow' }, rp ? null : clipBtn, ta, stopBtn, sendBtn));
+    const composer = h('div', { id: 'composer' }, tools, h('div', { style: { maxWidth: '760px', margin: '0 auto' } }, attach), queueEl, h('div', { class: 'inrow' }, rp ? null : clipBtn, ta, micBtn, stopBtn, sendBtn));
     main.append(h('div', { id: 'chat' }, rp ? layer : null, msgs, composer));
     const nearBottom = () => msgs.scrollTop + msgs.clientHeight >= msgs.scrollHeight - 90;
     const toBottom = () => { msgs.scrollTop = msgs.scrollHeight; };
@@ -3673,7 +3699,7 @@ SCREENS.chat = {
     Engine.listeners.add(listener);
     const jobLis = j => { if (!j) return; for (const m of Chat.activePath(s)) if (m.steps?.some(st => st.jobId === j.id)) { pending.add(m.id); if (!raf) raf = requestAnimationFrame(flush); } };
     Jobs.listeners.add(jobLis);
-    UI.cleanup = () => { Engine.listeners.delete(listener); Jobs.listeners.delete(jobLis); chatView = null; };
+    UI.cleanup = () => { stopDictation(true); Engine.listeners.delete(listener); Jobs.listeners.delete(jobLis); chatView = null; };
     chatView = { renderAll };
     const autosize = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, window.innerHeight * 0.4) + 'px'; };
     ta.addEventListener('input', autosize);
@@ -3681,6 +3707,7 @@ SCREENS.chat = {
     const draftKey = 'draft:' + s.id; ta.value = sessionStorage.getItem(draftKey) || ''; autosize();
     ta.addEventListener('input', () => sessionStorage.setItem(draftKey, ta.value));
     const send = () => {
+      if (dictating || rec) stopDictation(true);
       const imgs = pend(); const run = Engine.isRunning(s.id);
       const t = ta.value.trim() || (imgs.length && !rp ? (imgs.length > 1 ? 'Here are some files.' : 'Here is a file.') : '');
       if (!t) { if (!run && Engine.queued(s.id).length) Engine.flushQueue(s); return; }
