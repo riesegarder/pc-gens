@@ -49,6 +49,15 @@ a { color: var(--accent); }
 .label { font-size: 12px; font-weight: 600; color: var(--dim); margin: 18px 0 8px; }
 .hint { font-size: 13px; color: var(--dim); margin: 4px 0; line-height: 1.45; }
 .mono-pre { white-space: pre-wrap; word-break: break-word; }
+.vbox { margin-top: 10px; padding: 10px 12px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg2); }
+.vhead { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--fg2); margin-bottom: 8px; }
+.vhead .dim { font-weight: 400; font-size: 12px; }
+.vgroup { margin-top: 10px; }
+.vlabel { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--dim); margin-bottom: 6px; min-width: 0; }
+.vlabel .mono { font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.vbox .chip { min-height: 36px; cursor: pointer; max-width: 100%; }
+.vroll { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; }
+.vroll .mono-pre { font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace; color: var(--fg); margin-top: 2px; }
 .tile { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0; }
 .tile.sm { width: 30px; height: 30px; border-radius: 8px; }
 
@@ -242,7 +251,7 @@ details.box > .in { padding: 0 14px 14px; }
 .cpanel .say { position: absolute; right: 2px; bottom: 0; font-size: 12px; }
 ::-webkit-scrollbar { width: 6px; height: 6px; } ::-webkit-scrollbar-thumb { background: #4a4a4d; border-radius: 3px; } ::-webkit-scrollbar-track { background: transparent; }
 </style>
-<meta name="publish-note" content="v0.7.0: dictation button in chat">
+<meta name="publish-note" content="v0.7.1: {a|b} variants for varied image batches">
 </head>
 <body>
 <div id="app">
@@ -262,7 +271,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.7.0';
+const APP_VERSION = '0.7.1';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1397,17 +1406,20 @@ const Bible = {
   find(name, projectId) { const k = normKey(name); return this.entries(projectId).find(n => normKey(n.name) === k) || null; },
   text(n) { return String(n.data[BIBLE_FIELD[n.type]] || '').trim(); },
   scope(n) { return FS.projectOf(n.id) ? 'project' : 'library'; },
-  expand(text, projectId) {
+  expand(text, projectId, { keepLists = false } = {}) {
     const used = [], missing = new Set(); let out = String(text || '');
     for (let pass = 0; pass < 3; pass++) {
       let changed = false;
       out = out.replace(/\[([^\[\]\n]{1,60})\]/g, (m, name) => {
         const n = this.find(name, projectId); if (!n) { missing.add(name.trim()); return m; }
-        changed = true; if (!used.includes(n.name)) used.push(n.name); return this.text(n);
+        if (!used.includes(n.name)) used.push(n.name);
+        const items = listItems(n);
+        if (items.length > 1) { if (keepLists) return m; changed = true; return '{' + items.join('|') + '}'; }
+        changed = true; return this.text(n);
       });
       if (!changed) break;
     }
-    out = out.replace(/\[([^\[\]\n]{1,60})\]/g, '$1');
+    out = out.replace(/\[([^\[\]\n]{1,60})\]/g, (m, name) => keepLists && listItems(this.find(name, projectId)).length > 1 ? m : name);
     return { text: out, used, unknown: [...missing].filter(u => !used.some(x => normKey(x) === normKey(u))) };
   },
   async save(projectId, { kind, name, text, personality, notes, position, library, shared }) {
@@ -1439,6 +1451,130 @@ function bibleInfo(n) {
   return lines.join('\n');
 }
 
+const MAX_COMBOS = 16;
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function listItems(n) { return n && n.type === 'variable' ? String(n.data.value || '').split('\n').map(x => x.trim()).filter(x => x && !x.startsWith('//')) : []; }
+function startsWithVowelSound(w) {
+  w = String(w || '').toLowerCase().replace(/^[^a-z0-9]+/, '');
+  if (/^(8|11|18)(\D|$)/.test(w)) return true;
+  if (/^(eu|uni|use|usu|uti|uk|one|once|ur[aeiou]|ewe)/.test(w)) return false;
+  if (/^(hour|honest|honou?r|heir)/.test(w)) return true;
+  return /^[aeiou]/.test(w);
+}
+const Variants = {
+  close(s, i) { let d = 0; for (let j = i; j < s.length; j++) { if (s[j] === '{') d++; else if (s[j] === '}' && --d === 0) return j; } return -1; },
+  split(s) { const out = []; let d = 0, cur = ''; for (const c of s) { if (c === '{') d++; else if (c === '}') d--; if (c === '|' && d === 0) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out; },
+  opt(raw, listOf, depth) {
+    const m = /\^\s*(\d*\.?\d+)(?:\s*\/\s*(\d*\.?\d+))?\s*$/.exec(raw);
+    let w = 1, t = raw;
+    if (m) { w = m[2] ? Number(m[1]) / Number(m[2]) : Number(m[1]); t = raw.slice(0, m.index); }
+    return { w: isFinite(w) && w >= 0 ? w : 1, raw: t, nodes: this.parse(t, listOf, depth) };
+  },
+  block(inner, listOf, depth) {
+    if (inner === 'a' || inner === 'A') return { k: 'art', cap: inner === 'A' };
+    let m = /^\s*(\d+)\s*-\s*(\d+)\s*$/.exec(inner);
+    if (m) return { k: 'num', lo: Math.min(+m[1], +m[2]), hi: Math.max(+m[1], +m[2]) };
+    m = /^([a-z])-([a-z])$/.exec(inner) || /^([A-Z])-([A-Z])$/.exec(inner);
+    if (m) return { k: 'num', lo: Math.min(m[1].charCodeAt(0), m[2].charCodeAt(0)), hi: Math.max(m[1].charCodeAt(0), m[2].charCodeAt(0)), letters: true };
+    return { k: 'pick', opts: this.split(inner).map(p => this.opt(p, listOf, depth + 1)) };
+  },
+  parse(text, listOf, depth = 0) {
+    const s = String(text || ''), out = []; let buf = '', i = 0;
+    const flush = () => { if (buf) { out.push(buf); buf = ''; } };
+    while (i < s.length) {
+      const c = s[i];
+      if (c === '{' && depth < 8) {
+        const j = this.close(s, i);
+        if (j > i) { flush(); out.push(this.block(s.slice(i + 1, j), listOf, depth)); i = j + 1; continue; }
+      }
+      if (c === '[' && listOf && depth < 6) {
+        const m = /^\[([^\[\]\n]{1,60})\]/.exec(s.slice(i, i + 64));
+        const L = m && listOf(m[1]);
+        if (L) { flush(); out.push({ k: 'pick', list: L.name, opts: L.items.map(t => this.opt(t, listOf, depth + 1)) }); i += m[0].length; continue; }
+      }
+      buf += c; i++;
+    }
+    flush(); return out;
+  },
+  prepare(template, projectId) {
+    const ex = Bible.expand(template, projectId, { keepLists: true });
+    const listOf = name => { const n = Bible.find(name, projectId); const it = listItems(n); return it.length > 1 ? { name: n.name, items: it.map(t => Bible.expand(t, projectId, { keepLists: true }).text) } : null; };
+    const ast = this.parse(ex.text, listOf);
+    const groups = [], seen = new Map(); let ci = 0;
+    for (const nd of ast) {
+      if (typeof nd === 'string' || nd.k !== 'pick' || nd.opts.length < 2) continue;
+      nd.key = nd.list ? 'v:' + normKey(nd.list) : 'c' + (ci++);
+      if (seen.has(nd.key)) continue;
+      const g = { key: nd.key, label: nd.list ? '[' + nd.list + ']' : trunc(nd.opts.map(o => o.raw.trim()).join(' | '), 60), opts: nd.opts.map(o => o.raw.trim()), w: nd.opts.map(o => o.w) };
+      seen.set(nd.key, g); groups.push(g);
+    }
+    return { ast, groups, has: ast.some(x => typeof x !== 'string'), used: ex.used, unknown: ex.unknown };
+  },
+  allowed(g, locks) {
+    const L = locks && locks[g.key]; const all = g.opts.map((_, i) => i);
+    if (!Array.isArray(L) || !L.length) return all;
+    const idx = all.filter(i => L.includes(g.opts[i])); return idx.length ? idx : all;
+  },
+  isLocked(g, locks) { return this.allowed(g, locks).length < g.opts.length; },
+  combos(prep, locks) { return prep.groups.reduce((n, g) => n * this.allowed(g, locks).length, 1); },
+  weighted(idx, w, rnd = Math.random) {
+    const tot = idx.reduce((t, i) => t + (w[i] || 0), 0); if (!(tot > 0)) return idx[Math.floor(rnd() * idx.length)];
+    let r = rnd() * tot; for (const i of idx) { r -= w[i] || 0; if (r < 0) return i; } return idx[idx.length - 1];
+  },
+  plan(prep, count, { every = false, locks = {} } = {}) {
+    const gs = prep.groups.map(g => ({ g, idx: this.allowed(g, locks) }));
+    if (every && gs.length) {
+      let all = [{}];
+      for (const { g, idx } of gs) { const next = []; for (const c of all) for (const i of idx) { next.push({ ...c, [g.key]: i }); if (next.length > 5000) break; } all = next; }
+      const total = this.combos(prep, locks);
+      if (all.length > MAX_COMBOS) { const keep = new Set(shuffle(all.map((_, i) => i)).slice(0, MAX_COMBOS)); all = all.filter((_, i) => keep.has(i)); }
+      return { choices: all, total };
+    }
+    const decks = new Map(), out = [];
+    for (let k = 0; k < count; k++) {
+      const c = {};
+      for (const { g, idx } of gs) {
+        const even = idx.every(i => g.w[i] === g.w[idx[0]]);
+        if (!even) { c[g.key] = this.weighted(idx, g.w); continue; }
+        let d = decks.get(g.key); if (!d || !d.length) { d = shuffle(idx.slice()); decks.set(g.key, d); }
+        c[g.key] = d.shift();
+      }
+      out.push(c);
+    }
+    return { choices: out, total: this.combos(prep, locks) };
+  },
+  render(prep, choice = {}, { longest = false, locks = null } = {}) {
+    const memo = { ...choice }, picks = [];
+    const gl = new Map(prep.groups.map(g => [g.key, g]));
+    const idxFor = nd => {
+      const key = nd.key || (nd.list ? 'v:' + normKey(nd.list) : null);
+      if (key && memo[key] != null && nd.opts[memo[key]]) return memo[key];
+      let all = nd.opts.map((_, i) => i);
+      if (key && gl.has(key) && locks) all = this.allowed(gl.get(key), locks);
+      const i = longest ? all.reduce((b, i) => nd.opts[i].raw.length > nd.opts[b].raw.length ? i : b, all[0]) : this.weighted(all, nd.opts.map(o => o.w));
+      if (key) memo[key] = i; return i;
+    };
+    const walk = nodes => nodes.map(nd => {
+      if (typeof nd === 'string') return nd;
+      if (nd.k === 'art') return nd.cap ? '\u0001A\u0001' : '\u0001a\u0001';
+      if (nd.k === 'num') { const v = longest ? nd.hi : nd.lo + Math.floor(Math.random() * (nd.hi - nd.lo + 1)); return nd.letters ? String.fromCharCode(v) : String(v); }
+      if (!nd.opts.length) return '';
+      const i = idxFor(nd); const t = walk(nd.opts[i].nodes);
+      if (nd.key && gl.has(nd.key) && !picks.some(p => p.key === nd.key)) picks.push({ key: nd.key, label: gl.get(nd.key).label, value: nd.opts[i].raw.trim() });
+      return t;
+    }).join('');
+    let text = walk(prep.ast);
+    if (prep.has) {
+      text = text.replace(/\u0001([aA])\u0001(\s*)(\S*)/g, (m, a, sp, w) => (startsWithVowelSound(w) ? a + 'n' : a) + sp + w)
+        .replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([,.;:!?])/g, '$1').replace(/([,.;:])\1+/g, '$1').replace(/^[ \t]+|[ \t]+$/gm, '');
+    }
+    return { text, picks };
+  },
+  roll(text, projectId) { const p = this.prepare(text, projectId); return this.render(p).text; },
+  picksLine(picks) { return (picks || []).map(p => p.value).join(' · '); },
+  locksFromPicks(picks) { return Object.fromEntries((picks || []).map(p => [p.key, [p.value]])); },
+};
+
 const CHROMA_GUIDE = `Perchance's image model (Chroma, based on FLUX) works best with prompts written like a detailed image caption:
 - Natural-language sentences, not comma-separated tag lists.
 - Order: medium/style. Subject with every visible feature (hair, eyes, skin, build, clothing, colours, expression). Action and pose. Setting and background. Lighting and colour palette. Framing/camera. Quality sentences.
@@ -1464,6 +1600,7 @@ function lookCovered(prompt, look) {
   const words = norm(look).split(' ').filter(w => w.length > 3); if (!words.length) return true;
   const p = ' ' + norm(prompt) + ' '; return words.filter(w => p.includes(' ' + w + ' ')).length / words.length >= 0.75;
 }
+const VARIANT_KEEP = t => /\{[^{}]*\|[^{}]*\}|\[[^\[\]\n]{1,60}\]/.test(String(t || '')) ? '\nThe text contains variant blocks like {a|b|c} and/or [Name] references: copy every one of them into the prompt exactly as written (same braces, bars, brackets and options), each in the place where it fits. They are filled in later, one option per image.\n' : '';
 const PromptKit = {
   bibleFor(text, names, projectId) {
     const found = new Map();
@@ -1473,14 +1610,14 @@ const PromptKit = {
     return [...found.values()];
   },
   async compose(idea, { style, characters, extra, projectId, looks, onRetry } = {}) {
-    const ex = Bible.expand(idea, projectId);
+    const ex = Bible.expand(idea, projectId, { keepLists: true });
     const lk = new Set((looks || []).map(l => normKey(l.name)));
     const refs = this.bibleFor(idea, [...(characters || []), ...(style ? [style] : [])], projectId).filter(n => !lk.has(normKey(n.name)));
     let refText = refs.length ? '\nUse these saved descriptions exactly where they apply:\n' + refs.map(n => `- ${TYPE_LABEL[n.type]} "${n.name}": ${Bible.text(n)}`).join('\n') + '\n' : '';
     if (looks?.length) refText += '\nThese appear in the image. Describe each one using its description below word for word (keep every detail: age, hair, clothes, colours). The image model does not know names, so never rely on a name alone, and do not change or add to their looks:\n' + looks.map(l => `- ${l.name}: ${l.look}`).join('\n') + '\n';
     const styleNode = style ? Bible.find(style, projectId) : null;
     const styleLine = style ? `\nStyle: ${styleNode ? Bible.text(styleNode) : style}\n` : '';
-    const instruction = `${CHROMA_GUIDE}\n\nWrite ONE image prompt for this idea:\n"${ex.text}"\n${styleLine}${refText}${extra ? '\nAlso: ' + extra + '\n' : ''}\nOutput only the prompt itself: no title, no quotes, no explanation, no negative prompt.`;
+    const instruction = `${CHROMA_GUIDE}\n\nWrite ONE image prompt for this idea:\n"${ex.text}"\n${styleLine}${refText}${extra ? '\nAlso: ' + extra + '\n' : ''}${VARIANT_KEEP(ex.text)}\nOutput only the prompt itself: no title, no quotes, no explanation, no negative prompt.`;
     const r = await LLM.run({ instruction, onRetry });
     let prompt = cleanPromptOutput(r.text);
     if (!prompt) throw new Error('The AI returned an empty prompt. Try again.');
@@ -1488,7 +1625,7 @@ const PromptKit = {
     return prompt;
   },
   async refine(prompt, feedback) {
-    const instruction = `${CHROMA_GUIDE}\n\nHere is an image prompt:\n"${prompt}"\n\nRewrite it to apply this feedback: ${feedback}\nKeep everything the feedback does not ask to change. Output only the new prompt: no quotes, no explanation.`;
+    const instruction = `${CHROMA_GUIDE}\n\nHere is an image prompt:\n"${prompt}"\n\nRewrite it to apply this feedback: ${feedback}\nKeep everything the feedback does not ask to change.${VARIANT_KEEP(prompt)} Output only the new prompt: no quotes, no explanation.`;
     const r = await LLM.run({ instruction });
     const out = cleanPromptOutput(r.text);
     if (!out) throw new Error('The AI returned an empty prompt. Try again.');
@@ -1496,7 +1633,8 @@ const PromptKit = {
   },
   check(prompt, negative, projectId) {
     const issues = [];
-    const ex = Bible.expand(prompt, projectId);
+    const prep = Variants.prepare(prompt, projectId);
+    const ex = { text: Variants.render(prep, {}, { longest: true }).text, unknown: prep.unknown, used: prep.used };
     const tok = t5Tokens(ex.text);
     if (!String(prompt || '').trim()) issues.push(['err', 'The prompt is empty.']);
     if (tok > 512) issues.push(['err', `About ${tok} tokens: over the model's 512-token limit, the end will be cut off.`]);
@@ -1509,8 +1647,10 @@ const PromptKit = {
     if (ex.text.trim() && !/masterpiece|attention to detail|aesthetically|impressive composition|high quality/i.test(ex.text)) issues.push(['warn', 'No quality sentence: end with e.g. "It\'s a world-class masterpiece with impeccable attention to detail."']);
     const nt = t5Tokens(negative);
     if (negative && negative.trim() && nt < 70) issues.push(['warn', `Negative prompt is short (~${nt} tokens): keep it empty or 70+ tokens, short ones lower quality.`]);
-    if (!issues.length) issues.push(['ok', 'Looks good.']);
-    return { tokens: tok, issues, expanded: ex.text, used: ex.used };
+    if (/[{}]/.test(ex.text)) issues.push(['warn', 'There is a { or } without its partner, so it is sent as a plain character.']);
+    if (prep.groups.length) issues.push(['ok', `Variants: ${prep.groups.length} group${prep.groups.length > 1 ? 's' : ''}, ${Variants.combos(prep)} combinations (token count uses the longest options).`]);
+    if (!issues.some(x => x[0] !== 'ok')) issues.push(['ok', 'Looks good.']);
+    return { tokens: tok, issues, expanded: prep.has ? Variants.render(prep).text : ex.text, used: ex.used, variants: prep.has };
   },
 };
 function recipeSettings(d) { return `seed ${d.seed ?? 'random'}, guidance ${d.guidance ?? SETTINGS.imgGuidance}, ${d.resolution || SETTINGS.imgResolution}`; }
@@ -1522,6 +1662,7 @@ function imageInfo(n) {
   const d = n.data;
   return [`${d.w || '?'}x${d.h || '?'}${d.rating ? ', rated ' + d.rating + '/5' : ''}, ${d.source === 'upload' ? 'uploaded' : 'generated'} ${fmtAgo(n.created)}`,
     d.prompt ? 'Prompt: ' + trunc(d.prompt, 900) : null, d.template && d.template !== d.prompt ? 'Written as: ' + trunc(d.template, 300) : null,
+    d.picks?.length ? 'Variant picks: ' + d.picks.map(p => `${p.label} = ${p.value}`).join('; ') : null,
     d.negative ? 'Negative: ' + trunc(d.negative, 200) : null, d.source !== 'upload' ? 'Settings: ' + recipeSettings(d) : null,
     d.notes ? 'Notes: ' + d.notes : null].filter(Boolean).join('\n');
 }
@@ -1564,15 +1705,24 @@ function prepareGeneration(opts) {
   const proj = FS.get(opts.projectId); if (!proj || proj.type !== 'project') throw new Error('Images are generated inside a project.');
   if (!T2I.available()) throw new Error('The text-to-image plugin is not loaded (is the lists panel set up?).');
   const template = String(opts.prompt || '').trim(); if (!template) throw new Error('The prompt is empty.');
-  const ex = Bible.expand(template, proj.id);
-  let final = ex.text.trim();
+  const prep = Variants.prepare(template, proj.id);
   const styleNodes = (opts.styles || []).map(s => FS.get(s) || Bible.find(s, proj.id)).filter(n => n && n.type === 'style' && Bible.text(n));
-  for (const st of styleNodes) final = st.data.position === 'start' ? Bible.text(st) + ' ' + final : final + ' ' + Bible.text(st);
-  const seed = opts.seed === '' || opts.seed == null || Number(opts.seed) < 0 || isNaN(Number(opts.seed)) ? null : Math.floor(Number(opts.seed));
+  const styled = t => { let f = t.trim(); for (const st of styleNodes) f = st.data.position === 'start' ? Bible.text(st) + ' ' + f : f + ' ' + Bible.text(st); return f; };
+  let seed = opts.seed === '' || opts.seed == null || Number(opts.seed) < 0 || isNaN(Number(opts.seed)) ? null : Math.floor(Number(opts.seed));
+  const sameSeed = !!opts.sameSeed;
+  if (sameSeed && seed == null) seed = Math.floor(Math.random() * 2147483647);
   const res = RESOLUTIONS.includes(opts.resolution) ? opts.resolution : SETTINGS.imgResolution;
-  return { projectId: proj.id, template, prompt: final, negative: Bible.expand(opts.negative || '', proj.id).text.trim(), seed,
+  const every = !!opts.every && prep.groups.length > 0;
+  const locks = opts.locks && typeof opts.locks === 'object' ? opts.locks : {};
+  let count = clamp(Math.floor(Number(opts.count) || SETTINGS.imgCount || 2), 1, 8);
+  const plan = Variants.plan(prep, count, { every, locks });
+  if (every) count = plan.choices.length;
+  const items = prep.has ? plan.choices.map(ch => { const r = Variants.render(prep, ch, { locks }); return { prompt: styled(r.text), picks: r.picks }; }) : null;
+  const usedLocks = Object.fromEntries(prep.groups.filter(g => Variants.isLocked(g, locks)).map(g => [g.key, Variants.allowed(g, locks).map(i => g.opts[i])]));
+  return { projectId: proj.id, template, prompt: items ? items[0].prompt : styled(Variants.render(prep).text), items, every, combos: plan.total, locks: usedLocks, sameSeed,
+    negative: Variants.roll(opts.negative || '', proj.id).trim(), seed,
     guidance: clamp(Number(opts.guidance) || SETTINGS.imgGuidance || 30, 1, 30), resolution: res,
-    count: clamp(Math.floor(Number(opts.count) || SETTINGS.imgCount || 2), 1, 8), styles: styleNodes.map(n => n.name), unknown: ex.unknown, used: ex.used };
+    count, styles: styleNodes.map(n => n.name), unknown: prep.unknown, used: prep.used };
 }
 function startGeneration(opts, extra = {}) {
   const args = prepareGeneration(opts);
@@ -1588,7 +1738,7 @@ JOB_KINDS.generate = async (job, ctx) => {
     const g = await Projects.folder(a.projectId, 'generations');
     const d = new Date(); const stamp = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}.${pad2(d.getMinutes())}`;
     batch = await FS.create({ parentId: g.id, type: 'folder', name: `${stamp} ${shortName(a.template)}`,
-      data: { batch: { prompt: a.prompt, template: a.template, negative: a.negative, guidance: a.guidance, resolution: a.resolution, seed: a.seed, count: a.count, styles: a.styles } } });
+      data: { batch: { prompt: a.prompt, template: a.template, negative: a.negative, guidance: a.guidance, resolution: a.resolution, seed: a.seed, count: a.count, styles: a.styles, ...(a.items ? { every: a.every, locks: a.locks, sameSeed: a.sameSeed } : {}) } } });
     st.batchId = batch.id; await ctx.save();
   }
   const todo = []; for (let i = 0; i < a.count; i++) if (!st.items.some(x => x.i === i)) todo.push(i);
@@ -1597,12 +1747,13 @@ JOB_KINDS.generate = async (job, ctx) => {
     while (todo.length && !ctx.cancelled()) {
       const i = todo.shift(); let r = null, err = null;
       for (let t = 1; !r; t++) {
-        try { r = await ctx.race(T2I.generate({ prompt: a.prompt, negative: a.negative, seed: a.seed == null ? -1 : a.seed + i, guidance: a.guidance, resolution: a.resolution })); }
+        try { r = await ctx.race(T2I.generate({ prompt: a.items?.[i]?.prompt ?? a.prompt, negative: a.negative, seed: a.seed == null ? -1 : a.seed + (a.sameSeed ? 0 : i), guidance: a.guidance, resolution: a.resolution })); }
         catch (e) { err = e; if (ctx.cancelled() || !T2I.available()) break; await ctx.progress(st.items.length, a.count, `image ${i + 1} failed; retrying (${t})…`); await sleepUnless(backoff(t), () => ctx.cancelled()); }
       }
       if (ctx.cancelled()) break;
       if (!r) { st.errors.push(err?.message || String(err)); await ctx.save(); continue; }
-      const node = await Images.create(batch.id, r.blob, { prompt: a.prompt, template: a.template, negative: a.negative, seed: r.seed, guidance: a.guidance, resolution: a.resolution, source: 'generated' }, `img-${pad2(i + 1)}`);
+      const it = a.items?.[i];
+      const node = await Images.create(batch.id, r.blob, { prompt: it?.prompt ?? a.prompt, template: a.template, negative: a.negative, seed: r.seed, guidance: a.guidance, resolution: a.resolution, source: 'generated', ...(it?.picks?.length ? { picks: it.picks } : {}) }, `img-${pad2(i + 1)}`);
       st.items.push({ i, id: node.id }); st.items.sort((x, y) => x.i - y.i);
       await ctx.progress(st.items.length, a.count, `${st.items.length} of ${a.count} done`);
     }
@@ -1619,14 +1770,16 @@ async function runGeneration(opts, ctx) {
   const res = j.result || {}; const ids = (res.ids || j.state.items?.map(x => x.id) || []).filter(id => FS.get(id));
   if (j.status === 'error' && !ids.length) throw new Error(j.error || 'Image generation failed.');
   const batch = FS.get(j.state.batchId);
-  const lines = ids.map(id => { const n = FS.get(id); return `- ${n.name} (seed ${n.data.seed ?? '?'})`; });
+  const lines = ids.map(id => { const n = FS.get(id); return `- ${n.name} (seed ${n.data.seed ?? '?'})${n.data.picks?.length ? ': ' + Variants.picksLine(n.data.picks) : ''}`; });
   const notes = [];
   if (j.status === 'cancelled') notes.push('Stopped early by the user.');
   if (res.failed || (j.status === 'cancelled' && ids.length < j.args.count)) notes.push(`${j.args.count - ids.length} image(s) not generated${j.state.errors?.length ? ': ' + trunc(j.state.errors[0], 120) : ''}.`);
   if (j.args.unknown?.length) notes.push(`Unknown library references left as words: ${j.args.unknown.join(', ')}.`);
   if (j.args.used?.length) notes.push(`Expanded library entries: ${j.args.used.join(', ')}.`);
   if (j.args.styles?.length) notes.push(`Styles added: ${j.args.styles.join(', ')}.`);
-  return { summary: `Generated ${ids.length} image${ids.length === 1 ? '' : 's'} in ${batch ? P(batch.id) : '(batch deleted)'}:\n${lines.join('\n')}\nPrompt used: ${trunc(j.args.prompt, 500)}${notes.length ? '\n' + notes.join('\n') : ''}\n(The user can see the images in the chat.)`,
+  if (j.args.every && j.args.combos > j.args.count) notes.push(`${j.args.count} of ${j.args.combos} combinations, picked at random.`);
+  const used = j.args.items ? `Prompt written as (variants rolled per image, picks listed above): ${trunc(j.args.template, 500)}` : `Prompt used: ${trunc(j.args.prompt, 500)}`;
+  return { summary: `Generated ${ids.length} image${ids.length === 1 ? '' : 's'} in ${batch ? P(batch.id) : '(batch deleted)'}:\n${lines.join('\n')}\n${used}${notes.length ? '\n' + notes.join('\n') : ''}\n(The user can see the images in the chat.)`,
     open: batch?.id || null, data: { images: ids } };
 }
 function imageRefs(refs, ctx) {
@@ -1716,13 +1869,13 @@ defTool({ name: 'prompt.save', toolset: 'prompt', category: 'write', summary: 'S
     return { summary: `Saved recipe ${P(n.id)}.`, open: n.id };
   } });
 
-defTool({ name: 'image.generate', toolset: 'image', category: 'generate', summary: 'Generate images from a prompt (or a saved recipe path). [Name] library references are expanded. Saves a batch in generations/.',
-  args: [{ n: 'prompt', t: 'string', req: true }, { n: 'count', t: 'number' }, { n: 'seed', t: 'number' }, { n: 'negative', t: 'string' }, { n: 'guidance', t: 'number' }, { n: 'resolution', t: 'string' }, { n: 'styles', t: 'array' }],
-  describe: a => `${a.count || SETTINGS.imgCount}× ${trunc(a.prompt, 50)}`,
+defTool({ name: 'image.generate', toolset: 'image', category: 'generate', summary: 'Generate images from a prompt (or a saved recipe path). [Name] library references are expanded. {a|b|c} variants are picked per image, so one call gives varied images. every=true: one image per combination (max 16, count ignored). same_seed=true: one seed for all. Saves a batch in generations/.',
+  args: [{ n: 'prompt', t: 'string', req: true }, { n: 'count', t: 'number' }, { n: 'every', t: 'boolean' }, { n: 'same_seed', t: 'boolean' }, { n: 'seed', t: 'number' }, { n: 'negative', t: 'string' }, { n: 'guidance', t: 'number' }, { n: 'resolution', t: 'string' }, { n: 'styles', t: 'array' }],
+  describe: a => `${a.every ? 'every combination of' : (a.count || SETTINGS.imgCount) + '×'} ${trunc(a.prompt, 50)}`,
   async run(a, ctx) {
     const proj = ctxProject(ctx); if (!proj) throw new Error('No current project.');
     const src = promptArg(a.prompt, ctx); const r = src.node?.data || {};
-    return runGeneration({ projectId: proj.id, prompt: src.text, count: a.count, seed: a.seed ?? r.seed, negative: a.negative ?? r.negative, guidance: a.guidance ?? r.guidance, resolution: a.resolution || r.resolution, styles: a.styles }, ctx);
+    return runGeneration({ projectId: proj.id, prompt: src.text, count: a.count, every: a.every, sameSeed: a.same_seed, seed: a.seed ?? r.seed, negative: a.negative ?? r.negative, guidance: a.guidance ?? r.guidance, resolution: a.resolution || r.resolution, styles: a.styles }, ctx);
   } });
 defTool({ name: 'image.variants', toolset: 'image', category: 'generate', summary: 'Make variations of an image. mode "seed" = same prompt, new seeds; "reword" = rewrite the prompt (optional feedback) then generate.',
   args: [{ n: 'image', t: 'string', req: true }, { n: 'mode', t: 'string' }, { n: 'count', t: 'number' }, { n: 'feedback', t: 'string' }],
@@ -1731,9 +1884,9 @@ defTool({ name: 'image.variants', toolset: 'image', category: 'generate', summar
     const n = imageRefs([a.image], ctx)[0]; const d = n.data;
     if (!d.prompt) throw new Error(`${P(n.id)} has no prompt (it was uploaded).`);
     const projId = FS.projectOf(n.id)?.id || ctx.projectId;
-    let prompt = d.template || d.prompt;
-    if (String(a.mode || 'seed').toLowerCase().startsWith('re')) prompt = await PromptKit.refine(prompt, a.feedback || 'Write a variation: keep the subject, characters and style, but vary the composition, pose, camera angle and small details.');
-    return runGeneration({ projectId: projId, prompt, count: a.count || 4, seed: null, negative: d.negative, guidance: d.guidance, resolution: d.resolution }, { ...ctx, projectId: projId });
+    let prompt = d.template || d.prompt, locks = Variants.locksFromPicks(d.picks);
+    if (String(a.mode || 'seed').toLowerCase().startsWith('re')) { prompt = await PromptKit.refine(prompt, a.feedback || 'Write a variation: keep the subject, characters and style, but vary the composition, pose, camera angle and small details.'); locks = {}; }
+    return runGeneration({ projectId: projId, prompt, locks, count: a.count || 4, seed: null, negative: d.negative, guidance: d.guidance, resolution: d.resolution }, { ...ctx, projectId: projId });
   } });
 defTool({ name: 'image.save', toolset: 'image', category: 'write', summary: 'Copy images (e.g. from a generation batch, or "last") into a folder (default: the project\'s images/).',
   args: [{ n: 'images', t: 'array', req: true }, { n: 'folder', t: 'string' }],
@@ -2109,11 +2262,25 @@ JOB_KINDS.rp_simulate = async (job, ctx) => {
   return { docId: doc.id, evaluation, turns: st.lines.length, summary: `${st.lines.length} turns saved to ${P(doc.id)}.\n\n${trunc(evaluation, 500)}` };
 };
 
-defTool({ name: 'text.generate', toolset: 'writer', category: 'generate', summary: 'Generate free text from an instruction (optional start_with). With "into", the text is added to that document (created if missing).',
-  args: [{ n: 'instruction', t: 'string', req: true }, { n: 'start_with', t: 'string' }, { n: 'into', t: 'string' }],
-  describe: a => trunc(a.instruction, 50) + (a.into ? ' → ' + a.into : ''),
+defTool({ name: 'text.generate', toolset: 'writer', category: 'generate', summary: 'Generate free text from an instruction (optional start_with). count = how many texts (1-10); {a|b|c} variants in the instruction are picked per text (every=true: one per combination, max 16). With "into", the text is added to that document (created if missing).',
+  args: [{ n: 'instruction', t: 'string', req: true }, { n: 'count', t: 'number' }, { n: 'every', t: 'boolean' }, { n: 'start_with', t: 'string' }, { n: 'into', t: 'string' }],
+  describe: a => (a.count > 1 ? a.count + '× ' : '') + trunc(a.instruction, 50) + (a.into ? ' → ' + a.into : ''),
   async run(a, ctx) {
-    const r = await Writer.generate(a.instruction, { startWith: a.start_with || '', projectId: ctx.projectId });
+    const prep = /[{\[]/.test(a.instruction) ? Variants.prepare(a.instruction, ctx.projectId) : null;
+    const many = clamp(Math.floor(Number(a.count) || 1), 1, 10);
+    let r;
+    if (many > 1 || prep?.has) {
+      const plan = Variants.plan(prep || Variants.prepare(a.instruction, ctx.projectId), many, { every: !!a.every && prep?.groups.length > 0 });
+      const outs = [];
+      for (const ch of plan.choices) {
+        if (ctx.stopped && ctx.stopped()) break;
+        const v = prep ? Variants.render(prep, ch) : { text: a.instruction, picks: [] };
+        const g = await Writer.generate(v.text, { startWith: a.start_with || '', projectId: ctx.projectId });
+        outs.push({ text: g.text.trim(), picks: v.picks });
+      }
+      if (!outs.length) throw new Error('Stopped before any text was written.');
+      r = { text: outs.length === 1 ? outs[0].text : outs.map((o, i) => `${i + 1}.${o.picks.length ? ' (' + Variants.picksLine(o.picks) + ')' : ''}\n${o.text}`).join('\n\n') };
+    } else r = await Writer.generate(a.instruction, { startWith: a.start_with || '', projectId: ctx.projectId });
     if (!a.into) return { summary: trunc(r.text, 2500) };
     const res = FS.resolve(a.into, { projectId: ctx.projectId, type: 'doc' });
     if (res.node) { const n = res.node; await Writer.snapshot(n); const b = n.data.text || ''; await FS.update(n.id, { data: { text: b + (b && !b.endsWith('\n') ? '\n\n' : '') + r.text.trim() } }); return { summary: `Added ${r.text.length} chars to ${P(n.id)}:\n${trunc(r.text, 600)}`, open: n.id }; }
@@ -2572,6 +2739,14 @@ Rules:
 - To make an image from an idea, call prompt.compose first, then image.generate with the prompt it returns. If the user gives an exact prompt, generate it directly.
 - Library entries (characters, styles, places, variables) are referenced in prompts as [Name]; they are expanded automatically. library.list shows them.
 - "last" means the most recent generation batch, e.g. {"images": ["last"]}.
+
+# Variants (one call, many different images)
+- In a prompt, {a|b|c} picks one option for each image, so ONE image.generate call gives varied images. For "the character in different places/poses", write e.g. "[Kael] {standing proudly|sitting on a rock|running} in {a misty forest|a busy market|a desert at noon}." with count 4. Never call image.generate several times just to change one detail.
+- every=true makes one image per combination instead (max 16; count is ignored). same_seed=true uses one seed for all images, which keeps the look steadier.
+- {a|b^3} makes b three times as likely. {1-5} is a random number. {a} writes "a" or "an" to fit the next word.
+- A library variable with one value per line is a list: [POSES] picks one line per image, the same line everywhere in that prompt.
+- The result lists each image's picks. To keep a pick the user liked, write that option as plain text in the next prompt.
+- With prompt.compose, put the {…} blocks in the idea; they are kept. text.generate takes count and the same syntax for varied texts.
 - The user sees generated images in the chat. You cannot see them unless you use a vision tool.
 
 # Attachments and vision
@@ -2857,7 +3032,7 @@ const Engine = {
     if (step.parseError || step.args === null) return fail(`${step.parseError || 'Invalid arguments.'} Usage: ${toolSig(tool)}`);
     let args;
     try { args = coerceArgs(tool, step.args); } catch (e) { return fail(e.message); }
-    const ctx = { session, projectId: FS.projectOf(session.id)?.id || null, actor: 'assistant', onJob: id => { step.jobId = id; save(); } };
+    const ctx = { session, projectId: FS.projectOf(session.id)?.id || null, actor: 'assistant', stopped: () => !!run.stopped, onJob: id => { step.jobId = id; save(); } };
     try { step.desc = tool.describe ? tool.describe(args, ctx) : ''; } catch (e) { step.desc = ''; }
     const policy = Perm.policy(tool.category, session);
     if (policy === 'deny') return fail('This action is not allowed in this session.');
@@ -3031,6 +3206,7 @@ const DIAG_CASES = [
   { name: 'Delete with a list arg', user: 'Delete /Demo/docs/old notes please.', expect: p => findTool(p.call?.name)?.name === 'fs.delete' && !!p.call.args },
   { name: 'Make an image', user: 'Make me an image of a fire queen on an obsidian throne.', expect: p => ['prompt.compose', 'image.generate'].includes(findTool(p.call?.name)?.name) && !!p.call.args },
   { name: 'Generate after compose', user: 'Make me an image of a fire queen on an obsidian throne.', prior: '<call>prompt.compose {"idea": "a fire queen on an obsidian throne"}</call>\n<result tool="prompt.compose">Prompt:\nA detailed digital painting. A regal queen with flowing red hair and a crown of flames sits on a jagged obsidian throne. It\'s a world-class masterpiece.</result>', expect: p => findTool(p.call?.name)?.name === 'image.generate' && /queen/i.test(JSON.stringify(p.call.args || '')) },
+  { name: 'Varied batch in one call', user: 'Generate 4 images of a red fox, each in a different place: a snowy forest, a beach, a city rooftop and a desert. One batch please, use that as the prompt directly.', expect: p => { const n = findTool(p.call?.name)?.name; const t = JSON.stringify(p.call?.args || ''); return (n === 'image.generate' || n === 'prompt.compose') && /\{[^{}]*\|[^{}]*\}/.test(t); } },
   { name: 'Save a character', user: 'Save a character called Kael: a tall elf with silver hair and green eyes.', expect: p => findTool(p.call?.name)?.name === 'library.save' && /kael/i.test(JSON.stringify(p.call.args || '')) },
   { name: 'Tag the last batch', user: 'Rate the last batch 4 stars.', expect: p => findTool(p.call?.name)?.name === 'image.update' && /last/i.test(JSON.stringify(p.call.args || '')) },
   { name: 'Tag a folder', user: 'Can you tag the images in the throne room folder?', expect: p => ['gallery.auto_tag', 'vision.tag'].includes(findTool(p.call?.name)?.name) && /throne/i.test(JSON.stringify(p.call.args || '')) },
@@ -4276,7 +4452,8 @@ function anyProjectId(prefer) {
   return fromStack?.id || FS.projects()[0]?.id || null;
 }
 function studioDraft(p) {
-  const d = { prompt: '', negative: '', seed: '', guidance: SETTINGS.imgGuidance, resolution: SETTINGS.imgResolution, count: SETTINGS.imgCount, styles: [], ...(p.data.studio || {}) };
+  const d = { prompt: '', negative: '', seed: '', guidance: SETTINGS.imgGuidance, resolution: SETTINGS.imgResolution, count: SETTINGS.imgCount, styles: [], every: false, locks: {}, sameSeed: false, ...(p.data.studio || {}) };
+  if (!d.locks || typeof d.locks !== 'object') d.locks = {};
   d.styles = (d.styles || []).filter(nm => Bible.find(nm, p.id)?.type === 'style');
   return d;
 }
@@ -4287,7 +4464,7 @@ async function openStudio(projectId, patch, { generate } = {}) {
   UI.go({ screen: 'studio', id: pid, autoGenerate: !!generate });
 }
 function recipeToDraft(d) {
-  const out = { prompt: d.template || d.prompt || '', negative: d.negative || '' };
+  const out = { prompt: d.template || d.prompt || '', negative: d.negative || '', locks: Variants.locksFromPicks(d.picks), every: false };
   if (d.seed != null && d.seed !== '') out.seed = d.seed;
   if (d.guidance) out.guidance = d.guidance;
   if (d.resolution) out.resolution = d.resolution;
@@ -4298,7 +4475,7 @@ function checkModal(prompt, negative, projectId) {
   Modal.open({ title: 'Prompt check', body: h('div', null,
     h('div', { class: 'hint' }, `About ${c.tokens} of 512 tokens (estimate).`),
     c.issues.map(([k, t]) => h('div', { class: 'issue ' + k }, (k === 'ok' ? '✓ ' : k === 'err' ? '✗ ' : '! ') + t)),
-    c.used.length ? h('div', null, h('div', { class: 'label' }, 'Prompt sent to the model (library entries expanded)'), h('div', { class: 'mono-pre hint' }, c.expanded)) : null) });
+    c.used.length || c.variants ? h('div', null, h('div', { class: 'label' }, c.variants ? 'One example of the prompt sent to the model' : 'Prompt sent to the model (library entries expanded)'), h('div', { class: 'mono-pre hint' }, c.expanded)) : null) });
 }
 function bibleInsertMenu(projectId, onPick) {
   const es = Bible.entries(projectId);
@@ -4328,7 +4505,9 @@ SCREENS.studio = {
   title(v) { return { t1: 'Image studio', t2: FS.get(v.id).name }; },
   context(v) {
     const p = FS.get(v.id); const d = studioDraft(p); const lb = Images.lastBatch(p.id);
-    return `Image studio of ${P(p.id)}; prompt draft: "${trunc(d.prompt, 400)}"${d.negative ? '; has a negative prompt' : ''}; ${d.count}× ${d.resolution}, guidance ${d.guidance}, seed ${d.seed === '' || d.seed == null ? 'random' : d.seed}${d.styles.length ? '; styles: ' + d.styles.join(', ') : ''}${lb ? '; last batch: ' + P(lb.id) : ''}`;
+    const pr = Variants.prepare(d.prompt, p.id);
+    const vinfo = pr.groups.length ? `; variants: ${pr.groups.length} group(s), ${Variants.combos(pr, d.locks)} combination(s), ${d.every ? 'every combination' : 'random per image'}${pr.groups.some(g => Variants.isLocked(g, d.locks)) ? ', some locked' : ''}` : '';
+    return `Image studio of ${P(p.id)}; prompt draft: "${trunc(d.prompt, 400)}"${vinfo}${d.negative ? '; has a negative prompt' : ''}; ${d.count}× ${d.resolution}, guidance ${d.guidance}, seed ${d.seed === '' || d.seed == null ? 'random' : d.seed}${d.styles.length ? '; styles: ' + d.styles.join(', ') : ''}${lb ? '; last batch: ' + P(lb.id) : ''}`;
   },
   more(v) { return [{ icon: '▦', label: 'Gallery', onClick: () => UI.go({ screen: 'gallery', id: v.id }) }, { icon: 'book', label: 'Library', onClick: () => UI.go({ screen: 'biblelist', id: v.id }) }, { icon: '▸', label: 'Generations folder', onClick: async () => openNode((await Projects.folder(v.id, 'generations')).id) }]; },
   render(v, main) {
@@ -4336,10 +4515,13 @@ SCREENS.studio = {
     const save = debounce(async () => { await FS.update(p.id, { data: { studio: { ...d } } }); UI.lastContext = SCREENS.studio.context(v); }, 500);
     const idea = h('textarea', { rows: 2, placeholder: 'Rough idea, e.g. "Kael in a misty forest at dawn, painterly"' });
     const composeBtn = h('button', null, 'Write prompt');
-    const pta = h('textarea', { rows: 7, value: d.prompt, placeholder: 'Prompt… write [Name] to use a library entry' });
+    const pta = h('textarea', { rows: 7, value: d.prompt, placeholder: 'Prompt… [Name] uses a library entry, {a|b|c} picks one option per image' });
     const meter = h('span', { class: 'dim', style: { fontSize: '11px' } });
-    const updMeter = () => { meter.textContent = `~${t5Tokens(Bible.expand(pta.value, p.id).text)}/512 tokens`; };
-    pta.addEventListener('input', () => { d.prompt = pta.value; updMeter(); save(); });
+    let prep = Variants.prepare(d.prompt, p.id);
+    const updMeter = () => { meter.textContent = `~${t5Tokens(Variants.render(prep, {}, { longest: true }).text)}/512 tokens`; };
+    const genCount = () => d.every && prep.groups.length ? Math.min(Variants.combos(prep, d.locks), MAX_COMBOS) : d.count;
+    const reprep = debounce(() => { prep = Variants.prepare(pta.value, p.id); rollOut.innerHTML = ''; updMeter(); drawVariants(); drawResults(); }, 300);
+    pta.addEventListener('input', () => { d.prompt = pta.value; reprep(); save(); });
     let undo = null;
     const undoBtn = h('button', { class: 'small', style: { display: 'none' }, onclick: () => { if (undo == null) return; pta.value = undo; undo = null; undoBtn.style.display = 'none'; pta.dispatchEvent(new Event('input')); } }, 'Undo');
     const setPrompt = t => { undo = pta.value; undoBtn.style.display = ''; pta.value = t; pta.dispatchEvent(new Event('input')); };
@@ -4355,6 +4537,40 @@ SCREENS.studio = {
         ...recipesOf(p.id).slice(0, 30).map(r => ({ icon: '❝', label: `Load: ${r.name}${FS.projectOf(r.id) ? '' : ' (shared)'}`, onClick: () => { Object.assign(d, recipeToDraft(r.data)); save.flush(); UI.render(); } })),
       ]) }, 'Recipes'),
       h('button', { class: 'small', onclick: () => copyText(pta.value) }, 'Copy'), undoBtn, h('span', { class: 'spacer' }), meter);
+    const vbox = h('div', { class: 'vbox' }); const rollOut = h('div');
+    const setLock = (g, idx) => {
+      if (!idx.length || idx.length === g.opts.length) delete d.locks[g.key]; else d.locks[g.key] = idx.map(i => g.opts[i]);
+      d.locks = { ...d.locks }; save(); drawVariants(); drawResults();
+    };
+    const roll = () => {
+      rollOut.innerHTML = '';
+      const pl = Variants.plan(prep, 3, { every: false, locks: d.locks });
+      rollOut.append(...pl.choices.map((ch, k) => { const r = Variants.render(prep, ch, { locks: d.locks }); return h('div', { class: 'vroll' }, h('div', { class: 'dim' }, `Example ${k + 1}${r.picks.length ? ' · ' + Variants.picksLine(r.picks) : ''}`), h('div', { class: 'mono-pre' }, trunc(r.text, 700))); }),
+        h('div', { class: 'row', style: { marginTop: '6px' } }, h('button', { class: 'small', onclick: roll }, 'Roll again'), h('button', { class: 'small', onclick: () => { rollOut.innerHTML = ''; } }, 'Hide')));
+    };
+    const drawVariants = () => {
+      vbox.innerHTML = ''; vbox.style.display = prep.has ? '' : 'none';
+      if (!prep.has) return;
+      const total = Variants.combos(prep, d.locks);
+      vbox.append(h('div', { class: 'vhead' }, icon('braces'), h('span', { class: 'grow' }, 'Variants'),
+        h('span', { class: 'dim' }, prep.groups.length ? `${total} combination${total === 1 ? '' : 's'}` : 'random numbers'), h('button', { class: 'small', onclick: roll }, 'Roll')));
+      if (prep.groups.length) {
+        vbox.append(seg([[false, 'Random per image'], [true, 'Every combination']], !!d.every, val => { d.every = val; save(); drawVariants(); drawResults(); }),
+          h('div', { class: 'hint', style: { marginTop: '6px' } }, d.every
+            ? (total > MAX_COMBOS ? `${MAX_COMBOS} of the ${total} combinations, picked at random (the most per batch is ${MAX_COMBOS}).` : `${total} image${total === 1 ? '' : 's'}, one per combination (Count is ignored).`)
+            : 'Each image gets its own picks, spread out so the batch varies. Tap options to keep only those.'));
+        for (const g of prep.groups) {
+          const allowed = Variants.allowed(g, d.locks), locked = allowed.length < g.opts.length;
+          vbox.append(h('div', { class: 'vgroup' },
+            h('div', { class: 'vlabel' }, h('span', { class: 'mono' }, g.label), locked ? h('button', { class: 'small', onclick: () => setLock(g, []) }, 'Unlock') : h('span', null, 'any')),
+            h('div', { class: 'row wrap' }, g.opts.map((o, i) => {
+              const on = locked && allowed.includes(i);
+              return h('span', { class: 'chip' + (on ? ' on' : ''), role: 'button', 'aria-pressed': on ? 'true' : 'false', onclick: () => setLock(g, locked ? (on ? allowed.filter(x => x !== i) : [...allowed, i]) : [i]) }, (on ? '✓ ' : '') + (trunc(o, 48) || '(empty)'));
+            }))));
+        }
+      }
+      vbox.append(rollOut);
+    };
     const styleRow = h('div', { class: 'row wrap', style: { marginTop: '8px' } });
     const drawStyles = () => {
       styleRow.innerHTML = ''; const styles = Bible.entries(p.id, 'style');
@@ -4370,13 +4586,15 @@ SCREENS.studio = {
     const guid = h('input', { type: 'number', min: 1, max: 30, step: 0.5, value: d.guidance, style: { width: '6em' } });
     guid.addEventListener('change', () => { d.guidance = clamp(Number(guid.value) || SETTINGS.imgGuidance || 30, 1, 30); guid.value = d.guidance; save(); });
     const lastSeed = () => { const lb = Images.lastBatch(p.id); const n = lb && Images.inFolder(lb.id)[0]; return n?.data?.seed; };
-    const setBox = h('details', { class: 'box' }, h('summary', null, `Settings · ${d.count}× ${d.resolution} · guidance ${d.guidance} · seed ${d.seed === '' || d.seed == null ? 'random' : d.seed}`),
+    const setBox = h('details', { class: 'box' }, h('summary', null, `Settings · ${d.count}× ${d.resolution} · guidance ${d.guidance} · seed ${d.seed === '' || d.seed == null ? 'random' : d.seed}${d.sameSeed ? ' (same)' : ''}`),
       h('div', { class: 'in' },
         h('div', { class: 'label' }, 'Count'), seg(COUNTS.map(c => [c, String(c)]), d.count, val => { d.count = val; save(); }),
         h('div', { class: 'label' }, 'Resolution'), seg(RESOLUTIONS.map(r => [r, r.replace('x', '×')]), d.resolution, val => { d.resolution = val; save(); }),
         h('div', { class: 'label' }, 'Seed'), h('div', { class: 'row wrap' }, seed, h('button', { class: 'small', onclick: () => { seed.value = ''; seed.dispatchEvent(new Event('input')); } }, 'Random'),
           h('button', { class: 'small', onclick: () => { const s = lastSeed(); if (s == null) return toast('No previous seed.'); seed.value = s; seed.dispatchEvent(new Event('input')); } }, 'Last seed')),
-        h('div', { class: 'hint' }, 'A fixed seed with the same prompt gives a similar image. With a count above 1, seeds go up by one per image.'),
+        h('div', { class: 'hint' }, 'A fixed seed with the same prompt gives a similar image.'),
+        h('div', { class: 'label' }, 'Seed per image'), seg([[false, 'Goes up by one'], [true, 'Same for all']], !!d.sameSeed, val => { d.sameSeed = val; save(); }),
+        h('div', { class: 'hint' }, 'Same for all keeps the look steadier when only the variants change (with no seed set, one is picked for the batch).'),
         h('div', { class: 'label' }, 'Guidance'), h('div', { class: 'row' }, guid, h('span', { class: 'hint' }, '1–30 · higher follows the prompt more closely (default ' + SETTINGS.imgGuidance + ')')),
         h('div', { class: 'label' }, 'Negative prompt'), neg,
         h('div', { class: 'row wrap', style: { marginTop: '6px' } }, h('button', { class: 'small', onclick: () => { neg.value = STANDARD_NEGATIVE; neg.dispatchEvent(new Event('input')); } }, 'Standard negative'), h('button', { class: 'small', onclick: () => { neg.value = ''; neg.dispatchEvent(new Event('input')); } }, 'Clear'))));
@@ -4393,7 +4611,7 @@ SCREENS.studio = {
     genBtn.onclick = doGenerate;
     const drawResults = () => {
       const job = generationJobs(p.id)[0]; const run = job && job.status === 'running';
-      genBtn.textContent = run ? 'Stop' : `Generate ${d.count}`; genBtn.className = run ? 'danger' : 'primary';
+      genBtn.textContent = run ? 'Stop' : `Generate ${genCount()}`; genBtn.className = run ? 'danger' : 'primary';
       results.innerHTML = '';
       if (run) {
         const items = (job.state.items || []).map(x => x.id).filter(id => FS.get(id));
@@ -4416,10 +4634,10 @@ SCREENS.studio = {
     const lis = j => { if (!j || (j.kind === 'generate' && j.args?.projectId === p.id)) drawResults(); };
     Jobs.listeners.add(lis);
     UI.cleanup = () => { Jobs.listeners.delete(lis); save.flush(); };
-    updMeter(); drawResults();
+    updMeter(); drawVariants(); drawResults();
     screenWrap(main,
       h('details', { class: 'box', open: !d.prompt }, h('summary', null, 'Idea → prompt (AI writes it)'), h('div', { class: 'in' }, idea, h('div', { class: 'row', style: { marginTop: '6px' } }, composeBtn, h('span', { class: 'hint' }, 'Library entries named in the idea are used.')))),
-      h('div', { class: 'label' }, 'Prompt'), pta, tools, styleRow, setBox,
+      h('div', { class: 'label' }, 'Prompt'), pta, tools, vbox, styleRow, setBox,
       h('div', { class: 'row', style: { marginTop: '6px' } }, genBtn, h('button', { style: { minHeight: '44px' }, onclick: () => askAssistant(p.id, SCREENS.studio.context(v)) }, 'Ask assistant')),
       results);
     if (v.autoGenerate) { v.autoGenerate = false; setTimeout(doGenerate, 50); }
@@ -4533,11 +4751,25 @@ SCREENS.image = {
       h('button', { onclick: () => askAssistant(proj?.id, SCREENS.image.context(v), [n.id]) }, 'Ask assistant'),
       h('button', { onclick: () => visionMenu(n) }, 'AI…'),
       h('button', { class: 'danger', onclick: async () => { const next = list[i + 1] || list[i - 1]; await FS.trash(n.id); toast('Moved to Trash'); if (next) { UI.view = { screen: 'image', id: next }; UI.render(); } else UI.back(); } }, 'Delete'));
+    const keep = new Set((d.picks || []).map(pk => pk.key));
+    const pickBox = d.picks?.length ? h('div', { class: 'vbox' },
+      h('div', { class: 'vhead' }, icon('braces'), h('span', { class: 'grow' }, 'Variant picks')),
+      h('div', { class: 'hint', style: { marginBottom: '8px' } }, 'Ticked picks stay the same; untick the ones to change.'),
+      h('div', { class: 'row wrap' }, d.picks.map(pk => {
+        const txt = (pk.key.startsWith('v:') ? pk.label + ' ' : '') + trunc(pk.value, 48);
+        const el = h('span', { class: 'chip on', role: 'button', 'aria-pressed': 'true' }, '✓ ' + txt);
+        el.onclick = () => { const on = !keep.has(pk.key); if (on) keep.add(pk.key); else keep.delete(pk.key); el.className = 'chip' + (on ? ' on' : ''); el.setAttribute('aria-pressed', String(on)); el.textContent = (on ? '✓ ' : '') + txt; };
+        return el;
+      })),
+      h('div', { class: 'row wrap', style: { marginTop: '8px' } },
+        h('button', { class: 'primary', onclick: () => openStudio(proj?.id, { ...recipeToDraft(d), locks: Variants.locksFromPicks(d.picks.filter(pk => keep.has(pk.key))), seed: '' }, { generate: true }) }, 'Generate with these'),
+        h('button', { onclick: () => openStudio(proj?.id, { ...recipeToDraft(d), locks: Variants.locksFromPicks(d.picks.filter(pk => keep.has(pk.key))) }) }, 'Open in studio'))) : null;
     const info = h('details', { class: 'box' }, h('summary', null, d.prompt ? 'Prompt & settings' : 'Details'), h('div', { class: 'in' },
       d.prompt ? h('div', { class: 'mono-pre', style: { fontSize: '12px', lineHeight: 1.45 } }, d.prompt) : h('div', { class: 'hint' }, d.source === 'upload' ? 'Uploaded image' + (d.originalName ? ` (${d.originalName})` : '') : 'No prompt stored.'),
       d.prompt ? h('div', { class: 'row', style: { marginTop: '6px' } }, h('button', { class: 'small', onclick: () => copyText(d.prompt) }, 'Copy prompt'), h('button', { class: 'small', onclick: () => savePromptFlow(proj?.id, recipeToDraft(d)) }, 'Save as recipe')) : null,
       h('table', { class: 'kv', style: { marginTop: '8px' } },
         d.template && d.template !== d.prompt ? h('tr', null, h('td', null, 'Written as'), h('td', null, d.template)) : null,
+        d.picks?.length ? h('tr', null, h('td', null, 'Variants'), h('td', null, d.picks.map(pk => `${pk.label} = ${pk.value}`).join('\n'))) : null,
         d.negative ? h('tr', null, h('td', null, 'Negative'), h('td', null, trunc(d.negative, 300))) : null,
         d.seed != null ? h('tr', null, h('td', null, 'Seed'), h('td', null, String(d.seed))) : null,
         d.guidance ? h('tr', null, h('td', null, 'Guidance'), h('td', null, String(d.guidance))) : null,
@@ -4545,7 +4777,7 @@ SCREENS.image = {
         h('tr', null, h('td', null, 'Created'), h('td', null, new Date(n.created).toLocaleString())))));
     screenWrap(main, img, nav,
       h('div', { class: 'row' }, stars(d.rating, async r => { await FS.update(n.id, { data: { rating: r } }); }), h('span', { class: 'spacer' }), notes.st),
-      h('div', { style: { marginTop: '6px' } }, tags), h('div', { style: { marginTop: '6px' } }, notes.ta), acts, info);
+      h('div', { style: { marginTop: '6px' } }, tags), h('div', { style: { marginTop: '6px' } }, notes.ta), acts, pickBox, info);
   },
 };
 
@@ -4618,12 +4850,13 @@ SCREENS.bible = {
     if (FS.inTrash(n.id)) { screenWrap(main, h('div', { class: 'card' }, 'This entry is in Trash.', h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { onclick: () => itemMenu(n) }, 'Restore…')))); return; }
     const name = h('input', { type: 'text', value: n.name, onchange: async () => { await FS.update(n.id, { name: name.value }); name.value = n.name; UI.refreshChrome(); ref.textContent = `[${n.name}]`; } });
     const ref = h('code', null, `[${n.name}]`);
-    const main1 = autosaveTextarea(n.data[BIBLE_FIELD[kind]] || '', async t => { await FS.update(n.id, { data: { [BIBLE_FIELD[kind]]: t } }); }, kind === 'variable' ? 2 : 6,
-      kind === 'character' ? 'Visible features only: build, face, hair, eyes, skin, clothing, colours, accessories…' : kind === 'style' ? 'e.g. A loose watercolour painting with soft bleeding edges and muted earth tones.' : '');
+    const main1 = autosaveTextarea(n.data[BIBLE_FIELD[kind]] || '', async t => { await FS.update(n.id, { data: { [BIBLE_FIELD[kind]]: t } }); }, kind === 'variable' ? 4 : 6,
+      kind === 'character' ? 'Visible features only: build, face, hair, eyes, skin, clothing, colours, accessories…' : kind === 'style' ? 'e.g. A loose watercolour painting with soft bleeding edges and muted earth tones.' : kind === 'variable' ? 'One value, or one option per line:\nstanding proudly\nsitting on a rock\nrunning through rain' : '');
     const pers = kind === 'character' ? autosaveTextarea(n.data.personality || '', async t => { await FS.update(n.id, { data: { personality: t } }); }, 4, 'Personality, voice, background (for writing and roleplay)') : null;
     const notes = autosaveTextarea(n.data.notes || '', async t => { await FS.update(n.id, { data: { notes: t } }); }, 2, 'Notes');
     screenWrap(main, field('Name', name), h('div', { class: 'hint' }, 'Use in prompts as ', ref),
       h('div', { class: 'row' }, h('div', { class: 'label grow' }, BIBLE_FIELD_LABEL[kind]), main1.st), main1.ta,
+      kind === 'variable' ? h('div', { class: 'hint' }, 'One value per line makes a list: each image picks one line (add ^2 at the end of a line to make it twice as likely). {a|b|c} works inside values too.') : null,
       kind === 'style' ? field('Position', seg([['end', 'End of prompt'], ['start', 'Start of prompt']], n.data.position || 'end', async val => { await FS.update(n.id, { data: { position: val } }); }), 'Where the text goes when this style is switched on in the Image studio.') : null,
       pers ? h('div', null, h('div', { class: 'row' }, h('div', { class: 'label grow' }, 'Personality & voice'), pers.st), pers.ta) : null,
       h('div', { class: 'label' }, 'Notes'), notes.ta,
