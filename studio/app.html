@@ -238,7 +238,7 @@ details.box > .in { padding: 0 14px 14px; }
 .cpanel .say { position: absolute; right: 2px; bottom: 0; font-size: 12px; }
 ::-webkit-scrollbar { width: 6px; height: 6px; } ::-webkit-scrollbar-thumb { background: #4a4a4d; border-radius: 3px; } ::-webkit-scrollbar-track { background: transparent; }
 </style>
-<meta name="publish-note" content="v0.6.8: attach up to 20 images per message">
+<meta name="publish-note" content="v0.6.9: attachments as paths, chat history search">
 </head>
 <body>
 <div id="app">
@@ -258,7 +258,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.6.8';
+const APP_VERSION = '0.6.9';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1137,6 +1137,41 @@ defTool({ name: 'session.list', toolset: 'workspace', category: 'read', summary:
 defTool({ name: 'session.read', toolset: 'workspace', category: 'read', summary: 'Read another chat session: its summary and last messages.',
   args: [{ n: 'session', t: 'string', req: true }, { n: 'last', t: 'number' }], describe: a => a.session,
   async run(a, ctx) { const s = resolveCtx(a.session, ctx, { type: 'session' }); return { summary: await sessionDigest(s, clamp(a.last || 10, 1, 40)), open: s.id }; } });
+const SEARCH_STOP = new Set('the and for you that this with was are but not what when where who how did does have has had from about into your our their them they then than there were been being can could would should will just like some any all one its it\'s'.split(' '));
+async function chatHistory(a, ctx) {
+  const s = a.session ? resolveCtx(a.session, ctx, { type: 'session' }) : ctx.session; if (!s) throw new Error('No chat session here: pass "session".');
+  await Chat.load(s.id);
+  const path = Chat.activePath(s); const live = new Set(path.filter(m => m.status === 'running').flatMap(m => [m.id, m.parentId]));
+  return { s, all: path.map((m, k) => ({ no: k + 1, m })).filter(x => !live.has(x.m.id)) };
+}
+const msgWho = m => m.role === 'user' ? 'User' : 'Assistant';
+defTool({ name: 'chat.search', toolset: 'workspace', category: 'read', summary: 'Search the whole of this chat, including old messages that were summarised away (or another chat with "session"). Returns numbered matches; read one with chat.read.',
+  args: [{ n: 'query', t: 'string', req: true }, { n: 'session', t: 'string' }], describe: a => a.query + (a.session ? ' in ' + a.session : ''),
+  async run(a, ctx) {
+    const { s, all } = await chatHistory(a, ctx);
+    const q = String(a.query).toLowerCase().trim(); const words = [...new Set(q.split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !SEARCH_STOP.has(w)))];
+    const need = q.length && !words.length ? 0 : Math.max(1, Math.ceil(words.length / 2));
+    const hits = [];
+    for (const x of all) {
+      const text = x.m.role === 'user' ? x.m.text + attachLine(x.m) : renderStepsForModel(x.m.steps || [], true); const low = text.toLowerCase();
+      const phrase = q.length > 2 && low.includes(q); const found = words.filter(w => low.includes(w));
+      if (!phrase && (!found.length || found.length < need)) continue;
+      const at = phrase ? low.indexOf(q) : Math.min(...found.map(w => low.indexOf(w)));
+      hits.push({ ...x, score: (phrase ? 10 : 0) + found.length, snip: (at > 100 ? '…' : '') + text.slice(Math.max(0, at - 100), at + 220).replace(/\s+/g, ' ').trim() + (at + 220 < text.length ? '…' : '') });
+    }
+    const top = hits.sort((p, q2) => q2.score - p.score || q2.no - p.no).slice(0, 8).sort((p, q2) => p.no - q2.no);
+    if (!top.length) return { summary: `No match for "${a.query}" in ${P(s.id)} (${all.length} messages). Try other words.` };
+    return { summary: `${hits.length} match${hits.length > 1 ? 'es' : ''} for "${a.query}" in ${P(s.id)} (${all.length} messages)${hits.length > top.length ? `, best ${top.length} shown` : ''}. Read around one with chat.read {"from": N}.\n` + top.map(x => `#${x.no} ${msgWho(x.m)} (${fmtAgo(x.m.created)}): ${x.snip}`).join('\n') };
+  } });
+defTool({ name: 'chat.read', toolset: 'workspace', category: 'read', summary: 'Read messages of this chat by number, in full (from chat.search), e.g. {"from": 120, "to": 124}. Max 12 at a time.',
+  args: [{ n: 'from', t: 'number', req: true }, { n: 'to', t: 'number' }, { n: 'session', t: 'string' }], describe: a => `#${a.from}${a.to ? '-' + a.to : ''}` + (a.session ? ' in ' + a.session : ''),
+  async run(a, ctx) {
+    const { s, all } = await chatHistory(a, ctx);
+    const from = clamp(Math.round(a.from), 1, Math.max(1, all.length)); const to = clamp(Math.round(a.to || from + 3), from, Math.min(all.length, from + 11));
+    let budget = 9000; const out = [];
+    for (const x of all.filter(x => x.no >= from && x.no <= to)) { const t = trunc(renderMsgForModel(x.m, false), Math.min(3000, budget)); if (budget <= 0) break; budget -= t.length; out.push(`#${x.no} (${fmtAgo(x.m.created)}) ${t}`); }
+    return { summary: `${P(s.id)}, messages ${from}-${from + out.length - 1} of ${all.length}:\n\n${out.join('\n\n')}` };
+  } });
 defTool({ name: 'session.create', toolset: 'workspace', category: 'write', summary: 'Create a new chat session (the user can open it).',
   args: [{ n: 'project', t: 'string' }, { n: 'title', t: 'string' }, { n: 'profile', t: 'string' }], describe: a => a.title || 'new session',
   async run(a, ctx) {
@@ -2534,10 +2569,15 @@ Rules:
 - "last" means the most recent generation batch, e.g. {"images": ["last"]}.
 - The user sees generated images in the chat. You cannot see them unless you use a vision tool.
 
-# Vision
-- An image the user attaches to their current message is shown to you right after it: look at it and answer directly.
-- To look at any other image, call vision.describe, vision.critique or vision.to_prompt (one image per call).
+# Attachments and vision
+- Files the user attaches are listed as numbered paths under "Attached files". You have NOT seen them: only the paths are given.
+- Open only what the user asks about or what the task needs. "The third image" means number 3 in that list.
+- To look at an image call vision.describe (one image per call; pass a question to focus it). vision.critique and vision.to_prompt also look at one image.
+- To read an attached document call fs.read with its path.
 - For many images use gallery.auto_tag or gallery.rate: they look at every image in a background job.
+
+# Chat history
+- Older messages are replaced by a summary, but the full chat is still stored. If the user refers to something said earlier that you can't see, or the summary is vague about it, call chat.search with a few key words, then chat.read the numbered messages it finds. Never guess what was said.
 
 # Writing
 - To add to an existing document call doc.continue; to change it call doc.rewrite (the whole document, or one exact passage). They write into the file; doc.undo reverts the last AI change.
@@ -2585,7 +2625,10 @@ function renderStepsForModel(steps, compact) {
   return out.join('\n');
 }
 const IMAGE_MARK = '\u0000IMAGE\u0000';
-function attachLine(m) { const ps = (m.images || []).map(id => FS.get(id) ? P(id) : '(deleted image)'); return ps.length ? `\n[Attached image${ps.length > 1 ? 's' : ''}: ${ps.join(', ')}]` : ''; }
+function attachLine(m) {
+  const ps = (m.images || []).map((id, i) => { const n = FS.get(id); return `${i + 1}. ${n ? `${P(id)} (${n.type === 'image' ? 'image' : TYPE_LABEL[n.type] || n.type})` : '(deleted)'}`; });
+  return ps.length ? `\n[Attached files, paths only, not opened yet:\n${ps.join('\n')}]` : '';
+}
 function renderMsgForModel(m, compact) {
   if (m.role === 'user') return `User: ${m.text}${m.context ? `\n[Attached context: ${compact ? trunc(m.context, 300) : m.context}]` : ''}${attachLine(m)}`;
   const body = renderStepsForModel(m.steps, compact);
@@ -2622,8 +2665,7 @@ async function buildContext(session, amsg, { onActivity } = {}) {
   const current = history.length && history[history.length - 1].role === 'user' ? history.pop() : null;
   const pinned = history.filter(m => m.pinned);
   parts.pinned = pinned.length ? '# Pinned messages\n' + pinned.map(m => renderMsgForModel(m, true)).join('\n') : '';
-  const firstImg = current?.images?.map(id => FS.get(id)).find(n => n && n.type === 'image');
-  parts.turn = '# Current turn\n' + (current ? renderMsgForModel(current, false) : '') + (firstImg ? `\n(The attached image ${P(firstImg.id)} is shown here:)\n${IMAGE_MARK}` : '') + '\nAssistant: ' + renderStepsForModel(amsg.steps.filter(s => !s.live), false);
+  parts.turn = '# Current turn\n' + (current ? renderMsgForModel(current, false) : '') + '\nAssistant: ' + renderStepsForModel(amsg.steps.filter(s => !s.live), false);
   parts.closing = 'Continue the assistant\'s turn now: either write ONE <call>…</call>, or write the final reply to the user.';
   const fixedTokens = () => tokens([parts.rules, parts.tools, parts.instructions, parts.workspace, parts.pinned, parts.turn, parts.closing].join('\n\n'));
 
@@ -2655,13 +2697,13 @@ async function buildContext(session, amsg, { onActivity } = {}) {
     }
   }
   const recent = f.msgs.slice(f.firstIncluded);
-  parts.summary = sum ? `# Summary of earlier conversation (${sum.count} messages)\n${sum.text}` : '';
+  parts.summary = sum ? `# Summary of earlier conversation (messages 1-${sum.index + 1}; their full text is still stored: chat.search finds it, chat.read shows it)\n${sum.text}` : '';
   parts.history = recent.length ? '# Conversation\n' + recent.map(m => renderMsgForModel(m, true)).filter(Boolean).join('\n') : '';
   const order = ['rules', 'tools', 'instructions', 'workspace', 'pinned', 'summary', 'history', 'turn', 'closing'];
   const instruction = order.map(k => parts[k]).filter(Boolean).join('\n\n');
   const stats = {}; for (const k of order) stats[k] = parts[k] ? tokens(parts[k]) : 0;
   stats.total = tokens(instruction); stats.budget = budget; stats.droppedForSummary = f.firstIncluded;
-  return { instruction, stats, image: firstImg || null };
+  return { instruction, stats, image: null };
 }
 async function summarise(prev, msgs) {
   const convo = msgs.map(m => renderMsgForModel(m, true)).filter(Boolean).join('\n');
@@ -2994,7 +3036,9 @@ const DIAG_CASES = [
   { name: 'Make a comic', user: 'Make a 2-page comic called "Night Shift" about Kael guarding a city gate at night.', expect: p => ['comic.create', 'comic.plan'].includes(findTool(p.call?.name)?.name) && /night shift/i.test(JSON.stringify(p.call.args || '')) },
   { name: 'Plan after create', user: 'Make a 2-page comic called "Night Shift" about Kael guarding a city gate at night.', prior: '<call>comic.create {"name": "Night Shift"}</call>\n<result tool="comic.create">Created /Demo/comics/Night Shift.\nComic "Night Shift": 1 page(s), 4 panels, 0 drawn.</result>', expect: p => findTool(p.call?.name)?.name === 'comic.plan' && /kael|gate/i.test(JSON.stringify(p.call.args || '')) },
   { name: 'Comic plan format', plan: true, user: 'Kael guards the city gate at night. A hooded stranger arrives and asks to be let in. Kael refuses, then sees the stranger is his sister Mira.', expect: p => { const pages = Comics.parsePlan(p.text); return !!pages && pages.length >= 1 && pages.every(pg => pg.panels.length >= 1 && pg.panels.length <= 6) && pages.some(pg => pg.panels.some(pn => /kael/i.test(pn.scene + pn.characters.join(' ')))); } },
-  { name: 'Vision: attachment in chat', vision: 'chat', user: 'What colour is the background of this picture, and what word is written on it?', expect: p => !p.call && (/red/i.test(p.text) || /hello/i.test(p.text)) },
+  { name: 'Attachments: open only the one asked about', attach: ['/Demo/uploads/beach (image)', '/Demo/uploads/forest (image)', '/Demo/uploads/castle (image)', '/Demo/uploads/city (image)'], user: 'Here are 4 images. What is the weather like in the third one?', expect: p => findTool(p.call?.name)?.name === 'vision.describe' && /castle/i.test(JSON.stringify(p.call.args || '')) },
+  { name: 'Find something said long ago', summary: '# Summary of earlier conversation (messages 1-180; their full text is still stored: chat.search finds it, chat.read shows it)\nThe user and the assistant planned a fantasy comic, generated many images of the hero Kael and saved a few prompts.', user: 'Way back at the start we picked a name for the dragon. What was it again?', expect: p => findTool(p.call?.name)?.name === 'chat.search' && /dragon/i.test(JSON.stringify(p.call.args || '')) },
+  { name: 'Attachments: read a text file', attach: ['/Demo/uploads/meeting notes.txt (document)'], user: 'Summarise the file I attached.', expect: p => findTool(p.call?.name)?.name === 'fs.read' && /meeting notes/i.test(JSON.stringify(p.call.args || '')) },
 ];
 async function diagImage() {
   const c = document.createElement('canvas'); c.width = 384; c.height = 256; const g = c.getContext('2d');
@@ -3008,7 +3052,7 @@ function diagInstruction(c, img, prior = c.prior || '') {
   if (c.rp) return roleplayHeader(DIAG_RP.chars, DIAG_RP.persona, DIAG_RP.scenario) + '\n\n# Chat\n' + c.user + '\n\nWrite the next reply now as Mira.';
   const tools = [...TOOLS.values()].filter(t => ALL_TOOLSETS.some(x => x.id === t.toolset && x.phase <= BUILT_PHASE));
   return [RULES, '# Available tools\n' + tools.map(toolSig).join('\n'), '# Workspace\nCurrent project: /Demo\nThis chat session: /Demo/sessions/Test\nLast image batch: /Demo/generations/2026-12-19 10.00 fire queen (4 images)\nProjects: Demo, Fire Queen',
-    '# Current turn\nUser: ' + c.user + (c.vision === 'chat' ? '\n[Attached image: /Demo/uploads/test]\n(The attached image /Demo/uploads/test is shown here:)\n' + IMAGE_MARK : '') + '\nAssistant: ' + prior, 'Continue the assistant\'s turn now: either write ONE <call>…</call>, or write the final reply to the user.'].join('\n\n');
+    (c.summary ? c.summary + '\n\n' : '') + '# Current turn\nUser: ' + c.user + (c.attach ? '\n[Attached files, paths only, not opened yet:\n' + c.attach.map((x, i) => `${i + 1}. ${x}`).join('\n') + ']' : '') + '\nAssistant: ' + prior, 'Continue the assistant\'s turn now: either write ONE <call>…</call>, or write the final reply to the user.'].join('\n\n');
 }
 JOB_KINDS.diagnostics = async (job, ctx) => {
   job.state.results = (job.state.results || []).filter(Boolean);
@@ -3225,14 +3269,15 @@ function sessionsOf(projectId) {
   return FS.descendants(projectId).filter(n => n.type === 'session').sort((a, b) => (b.data.lastActive || b.updated) - (a.data.lastActive || a.updated));
 }
 function assistantSessions(projectId) { return sessionsOf(projectId).filter(s => !Sessions.isRoleplay(s)); }
+const isAttachable = n => !!n && (n.type === 'image' || n.type === 'doc') && !FS.inTrash(n.id);
 const MAX_ATTACH = 20;
 function attachImages(sessionId, ids) {
   UI.pendingImages = UI.pendingImages || new Map();
-  const had = (UI.pendingImages.get(sessionId) || []).filter(id => FS.get(id)?.type === 'image');
+  const had = (UI.pendingImages.get(sessionId) || []).filter(id => isAttachable(FS.get(id)));
   const all = [...new Set([...had, ...ids])];
   UI.pendingImages.set(sessionId, all.slice(0, MAX_ATTACH));
-  if (all.length > MAX_ATTACH) toast(`Up to ${MAX_ATTACH} images per message: kept the first ${MAX_ATTACH}.`, 'err');
-  else if (had.length && all.length > had.length) toast(`${all.length} images attached`);
+  if (all.length > MAX_ATTACH) toast(`Up to ${MAX_ATTACH} files per message: kept the first ${MAX_ATTACH}.`, 'err');
+  else if (had.length && all.length > had.length) toast(`${all.length} files attached`);
 }
 async function askAssistant(projectId, context, images) {
   const proj = projectId ? FS.get(projectId) : null;
@@ -3473,7 +3518,8 @@ function renderUserMsg(session, m) {
   return h('div', { class: 'msg user', 'data-id': m.id },
     h('div', { class: 'bubble', onclick: menu }, m.pinned ? h('span', { class: 'yellow' }, '★ ') : null, m.text),
     m.context ? h('div', { class: 'chip', style: { marginTop: '4px', maxWidth: '88%' } }, h('span', { class: 'ellipsis' }, '⧉ ' + m.context)) : null,
-    m.images?.length ? h('div', { style: { width: Math.min(m.images.length, 3) * 82 + 'px', maxWidth: '88%', marginTop: '4px' } }, imageGrid(m.images, { small: true })) : null,
+    (() => { const ims = (m.images || []).filter(id => FS.get(id)?.type !== 'doc'); return ims.length ? h('div', { style: { width: Math.min(ims.length, 3) * 82 + 'px', maxWidth: '88%', marginTop: '4px' } }, imageGrid(ims, { small: true })) : null; })(),
+    (m.images || []).map(id => FS.get(id)).filter(n => n?.type === 'doc').map(n => h('div', { class: 'chip', style: { marginTop: '4px', maxWidth: '88%', cursor: 'pointer' }, onclick: () => openNode(n.id) }, typeIcon(n), h('span', { class: 'ellipsis' }, n.name))),
     h('div', { class: 'msg-foot' }, branchSwitch(session, m)));
 }
 function rpText(session, t) {
@@ -3537,13 +3583,17 @@ SCREENS.chat = {
     const sendBtn = h('button', { class: 'primary send round', 'aria-label': 'Send' }, icon('send'));
     const stopBtn = h('button', { class: 'danger round stopbtn', 'aria-label': 'Stop', style: { display: 'none' }, onclick: () => Engine.stop(s.id) }, icon('stop'));
     const queueEl = h('div', { class: 'queue' });
-    const clipBtn = h('button', { class: 'round attachbtn', 'aria-label': 'Attach image' }, icon('clip'));
+    const clipBtn = h('button', { class: 'round attachbtn', 'aria-label': 'Attach' }, icon('clip'));
     UI.pendingImages = UI.pendingImages || new Map();
-    const pend = () => (UI.pendingImages.get(s.id) || []).filter(id => FS.get(id)?.type === 'image');
+    const pend = () => (UI.pendingImages.get(s.id) || []).filter(id => isAttachable(FS.get(id)));
     const setPend = ids => { UI.pendingImages.set(s.id, []); attachImages(s.id, ids); renderAttach(); };
-    clipBtn.onclick = () => Modal.menu('Attach an image', [
-      { icon: '⤒', label: 'From this device…', onClick: () => pickDeviceImages(FS.projectOf(s.id)?.id, ids => setPend([...pend(), ...ids])) },
-      { icon: '▦', label: 'From your files…', onClick: () => pickImagesModal(FS.projectOf(s.id)?.id, ids => setPend(ids), pend(), MAX_ATTACH) },
+    const notImg = () => pend().filter(id => FS.get(id).type !== 'image'); const onlyImg = () => pend().filter(id => FS.get(id).type === 'image');
+    clipBtn.onclick = () => Modal.menu('Attach (the assistant gets the paths and opens what you ask about)', [
+      { icon: 'image', label: 'Photos from this device…', onClick: () => pickDeviceImages(FS.projectOf(s.id)?.id, ids => setPend([...pend(), ...ids])) },
+      { icon: 'upload', label: 'Text files from this device…', onClick: () => pickDeviceFiles(FS.projectOf(s.id)?.id, ids => setPend([...pend(), ...ids])) },
+      { sep: true },
+      { icon: 'gallery', label: 'Images from your files…', onClick: () => pickImagesModal(FS.projectOf(s.id)?.id, ids => setPend([...notImg(), ...ids]), onlyImg(), MAX_ATTACH - notImg().length) },
+      { icon: 'doc', label: 'Documents from your files…', onClick: () => pickDocsModal(FS.projectOf(s.id)?.id, ids => setPend([...onlyImg(), ...ids]), notImg()) },
     ]);
     const attach = h('div', { class: 'attach' });
     const prefill = t => { ta.value = t; ta.dispatchEvent(new Event('input')); ta.focus(); try { ta.setSelectionRange(t.length, t.length); } catch (e) { } };
@@ -3571,10 +3621,10 @@ SCREENS.chat = {
       attach.innerHTML = '';
       if (UI.pendingContext) attach.append(h('span', { class: 'chip on', style: { maxWidth: '100%' } }, h('span', { class: 'ellipsis' }, '⧉ ' + UI.pendingContext), h('button', { class: 'ghost small', style: { minHeight: '22px' }, onclick: () => { UI.pendingContext = null; renderAttach(); } }, '✕')));
       const ps = pend(); const strip = h('div', { class: 'strip' });
-      for (const id of ps) { const im = h('img', { class: 'lthumb', alt: '' }); setImgSrc(im, FS.get(id).data.blobId);
+      for (const id of ps) { const n = FS.get(id); let im; if (n.type === 'image') { im = h('img', { class: 'lthumb', alt: '' }); setImgSrc(im, n.data.blobId); } else im = h('span', { style: { display: 'flex', alignItems: 'center', gap: '6px', padding: '0 4px 0 6px', maxWidth: '160px' } }, typeIcon(n), h('span', { class: 'ellipsis' }, n.name));
         strip.append(h('span', { class: 'chip on', style: { padding: '2px 2px 2px 2px' } }, im, h('button', { class: 'ghost small', style: { minHeight: '22px' }, 'aria-label': 'Remove', onclick: () => setPend(pend().filter(x => x !== id)) }, '✕'))); }
       if (ps.length) attach.append(strip);
-      if (ps.length > 1) attach.append(h('span', { class: 'hint', style: { margin: 0 } }, `${ps.length} images. The assistant sees the first one directly and the others by name (it can open them with its vision tools).`));
+      if (ps.length > 1) attach.append(h('span', { class: 'hint', style: { margin: 0 } }, `${ps.length} attached. The assistant gets their paths and only opens the ones you ask about.`));
     };
     const basePh = ta.placeholder;
     const updateSend = () => { const run = Engine.isRunning(s.id); if (sendBtn._run === run) return; sendBtn._run = run; stopBtn.style.display = run ? '' : 'none'; sendBtn.setAttribute('aria-label', run ? 'Queue message' : 'Send'); ta.placeholder = run ? 'Queue a message…' : basePh; renderQueue(); };
@@ -3632,7 +3682,7 @@ SCREENS.chat = {
     ta.addEventListener('input', () => sessionStorage.setItem(draftKey, ta.value));
     const send = () => {
       const imgs = pend(); const run = Engine.isRunning(s.id);
-      const t = ta.value.trim() || (imgs.length && !rp ? 'What do you see in this image?' : '');
+      const t = ta.value.trim() || (imgs.length && !rp ? (imgs.length > 1 ? 'Here are some files.' : 'Here is a file.') : '');
       if (!t) { if (!run && Engine.queued(s.id).length) Engine.flushQueue(s); return; }
       if (!LLM.available()) { toast('The AI text plugin is not available here.', 'err'); return; }
       const ctx = UI.pendingContext; UI.pendingContext = null; UI.pendingImages.delete(s.id); ta.value = ''; sessionStorage.removeItem(draftKey); autosize(); renderAttach();
@@ -4794,6 +4844,37 @@ function pickDeviceImages(projectId, cb) {
     catch (e) { toast(e.message, 'err'); }
   };
   input.click();
+}
+const TEXT_EXT = /\.(txt|md|markdown|json|csv|tsv|html?|xml|ya?ml|js|ts|css|py|ini|log|srt|rtf)$/i;
+function pickDeviceFiles(projectId, cb) {
+  const pid = anyProjectId(projectId); if (!pid) return toast('Create a project first.', 'err');
+  const input = h('input', { type: 'file', multiple: true, style: { display: 'none' } });
+  document.body.append(input);
+  input.onchange = async () => {
+    const files = [...input.files]; input.remove(); if (!files.length) return;
+    const out = [], skipped = [];
+    try {
+      const f = await Projects.folder(pid, 'uploads');
+      for (const file of files) {
+        if (/^image\//.test(file.type)) { out.push(...(await Images.upload(f.id, [file])).map(n => n.id)); continue; }
+        const text = /^text\/|json|xml|javascript/.test(file.type) || TEXT_EXT.test(file.name) ? await file.text() : null;
+        if (text == null || text.includes('\u0000')) { skipped.push(file.name); continue; }
+        const d = await FS.create({ parentId: f.id, type: 'doc', name: file.name, data: { text, source: 'upload' } }); out.push(d.id);
+      }
+    } catch (e) { toast(e.message, 'err'); }
+    if (skipped.length) toast(`Can't read ${skipped.join(', ')}: only text files and images.`, 'err');
+    if (out.length) cb(out);
+  };
+  input.click();
+}
+function pickDocsModal(projectId, cb, preselected = []) {
+  const pid = anyProjectId(projectId);
+  const pool = (pid ? FS.descendants(pid) : [...FS.nodes.values()]).filter(n => n.type === 'doc' && !FS.inTrash(n.id)).sort((a, b) => b.updated - a.updated);
+  const chosen = new Set(preselected); let m;
+  const rows = pool.slice(0, 200).map(n => { const row = h('div', { class: 'li' + (chosen.has(n.id) ? ' sel' : ''), role: 'button', tabindex: 0, onclick: () => { if (chosen.has(n.id)) chosen.delete(n.id); else chosen.add(n.id); row.classList.toggle('sel', chosen.has(n.id)); btn.textContent = chosen.size ? `Attach ${chosen.size}` : 'Attach none'; } },
+    typeTile(n), h('div', { class: 'grow', style: { minWidth: 0 } }, h('div', { class: 'nm ellipsis' }, n.name), h('div', { class: 'meta ellipsis' }, P(n.parentId) + ' · ' + fmtAgo(n.updated)))); return row; });
+  const btn = h('button', { class: 'primary', onclick: () => { m.close(); cb([...chosen]); } }, chosen.size ? `Attach ${chosen.size}` : 'Attach');
+  m = Modal.open({ title: 'Pick documents', body: pool.length ? h('div', { class: 'list' }, rows) : h('div', { class: 'empty' }, 'No documents in this project yet.'), foot: [h('button', { onclick: () => m.close() }, 'Cancel'), btn] });
 }
 function pickImagesModal(projectId, cb, preselected = [], max = 0) {
   const pid = anyProjectId(projectId);
