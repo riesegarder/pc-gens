@@ -147,6 +147,10 @@ a { color: var(--accent); }
 #composer .tools .chip { min-height: 36px; cursor: pointer; flex-shrink: 0; white-space: nowrap; }
 #composer .attach { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
 #composer .inrow { display: flex; gap: 8px; align-items: flex-end; max-width: 760px; margin: 0 auto; }
+.queue { max-width: 760px; margin: 0 auto; }
+.qrow { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 2px 2px 2px 10px; margin-bottom: 6px; border: 1px dashed var(--border2); border-radius: 12px; background: var(--bg2); font-size: 13px; color: var(--fg); cursor: pointer; }
+.qrow .qt { flex: 1; min-width: 0; }
+.qbar { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; color: var(--dim); }
 #composer textarea { resize: none; min-height: 44px; max-height: 40vh; padding: 11px 16px; border-radius: 22px; background: var(--bg2); border-color: var(--border); }
 #composer .round { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 22px; flex-shrink: 0; }
 #composer .attachbtn { background: var(--bg2); border-color: var(--border); }
@@ -232,7 +236,7 @@ details.box > .in { padding: 0 14px 14px; }
 .cpanel .say { position: absolute; right: 2px; bottom: 0; font-size: 12px; }
 ::-webkit-scrollbar { width: 6px; height: 6px; } ::-webkit-scrollbar-thumb { background: #4a4a4d; border-radius: 3px; } ::-webkit-scrollbar-track { background: transparent; }
 </style>
-<meta name="publish-note" content="v0.6.6: new project menu and library layout">
+<meta name="publish-note" content="v0.6.7: queue messages while a reply runs, attach several images">
 </head>
 <body>
 <div id="app">
@@ -252,7 +256,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.6.6';
+const APP_VERSION = '0.6.7';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -2665,11 +2669,27 @@ async function summarise(prev, msgs) {
 }
 
 const RUNS = new Map();
+const QUEUE = new Map(Object.entries((() => { try { return JSON.parse(sessionStorage.getItem('studio-queue') || '{}'); } catch (e) { return {}; } })()));
+const saveQueue = () => { try { sessionStorage.setItem('studio-queue', JSON.stringify(Object.fromEntries(QUEUE))); } catch (e) { } };
 const APPROVALS = new Map();
 const Engine = {
   listeners: new Set(),
   emit(sessionId, msg) { this.listeners.forEach(f => { try { f(sessionId, msg); } catch (e) { console.error(e); } }); },
   isRunning(sessionId) { return RUNS.has(sessionId); },
+  queued(sessionId) { return QUEUE.get(sessionId) || []; },
+  enqueue(session, item) { QUEUE.set(session.id, [...this.queued(session.id), item]); saveQueue(); this.emit(session.id, null); },
+  unqueue(sessionId, i) { const q = this.queued(sessionId).filter((_, k) => k !== i); if (q.length) QUEUE.set(sessionId, q); else QUEUE.delete(sessionId); saveQueue(); this.emit(sessionId, null); },
+  flushQueue(session) {
+    const q = this.queued(session.id); if (!q.length || RUNS.has(session.id)) return;
+    QUEUE.delete(session.id); saveQueue();
+    const text = q.map(x => x.text).join('\n\n'); const context = q.map(x => x.context).filter(Boolean).join('; ') || null; const images = [...new Set(q.flatMap(x => x.images || []))].slice(0, 4);
+    this.send(session, text, context, images).catch(e => { console.error(e); toast(e.message, 'err'); });
+  },
+  afterRun(session, amsg) {
+    if (!this.queued(session.id).length) return;
+    if (amsg.status === 'stopped') { this.emit(session.id, null); return; }
+    setTimeout(() => this.flushQueue(session), 0);
+  },
   stop(sessionId) {
     const r = RUNS.get(sessionId); if (!r) return;
     r.stopped = true; try { r.handle.stop && r.handle.stop(); } catch (e) { }
@@ -2743,6 +2763,7 @@ const Engine = {
       amsg.activity = ''; RUNS.delete(session.id); await save();
       session.data.lastActive = Date.now(); await FS.save(session);
       if (session.data.autoTitle && amsg.status === 'done') this.autoTitle(session).catch(e => console.warn(e));
+      this.afterRun(session, amsg);
     }
   },
   async runRoleplay(session, amsg) {
@@ -2775,6 +2796,7 @@ const Engine = {
     finally {
       amsg.activity = ''; RUNS.delete(session.id); await save();
       session.data.lastActive = Date.now(); await FS.save(session);
+      this.afterRun(session, amsg);
     }
   },
   async execCall(session, amsg, step, run, save) {
@@ -3201,13 +3223,22 @@ function sessionsOf(projectId) {
   return FS.descendants(projectId).filter(n => n.type === 'session').sort((a, b) => (b.data.lastActive || b.updated) - (a.data.lastActive || a.updated));
 }
 function assistantSessions(projectId) { return sessionsOf(projectId).filter(s => !Sessions.isRoleplay(s)); }
+const MAX_ATTACH = 4;
+function attachImages(sessionId, ids) {
+  UI.pendingImages = UI.pendingImages || new Map();
+  const had = (UI.pendingImages.get(sessionId) || []).filter(id => FS.get(id)?.type === 'image');
+  const all = [...new Set([...had, ...ids])];
+  UI.pendingImages.set(sessionId, all.slice(0, MAX_ATTACH));
+  if (all.length > MAX_ATTACH) toast(`Up to ${MAX_ATTACH} images per message: kept the first ${MAX_ATTACH}.`, 'err');
+  else if (had.length && all.length > had.length) toast(`${all.length} images attached`);
+}
 async function askAssistant(projectId, context, images) {
   const proj = projectId ? FS.get(projectId) : null;
   let s = null;
   if (proj) { const cur = UI.stack.slice().reverse().find(v => v.screen === 'chat' && FS.projectOf(v.id)?.id === proj.id && !Sessions.isRoleplay(FS.get(v.id))); s = cur ? FS.get(cur.id) : assistantSessions(proj.id)[0]; if (!s) s = await Sessions.create(proj.id); }
   else { const last = FS.get(SETTINGS.lastSessionId); s = last && !FS.inTrash(last.id) && !Sessions.isRoleplay(last) ? last : null; if (!s) { const p = FS.projects()[0] || await Projects.create('Sandbox'); s = assistantSessions(p.id)[0] || await Sessions.create(p.id); } }
   UI.pendingContext = context || null;
-  if (images?.length) { UI.pendingImages = UI.pendingImages || new Map(); UI.pendingImages.set(s.id, images.slice(0, 4)); }
+  if (images?.length) attachImages(s.id, images);
   UI.go({ screen: 'chat', id: s.id });
 }
 
@@ -3502,13 +3533,15 @@ SCREENS.chat = {
     const rp = Sessions.isRoleplay(s);
     const ta = h('textarea', { rows: 1, placeholder: rp ? `Reply as ${Roleplay.persona(s).name}… (*actions* in asterisks)` : 'Message the assistant…' });
     const sendBtn = h('button', { class: 'primary send round', 'aria-label': 'Send' }, icon('send'));
+    const stopBtn = h('button', { class: 'danger round stopbtn', 'aria-label': 'Stop', style: { display: 'none' }, onclick: () => Engine.stop(s.id) }, icon('stop'));
+    const queueEl = h('div', { class: 'queue' });
     const clipBtn = h('button', { class: 'round attachbtn', 'aria-label': 'Attach image' }, icon('clip'));
     UI.pendingImages = UI.pendingImages || new Map();
     const pend = () => (UI.pendingImages.get(s.id) || []).filter(id => FS.get(id)?.type === 'image');
-    const setPend = ids => { UI.pendingImages.set(s.id, [...new Set(ids)].slice(0, 4)); renderAttach(); };
+    const setPend = ids => { UI.pendingImages.set(s.id, []); attachImages(s.id, ids); renderAttach(); };
     clipBtn.onclick = () => Modal.menu('Attach an image', [
       { icon: '⤒', label: 'From this device…', onClick: () => pickDeviceImages(FS.projectOf(s.id)?.id, ids => setPend([...pend(), ...ids])) },
-      { icon: '▦', label: 'From your files…', onClick: () => pickImagesModal(FS.projectOf(s.id)?.id, ids => setPend([...pend(), ...ids])) },
+      { icon: '▦', label: 'From your files…', onClick: () => pickImagesModal(FS.projectOf(s.id)?.id, ids => setPend(ids), pend(), MAX_ATTACH) },
     ]);
     const attach = h('div', { class: 'attach' });
     const prefill = t => { ta.value = t; ta.dispatchEvent(new Event('input')); ta.focus(); try { ta.setSelectionRange(t.length, t.length); } catch (e) { } };
@@ -3517,7 +3550,7 @@ SCREENS.chat = {
       chip('image', 'Image', () => prefill('Make an image of ')), chip('pen', 'Write', () => prefill('Write a document called ')),
       chip('comic', 'Comic', () => prefill('Plan a comic about ')), chip('users', 'Roleplay', () => newRoleplayFlow(FS.projectOf(s.id)?.id)),
       chip('star', 'Remember', () => prefill('Remember that ')));
-    const composer = h('div', { id: 'composer' }, tools, h('div', { style: { maxWidth: '760px', margin: '0 auto' } }, attach), h('div', { class: 'inrow' }, rp ? null : clipBtn, ta, sendBtn));
+    const composer = h('div', { id: 'composer' }, tools, h('div', { style: { maxWidth: '760px', margin: '0 auto' } }, attach), queueEl, h('div', { class: 'inrow' }, rp ? null : clipBtn, ta, stopBtn, sendBtn));
     main.append(h('div', { id: 'chat' }, rp ? layer : null, msgs, composer));
     const nearBottom = () => msgs.scrollTop + msgs.clientHeight >= msgs.scrollHeight - 90;
     const toBottom = () => { msgs.scrollTop = msgs.scrollHeight; };
@@ -3539,7 +3572,18 @@ SCREENS.chat = {
         attach.append(h('span', { class: 'chip on', style: { padding: '2px 2px 2px 2px' } }, im, h('button', { class: 'ghost small', style: { minHeight: '22px' }, 'aria-label': 'Remove', onclick: () => setPend(pend().filter(x => x !== id)) }, '✕'))); }
       if (pend().length > 1) attach.append(h('span', { class: 'hint' }, 'The assistant sees the first image directly; the others by name (it can look at them with its vision tools).'));
     };
-    const updateSend = () => { const run = Engine.isRunning(s.id); if (sendBtn._run === run) return; sendBtn._run = run; sendBtn.className = (run ? 'danger' : 'primary') + ' send round'; sendBtn.setAttribute('aria-label', run ? 'Stop' : 'Send'); sendBtn.replaceChildren(icon(run ? 'stop' : 'send')); };
+    const basePh = ta.placeholder;
+    const updateSend = () => { const run = Engine.isRunning(s.id); if (sendBtn._run === run) return; sendBtn._run = run; stopBtn.style.display = run ? '' : 'none'; sendBtn.setAttribute('aria-label', run ? 'Queue message' : 'Send'); ta.placeholder = run ? 'Queue a message…' : basePh; renderQueue(); };
+    const renderQueue = () => {
+      const q = Engine.queued(s.id); queueEl.replaceChildren();
+      if (!q.length) return;
+      const run = Engine.isRunning(s.id);
+      queueEl.append(h('div', { class: 'qbar' }, icon('clock', { cls: 'sm' }), h('span', { class: 'grow' }, run ? `Queued: sends when this reply ends` : 'Queued (you stopped the reply)'),
+        run ? null : h('button', { class: 'small primary', onclick: () => Engine.flushQueue(s) }, 'Send now')));
+      q.forEach((it, i) => queueEl.append(h('div', { class: 'qrow', role: 'button', tabindex: 0, title: 'Tap to edit', onclick: () => { Engine.unqueue(s.id, i); prefill(ta.value.trim() ? ta.value.trim() + '\n\n' + it.text : it.text); } },
+        h('span', { class: 'qt ellipsis' }, it.text), it.images?.length ? h('span', { class: 'dim' }, icon('image', { cls: 'sm' })) : null,
+        h('button', { class: 'ghost icon', 'aria-label': 'Remove from queue', onclick: e => { e.stopPropagation(); Engine.unqueue(s.id, i); } }, icon('x', { cls: 'sm' })))));
+    };
     const renderAll = () => {
       const keep = nearBottom(); inner.innerHTML = '';
       const path = Chat.activePath(s);
@@ -3558,7 +3602,7 @@ SCREENS.chat = {
       }
       for (const m of path) inner.append(m.role === 'user' ? renderUserMsg(s, m) : renderAssistantMsg(s, m));
       if (keep || !renderAll.did) toBottom(); renderAll.did = true;
-      updateSend(); renderLayer();
+      updateSend(); renderQueue(); renderLayer();
     };
     const pending = new Set(); let raf = 0, full = false;
     const flush = () => {
@@ -3583,12 +3627,17 @@ SCREENS.chat = {
     const draftKey = 'draft:' + s.id; ta.value = sessionStorage.getItem(draftKey) || ''; autosize();
     ta.addEventListener('input', () => sessionStorage.setItem(draftKey, ta.value));
     const send = () => {
-      if (Engine.isRunning(s.id)) { Engine.stop(s.id); return; }
-      const imgs = pend();
-      const t = ta.value.trim() || (imgs.length && !rp ? 'What do you see in this image?' : ''); if (!t) return;
+      const imgs = pend(); const run = Engine.isRunning(s.id);
+      const t = ta.value.trim() || (imgs.length && !rp ? 'What do you see in this image?' : '');
+      if (!t) { if (!run && Engine.queued(s.id).length) Engine.flushQueue(s); return; }
       if (!LLM.available()) { toast('The AI text plugin is not available here.', 'err'); return; }
       const ctx = UI.pendingContext; UI.pendingContext = null; UI.pendingImages.delete(s.id); ta.value = ''; sessionStorage.removeItem(draftKey); autosize(); renderAttach();
-      Engine.send(s, t, rp ? null : ctx, rp ? [] : imgs); setTimeout(toBottom, 50);
+      if (tools) tools.style.display = '';
+      const item = { text: t, context: rp ? null : ctx, images: rp ? [] : imgs };
+      if (run) { Engine.enqueue(s, item); return; }
+      if (Engine.queued(s.id).length) { Engine.enqueue(s, item); Engine.flushQueue(s); }
+      else Engine.send(s, item.text, item.context, item.images);
+      setTimeout(toBottom, 50);
     };
     sendBtn.onclick = send;
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
@@ -4357,7 +4406,7 @@ SCREENS.gallery = {
         h('button', { disabled: !n, onclick: async () => { const to = await Modal.pickFolder(`Move ${n} image(s) to`); if (!to) return; for (const x of chosen) { try { await FS.move(x.id, to); } catch (e) { toast(e.message, 'err'); } } done('Moved'); } }, 'Move'),
         h('button', { disabled: !n, onclick: async () => { const t = await Modal.prompt({ title: 'Add tags', label: 'Comma-separated tags' }); if (!t) return; for (const x of chosen) await FS.update(x.id, { tags: [...(x.tags || []), ...t.split(',')] }); done('Tagged'); } }, 'Tag'),
         h('button', { disabled: !n, onclick: () => Modal.menu('Rate', [5, 4, 3, 2, 1, 0].map(r => ({ icon: '★', label: r ? '★'.repeat(r) : 'No rating', onClick: async () => { for (const x of chosen) await FS.update(x.id, { data: { rating: r } }); done('Rated'); } }))) }, 'Rate'),
-        h('button', { disabled: !n, onclick: () => askAssistant(proj?.id || FS.projectOf(chosen[0]?.id)?.id, SCREENS.gallery.context(v), chosen.slice(0, 4).map(x => x.id)) }, 'Ask assistant'),
+        h('button', { disabled: !n, onclick: () => askAssistant(proj?.id || FS.projectOf(chosen[0]?.id)?.id, SCREENS.gallery.context(v), chosen.map(x => x.id)) }, n > 1 ? `Ask about ${n}` : 'Ask assistant'),
         h('button', { disabled: !n, onclick: () => batchMenu(chosen, done) }, 'AI…'),
         h('button', { class: 'danger', disabled: !n, onclick: async () => { let ok = 0; for (const x of chosen) { try { await FS.trash(x.id); ok++; } catch (e) { toast(e.message, 'err'); } } done(`${ok} moved to Trash`); } }, 'Delete'));
     };
@@ -4742,17 +4791,22 @@ function pickDeviceImages(projectId, cb) {
   };
   input.click();
 }
-function pickImagesModal(projectId, cb) {
+function pickImagesModal(projectId, cb, preselected = [], max = 0) {
   const pid = anyProjectId(projectId);
   const pool = (pid ? FS.descendants(pid) : [...FS.nodes.values()]).filter(n => n.type === 'image' && !FS.inTrash(n.id));
   pool.sort((a, b) => (Images.isGenerated(a) - Images.isGenerated(b)) || b.created - a.created);
-  const chosen = new Set(); let m;
+  const chosen = new Set(preselected.filter(id => FS.get(id)?.type === 'image')); let m;
+  pool.sort((a, b) => chosen.has(b.id) - chosen.has(a.id));
+  const label = () => chosen.size ? `Attach ${chosen.size}${max ? ' / ' + max : ''}` : (preselected.length ? 'Attach none' : 'Attach');
   const grid = h('div', { class: 'grid small' }, pool.slice(0, 150).map(n => {
-    const el = thumbEl(n.id, { selected: false, onClick: () => { if (chosen.has(n.id)) chosen.delete(n.id); else chosen.add(n.id); el.classList.toggle('sel'); btn.textContent = `Attach ${chosen.size || ''}`.trim(); } });
+    const el = thumbEl(n.id, { selected: chosen.has(n.id), onClick: () => {
+      if (chosen.has(n.id)) chosen.delete(n.id);
+      else { if (max && chosen.size >= max) return toast(`Up to ${max} images per message.`, 'err'); chosen.add(n.id); }
+      el.classList.toggle('sel', chosen.has(n.id)); btn.textContent = label(); } });
     return el;
   }));
-  const btn = h('button', { class: 'primary', onclick: () => { m.close(); if (chosen.size) cb([...chosen]); } }, 'Attach');
-  m = Modal.open({ title: 'Pick images', wide: true, body: pool.length ? h('div', null, h('div', { class: 'hint', style: { marginTop: 0 } }, 'Saved images first, then generations.'), grid) : h('div', { class: 'empty' }, 'No images in this project yet.'),
+  const btn = h('button', { class: 'primary', onclick: () => { m.close(); if (chosen.size || preselected.length) cb([...chosen]); } }, label());
+  m = Modal.open({ title: 'Pick images', wide: true, body: pool.length ? h('div', null, h('div', { class: 'hint', style: { marginTop: 0 } }, max ? `Tap to tick up to ${max} images. Saved images first, then generations.` : 'Saved images first, then generations.'), grid) : h('div', { class: 'empty' }, 'No images in this project yet.'),
     foot: [h('button', { onclick: () => m.close() }, 'Cancel'), btn] });
 }
 function resultModal(title, n, work, busyLabel = 'Looking at the image…') {
