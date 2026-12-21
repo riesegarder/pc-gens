@@ -254,7 +254,7 @@ details.box > .in { padding: 0 14px 14px; }
 .cpanel .say { position: absolute; right: 2px; bottom: 0; font-size: 12px; }
 ::-webkit-scrollbar { width: 6px; height: 6px; } ::-webkit-scrollbar-thumb { background: #4a4a4d; border-radius: 3px; } ::-webkit-scrollbar-track { background: transparent; }
 </style>
-<meta name="publish-note" content="v0.7.3: fewer mixed-up details, check takes">
+<meta name="publish-note" content="v0.7.4: comic panels only show what the shot shows">
 </head>
 <body>
 <div id="app">
@@ -274,7 +274,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.7.3';
+const APP_VERSION = '0.7.4';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1608,13 +1608,13 @@ const Chars = {
     return this.fitOne(this.parseRef(inner, projectId) || { n, framing: null, drops: [] }, this.shot(text, framing), inner);
   },
   fitOne(ref, sh, inner) {
-    const n = ref.n, parts = this.parts(n);
+    const n = ref.n, parts = ref.parts || this.parts(n);
     const fr = ref.framing || sh.framing;
     const why = new Map();
     const frLabel = FRAMINGS[fr].label.toLowerCase();
     for (const k of FRAMINGS[fr].drop) why.set(k, ref.framing ? `[${inner}]` : (sh.frWhy && sh.frWhy.replace(/"/g, '').toLowerCase() !== frLabel ? `${frLabel}: ${sh.frWhy}` : frLabel));
     for (const st of sh.states) for (const k of st.drop) if (!why.has(k)) why.set(k, st.why);
-    for (const k of ref.drops) why.set(k, `[${inner}]`);
+    for (const k of ref.drops) why.set(k, ref.byHand || `[${inner}]`);
     for (const k of ref.adds) why.delete(k);
     const pieces = [], dropped = [], included = [], kept = {};
     let changed = false;
@@ -1630,7 +1630,7 @@ const Chars = {
       pieces.push(...keep);
     }
     const t = pieces.join(', ');
-    return { text: changed ? (t ? t[0].toUpperCase() + t.slice(1) : '') : Bible.text(n), note: dropped.length ? { name: n.name, dropped } : null, included, why, kept, parts };
+    return { text: changed ? (t ? t[0].toUpperCase() + t.slice(1) : '') : (ref.text ?? Bible.text(n)), note: dropped.length ? { name: n.name, dropped } : null, included, why, kept, parts };
   },
   notesLine(notes) {
     return (notes || []).map(x => { const by = new Map(); for (const d of x.dropped) by.set(d.why, [...(by.get(d.why) || []), d.part ? PART_SHORT[d.part] : `"${d.word}"`]); return `${x.name}: ` + [...by].map(([w, ps]) => `${ps.join(', ')} left out (${w})`).join('; '); }).join(' · ');
@@ -1644,12 +1644,18 @@ const Chars = {
     const text = this.join(parts);
     await FS.update(n.id, { data: { appearance: text, parts: parts, partsFrom: text, partsBy: 'you' } });
   },
+  castParts(c) { return c.parts && c.partsFrom === c.look ? c.parts : this.ruleSplit(c.look); },
+  castNeeds() {
+    const out = [];
+    for (const n of FS.nodes.values()) if (n.type === 'comic' && !FS.inTrash(n.id)) (n.data.cast || []).forEach((c, i) => { const t = String(c?.look || '').trim(); if (t && c.partsFrom !== t && c.partsAiTried !== t) out.push({ id: n.id, i, look: t }); });
+    return out;
+  },
   needsAI(n) { return !FS.inTrash(n.id) && Bible.text(n) && this.fresh(n) && n.data.partsBy === 'rules' && n.data.partsAiTried !== Bible.text(n); },
   async ensureAll() {
     const chars = [...FS.nodes.values()].filter(n => n.type === 'character' && !FS.inTrash(n.id));
     for (const n of chars) if (Bible.text(n) && !this.fresh(n)) await this.setParts(n, this.ruleSplit(Bible.text(n)), 'rules');
     for (const j of Jobs.list.values()) if (j.kind === 'char_split' && j.status === 'interrupted') { j.status = 'cancelled'; await Jobs.save(j); }
-    if (!LLM.available() || !chars.some(n => this.needsAI(n))) return;
+    if (!LLM.available() || (!chars.some(n => this.needsAI(n)) && !this.castNeeds().length)) return;
     if ([...Jobs.list.values()].some(j => j.kind === 'char_split' && j.status === 'running')) return;
     Jobs.start('char_split', 'Split characters into parts', {});
   },
@@ -1686,6 +1692,16 @@ JOB_KINDS.char_split = async (job, ctx) => {
     const cur = FS.get(n.id); if (!cur) continue;
     if (parts && Bible.text(cur) === text && cur.data.partsBy === 'rules') { await Chars.setParts(cur, parts, 'ai'); done++; }
     else { await FS.update(cur.id, { data: { partsAiTried: text } }); kept++; }
+  }
+  for (let round = 0; round < 100 && !ctx.cancelled(); round++) {
+    const t = Chars.castNeeds()[0]; if (!t) break;
+    const c0 = FS.get(t.id).data.cast[t.i];
+    await ctx.progress(done, done + 1, `splitting ${c0.name} (comic cast)…`);
+    let parts = null; try { parts = await Chars.aiSplit(t.look, ctx.race); } catch (e) { if (ctx.cancelled()) break; }
+    const n = FS.get(t.id); const c = n && (n.data.cast || []).find(x => x && x.name === c0.name && String(x.look || '').trim() === t.look);
+    if (!c) continue;
+    if (parts) { c.parts = Object.fromEntries(PART_KEYS.map(k => [k, String(parts[k] || '').trim()])); c.partsFrom = t.look; done++; } else { c.partsAiTried = t.look; kept++; }
+    await FS.update(n.id, { data: { cast: n.data.cast } });
   }
   return { summary: `Split ${done} character${done === 1 ? '' : 's'} with the AI${kept ? `; ${kept} kept the quick split` : ''}.` };
 };
@@ -1884,7 +1900,8 @@ const PromptKit = {
     const descOf = n => n.type === 'character' ? Chars.visibleFor(n, idea, projectId).text : Bible.text(n);
     let refText = refs.length ? '\nUse these saved descriptions exactly where they apply:\n' + refs.map(n => `- ${TYPE_LABEL[n.type]} "${n.name}": ${descOf(n)}`).join('\n') + '\n' : '';
     if (refs.some(n => n.type === 'character')) refText += 'Character descriptions above only include what this shot shows. The idea wins over them: describe only what the framing shows, and keep what the idea asks for (for example closed eyes) even where a description says otherwise.\n';
-    if (looks?.length) refText += '\nThese appear in the image. Describe each one using its description below word for word (keep every detail: age, hair, clothes, colours). The image model does not know names, so never rely on a name alone, and do not change or add to their looks:\n' + looks.map(l => `- ${l.name}: ${l.look}`).join('\n') + '\n';
+    if (looks?.length) refText += '\nThese appear in the image. Describe each one using its description below word for word (keep every detail: age, hair, clothes, colours). The image model does not know names, so never rely on a name alone, and do not change or add to their looks:\n' + looks.map(l => `- ${l.name}: ${l.look}`).join('\n') + '\n'
+      + (looks.some(l => l.partial) ? 'Some descriptions leave out what this shot does not show (for example the feet in a close-up, or the eyes when they are closed). Do not add those details back; describe each character in their own sentences.\n' : '');
     const styleNode = style ? Bible.find(style, projectId) : null;
     const styleLine = style ? `\nStyle: ${styleNode ? Bible.text(styleNode) : style}\n` : '';
     const instruction = `${CHROMA_GUIDE}\n\nWrite ONE image prompt for this idea:\n"${ex.text}"\n${styleLine}${refText}${extra ? '\nAlso: ' + extra + '\n' : ''}${VARIANT_KEEP(ex.text)}\nOutput only the prompt itself: no title, no quotes, no explanation, no negative prompt.`;
@@ -2736,6 +2753,7 @@ const Comics = {
       this.visible(pg).forEach((pn, k) => {
         const bits = [pn.scene ? trunc(pn.scene, full ? 300 : 80) : '(no scene)'];
         if (pn.characters?.length) bits.push('characters: ' + pn.characters.join(', '));
+        if (full && pn.shot && (pn.shot.framing || Object.keys(pn.shot.adds || {}).length || Object.keys(pn.shot.drops || {}).length)) bits.push('shot: ' + [pn.shot.framing, ...Object.entries(pn.shot.adds || {}).flatMap(([k, v]) => v.map(x => `${k} +${x}`)), ...Object.entries(pn.shot.drops || {}).flatMap(([k, v]) => v.map(x => `${k} -${x}`))].filter(Boolean).join(', '));
         if (full && pn.caption) bits.push('caption: ' + trunc(pn.caption, 160));
         if (full && pn.dialogue) bits.push('dialogue: ' + trunc(pn.dialogue.replace(/\n/g, ' / '), 200));
         bits.push(pn.imageId && FS.get(pn.imageId) ? 'drawn' : pn.candidates?.length ? `${pn.candidates.length} candidates, none picked` : 'not drawn');
@@ -2745,13 +2763,14 @@ const Comics = {
     return lines.join('\n');
   },
   async promptFor(n, pn, { force, onRetry } = {}) {
-    const looks = this.looksFor(n, pn); const key = this.lookKey(looks);
+    const looks = this.fitLooks(n, pn); const key = this.lookKey(looks) + (pn.shot?.framing ? '|@' + pn.shot.framing : '');
     if (pn.prompt && !force && pn.promptScene === pn.scene && (pn.promptCast || '') === key) return pn.prompt;
     if (!pn.scene.trim()) throw new Error('This panel has no scene description yet.');
     const proj = FS.projectOf(n.id);
     const style = (n.data.style || '').trim();
     const who = looks.map(l => l.name);
-    const prompt = await PromptKit.compose(pn.scene + (who.length ? ` (in this panel: ${who.join(', ')})` : ''), { style: style || DEFAULT_COMIC_STYLE, looks, extra: PANEL_EXTRA, projectId: proj?.id, onRetry });
+    const fr = FRAMINGS[pn.shot?.framing] ? ' ' + FRAMINGS[pn.shot.framing].text : '';
+    const prompt = await PromptKit.compose(pn.scene + (who.length ? ` (in this panel: ${who.join(', ')})` : '') + fr, { style: style || DEFAULT_COMIC_STYLE, looks, extra: PANEL_EXTRA, projectId: proj?.id, onRetry });
     pn.prompt = prompt; pn.promptScene = pn.scene; pn.promptCast = key; return prompt;
   },
   cast(n) { return (n.data.cast || []).filter(c => c && c.name); },
@@ -2772,6 +2791,20 @@ const Comics = {
     return [...out.values()];
   },
   lookKey(looks) { return looks.map(l => `${l.name}=${l.look}`).join('|'); },
+  fitLooks(n, pn) {
+    const proj = FS.projectOf(n.id); const shot = pn.shot || {};
+    const sh = Chars.shot(pn.scene || '', FRAMINGS[shot.framing] ? shot.framing : null);
+    return this.looksFor(n, pn).map(l => {
+      const k = normKey(l.name);
+      const b = l.from === 'bible' ? FS.get(l.id) : null;
+      const c = l.from === 'cast' ? this.cast(n).find(x => normKey(x.name) === k) : null;
+      const node = b || { name: l.name, data: {} };
+      const ref = { n: node, name: l.name, framing: null, drops: (shot.drops || {})[k] || [], adds: (shot.adds || {})[k] || [], dropWords: [], addWords: [], byHand: 'hidden in this panel',
+        parts: b ? Chars.parts(b) : Chars.castParts(c || { look: l.look }), text: l.look };
+      const r = Chars.fitOne(ref, sh, l.name);
+      return { ...l, look: r.text, full: l.look, partial: !!r.note, note: r.note, why: r.why, parts: ref.parts, ref };
+    });
+  },
   missingLooks(n) {
     const seen = new Map();
     for (const pg of n.data.pages || []) for (const pn of pg.panels) for (const c of pn.characters || []) { const k = normKey(c); if (k && !seen.has(k) && !this.lookOf(n, c)) seen.set(k, c.trim()); }
@@ -2798,7 +2831,7 @@ const Comics = {
       if (this.lookOf(cur, name)) continue;
       cur.data.cast.push({ name, look }); added++;
     }
-    await this.save(cur);
+    await this.save(cur); Chars.ensureAll().catch(e => console.warn(e));
     return { added, cast: cur.data.cast };
   },
   async setLook(n, name, look) {
@@ -2806,7 +2839,7 @@ const Comics = {
     n.data.cast = this.cast(n); const i = n.data.cast.findIndex(c => normKey(c.name) === normKey(name));
     if (!String(look || '').trim()) { if (i >= 0) n.data.cast.splice(i, 1); }
     else if (i >= 0) n.data.cast[i].look = look.trim(); else n.data.cast.push({ name, look: look.trim() });
-    await this.save(n);
+    await this.save(n); Chars.ensureAll().catch(e => console.warn(e));
   },
   async pick(n, p, k, imageId) {
     const pn = this.panel(n, p, k); const img = FS.get(imageId);
@@ -3002,13 +3035,14 @@ defTool({ name: 'comic.plan', toolset: 'comic', category: 'generate', summary: '
     const n = Comics.must(a.comic, ctx); const r = await Comics.plan(n, a.story, { pages: a.pages, replace: a.replace });
     return { summary: `${r.replaced ? 'Planned' : 'Added'} ${r.added} page(s).\n${Comics.describe(FS.get(n.id))}`, open: n.id };
   } });
-defTool({ name: 'comic.edit', toolset: 'comic', category: 'write', summary: 'Change a comic. With page+panel: set scene, characters, caption, dialogue ("Name: text" per line). With page: set layout. page = pages+1 adds a page. remove_page=true deletes that page. style changes the comic style. character+look sets how that character looks in every panel (cast sheet; empty look removes it).',
-  args: [...comicArgs, { n: 'page', t: 'number' }, { n: 'panel', t: 'number' }, { n: 'scene', t: 'string' }, { n: 'characters', t: 'array' }, { n: 'caption', t: 'string' }, { n: 'dialogue', t: 'string' }, { n: 'layout', t: 'string' }, { n: 'style', t: 'string' }, { n: 'remove_page', t: 'boolean' }, { n: 'character', t: 'string' }, { n: 'look', t: 'string' }],
+defTool({ name: 'comic.edit', toolset: 'comic', category: 'write', summary: 'Change a comic. With page+panel: set scene, characters, caption, dialogue ("Name: text" per line). With page: set layout. page = pages+1 adds a page. remove_page=true deletes that page. style changes the comic style. character+look sets how that character looks in every panel (cast sheet; empty look removes it). With page+panel: framing (face|upper|knees|full|auto) sets the shot, and character + show/hide (parts: body, face, eyes, hair, top, bottom, footwear, accessories) shows or hides parts of that character in that panel.',
+  args: [...comicArgs, { n: 'page', t: 'number' }, { n: 'panel', t: 'number' }, { n: 'scene', t: 'string' }, { n: 'characters', t: 'array' }, { n: 'caption', t: 'string' }, { n: 'dialogue', t: 'string' }, { n: 'layout', t: 'string' }, { n: 'style', t: 'string' }, { n: 'remove_page', t: 'boolean' }, { n: 'framing', t: 'string' }, { n: 'show', t: 'array' }, { n: 'hide', t: 'array' }, { n: 'character', t: 'string' }, { n: 'look', t: 'string' }],
   describe: a => `${a.comic}${a.page ? ' p' + a.page : ''}${a.panel ? '.' + a.panel : ''}`,
   async run(a, ctx) {
     const n = Comics.must(a.comic, ctx); const done = [];
     if (a.style != null) { n.data.style = a.style; done.push('style'); }
-    if (a.character) {
+    if (a.character && a.look == null && (a.show || a.hide)) { }
+    else if (a.character) {
       const b = Bible.find(a.character, FS.projectOf(n.id)?.id);
       if (b && b.type === 'character' && Bible.text(b)) throw new Error(`${b.name} is in the library: change their appearance there with library.save (it applies to every comic).`);
       n.data.cast = Comics.cast(n); const i = n.data.cast.findIndex(c => normKey(c.name) === normKey(a.character));
@@ -3025,11 +3059,23 @@ defTool({ name: 'comic.edit', toolset: 'comic', category: 'write', summary: 'Cha
           const pn = Comics.panel(n, a.page, a.panel);
           for (const k of ['scene', 'caption', 'dialogue']) if (a[k] != null) { pn[k] = a[k]; done.push(k); }
           if (a.characters) { pn.characters = a.characters; done.push('characters'); }
+          if (a.framing != null) {
+            const f = String(a.framing).toLowerCase().replace(/^(head|close.?up)$/, 'face').replace(/^upper.*/, 'upper').replace(/^full.*/, 'full');
+            pn.shot = { ...(pn.shot || {}) }; if (FRAMINGS[f]) pn.shot.framing = f; else delete pn.shot.framing; done.push('framing ' + (FRAMINGS[f] ? f : 'auto'));
+          }
+          if (a.character && (a.show || a.hide)) {
+            const k = normKey(a.character); const norm2 = xs => (xs || []).map(x => PART_ALIAS[String(x).toLowerCase()] || String(x).toLowerCase()).filter(x => PART_KEYS.includes(x));
+            pn.shot = { ...(pn.shot || {}), adds: { ...(pn.shot?.adds || {}) }, drops: { ...(pn.shot?.drops || {}) } };
+            const show = norm2(a.show), hide = norm2(a.hide);
+            pn.shot.adds[k] = [...new Set([...(pn.shot.adds[k] || []).filter(x => !hide.includes(x)), ...show])];
+            pn.shot.drops[k] = [...new Set([...(pn.shot.drops[k] || []).filter(x => !show.includes(x)), ...hide])];
+            done.push(`${a.character}: ${[...show.map(x => '+' + x), ...hide.map(x => '-' + x)].join(' ')}`);
+          }
         }
       }
     }
     if (!done.length) throw new Error('Nothing to change: give page (and panel) plus the fields to set.');
-    await Comics.save(n);
+    await Comics.save(n); if (a.look != null) Chars.ensureAll().catch(e => console.warn(e));
     return { summary: `Updated ${P(n.id)}${a.page ? ` page ${a.page}${a.panel ? ' panel ' + a.panel : ''}` : ''}: ${done.join(', ')}.`, open: n.id };
   } });
 defTool({ name: 'comic.draw', toolset: 'comic', category: 'generate', summary: 'Draw panel images (background job): one panel, every undrawn panel of a page (no panel), or of the whole comic (no page). count = candidates per panel (1-4). redo=true redraws drawn panels too.',
@@ -3124,7 +3170,7 @@ Rules:
 # Comics
 - A comic has pages; each page has panels, numbered like page 1 panel 2. comic.read shows one.
 - Usual flow: comic.create, then comic.plan with the user's story (it writes scenes, captions and dialogue), then comic.draw (draws the panels in the background), then comic.export (page images with the text lettered in).
-- Every comic has a cast sheet: one fixed look per character, written automatically when planning (library characters use their library appearance). Each panel prompt copies those looks, so people look the same in every panel. To change how someone looks: comic.edit with character + look, then comic.draw with redo=true.
+- Every comic has a cast sheet: one fixed look per character, written automatically when planning (library characters use their library appearance). Each panel prompt copies those looks, so people look the same in every panel, but only the parts the panel shows: a close-up leaves out the feet, "eyes closed" the eye colour. Set a panel's shot with comic.edit page+panel+framing, or show/hide parts with character + show/hide. To change how someone looks: comic.edit with character + look, then comic.draw with redo=true.
 
 # Example
 User: what's in my Dragon project?
@@ -5482,7 +5528,35 @@ SCREENS.panel = {
         dyn.append(g);
       }
     }
-    const lis = j => { if (j && j.kind === 'comic_draw' && j.args.comicId === n.id) drawDyn(); };
+    const shotBox = h('div', { class: 'vbox' });
+    function drawShot() {
+      shotBox.innerHTML = '';
+      const sh = pn.shot || {};
+      const setShot = async patch => { pn.shot = { ...(pn.shot || {}), ...patch }; await save(); drawShot(); };
+      shotBox.append(h('div', { class: 'vhead' }, icon('user'), h('span', { class: 'grow' }, 'In the shot')),
+        seg([['auto', 'Auto'], ['face', 'Face'], ['upper', 'Upper'], ['knees', 'Knees'], ['full', 'Full']], FRAMINGS[sh.framing] ? sh.framing : 'auto', val => setShot({ framing: val === 'auto' ? undefined : val })),
+        h('div', { class: 'hint', style: { marginTop: '6px' } }, 'Auto reads the scene ("close-up", "from behind", "eyes closed"). Tap a part to show or hide it in this panel only.'));
+      const looks = Comics.fitLooks(n, pn);
+      for (const l of looks) {
+        const keys = PART_KEYS.filter(k => Chars.clauses(l.parts[k]).length); if (!keys.length) continue;
+        const k0 = normKey(l.name);
+        const toggle = async (key, on) => {
+          const auto = Chars.fitOne({ ...l.ref, adds: [], drops: [] }, Chars.shot(pn.scene || '', FRAMINGS[sh.framing] ? sh.framing : null), l.name).why.has(key);
+          const adds = new Set((sh.adds || {})[k0] || []), drops = new Set((sh.drops || {})[k0] || []);
+          adds.delete(key); drops.delete(key);
+          if (on && auto) adds.add(key); if (!on && !auto) drops.add(key);
+          await setShot({ adds: { ...(sh.adds || {}), [k0]: [...adds] }, drops: { ...(sh.drops || {}), [k0]: [...drops] } });
+        };
+        shotBox.append(h('div', { class: 'vgroup' }, h('div', { class: 'vlabel' }, h('span', { class: 'mono' }, l.name)),
+          h('div', { class: 'row wrap' }, keys.map(k => { const on = !l.why.has(k); return h('span', { class: 'chip' + (on ? ' on' : ''), role: 'button', 'aria-pressed': String(on), onclick: () => toggle(k, !on) }, (on ? '✓ ' : '') + PART_SHORT[k]); }))));
+      }
+      const notes = looks.map(l => l.note).filter(Boolean);
+      if (notes.length) shotBox.append(h('div', { class: 'hint', style: { marginTop: '8px' } }, 'Not in this panel: ' + Chars.notesLine(notes)));
+      if (!looks.length) shotBox.append(h('div', { class: 'hint' }, 'No characters with a look in this panel.'));
+    }
+    drawShot();
+    scene.ta.addEventListener('input', debounce(drawShot, 600));
+    const lis = j => { if (j && j.kind === 'comic_draw' && j.args.comicId === n.id) drawDyn(); if (j && j.kind === 'char_split' && j.status !== 'running') drawShot(); };
     Jobs.listeners.add(lis); UI.cleanup = (prev => () => { prev && prev(); Jobs.listeners.delete(lis); })(UI.cleanup);
     drawDyn();
     const order = []; n.data.pages.forEach(pg => Comics.visible(pg).forEach(x => order.push(x.id)));
@@ -5493,7 +5567,7 @@ SCREENS.panel = {
         h('button', { disabled: idx <= 0, onclick: () => nav(-1) }, '‹ Prev'), h('span', { class: 'grow', style: { textAlign: 'center' } }, `${idx + 1} / ${order.length}`), h('button', { disabled: idx >= order.length - 1, onclick: () => nav(1) }, 'Next ›')),
       dyn,
       h('div', { class: 'row' }, h('div', { class: 'label grow' }, 'Scene'), scene.st), scene.ta,
-      field('Characters in this panel', chars),
+      field('Characters in this panel', chars), shotBox,
       h('div', { class: 'row' }, h('div', { class: 'label grow' }, 'Caption'), caption.st), caption.ta,
       h('div', { class: 'row' }, h('div', { class: 'label grow' }, 'Dialogue (one "Name: line" per line)'), dialogue.st), dialogue.ta,
       h('details', { class: 'box', style: { marginTop: '10px' } }, h('summary', null, 'Image prompt'), prompt.ta,
