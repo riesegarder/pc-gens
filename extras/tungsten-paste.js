@@ -1,5 +1,5 @@
 (() => {
-  const V = 9;
+  const V = 10;
   if (window.__tgPaste) { if (window.__tgPaste.dataset.v === String(V)) { window.__tgPaste.style.display = ''; return; } window.__tgPaste.style.display = 'none'; }
   const LIMIT = 2 * 1024 * 1024 - 20000;
   const say = (t, bad, warn) => {
@@ -202,10 +202,10 @@
     return b;
   };
   const menu = document.createElement('div'); menu.style.cssText = 'position:fixed;display:none;flex-direction:column;gap:8px';
-  const reuse = btn('Reuse the last mask', 'mask', () => reuseMask().catch(er => say(er.message, true))); reuse.style.display = 'none';
-  const toS = btn('Send the picture on screen to Studio', 'studio', () => sendToStudio().catch(er => say(er.message, true)));
-  menu.append(toS, reuse, btn('Paste → Image Reference', 'ref', () => fromClipboard('Image Reference')), btn('Paste → Image Source', 'paste', () => fromClipboard('Image Source'), true),
-    btn('Hide (tap the bookmark to bring it back)', 'hide', () => { bar.style.display = 'none'; }));
+  const reuse = btn('Reuse the last mask (Alt+M)', 'mask', () => reuseMask().catch(er => say(er.message, true))); reuse.style.display = 'none';
+  const toS = btn('Send the picture on screen to Studio (Ctrl+Q)', 'studio', () => sendToStudio().catch(er => say(er.message, true)));
+  menu.append(toS, reuse, btn('Paste → Image Reference (Ctrl+Shift+V)', 'ref', () => fromClipboard('Image Reference')), btn('Paste → Image Source (Ctrl+V)', 'paste', () => fromClipboard('Image Source'), true),
+    btn('Hide (Alt+H, or tap the bookmark, brings it back)', 'hide', () => { bar.style.display = 'none'; }));
   const ver = document.createElement('div'); ver.textContent = 'v' + V; ver.style.cssText = 'align-self:center;font-size:11px;color:#9d9d9d;background:#252526;border:1px solid #333336;border-radius:8px;padding:1px 6px;pointer-events:none';
   menu.append(ver);
   const bub = document.createElement('button'); bub.setAttribute('aria-label', 'Paste helper'); bub.style.cssText = round(true) + ';width:48px;height:48px;position:fixed;opacity:.92'; bub.innerHTML = SVG(IC.open);
@@ -242,12 +242,26 @@
   document.addEventListener('pointerdown', e => { if (!bar.contains(e.target)) close(); }, true);
   addEventListener('resize', place); place();
   document.body.append(bar); window.__tgPaste = bar; bar.__props = srcProps; bar.__open = open; setInterval(watch, 1200);
-  document.addEventListener('paste', e => {
-    if (bar.style.display === 'none') return;
-    const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith('image/'));
-    if (!f || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) && document.activeElement.type !== 'file') return;
-    e.preventDefault(); take(f, 'Image Source').catch(er => say(er.message, true));
+  const KEYS = 'Ctrl+V → Image Source · Ctrl+Shift+V → Image Reference · Ctrl+Q → Studio · Alt+M reuse mask · Alt+H hide/show';
+  let pasteTo = null, pasteT = 0;
+  const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && document.activeElement.type !== 'file' || document.activeElement?.isContentEditable;
+  document.addEventListener('keydown', e => {
+    if (window.__tgPaste !== bar) return;
+    const c = e.code;
+    if (e.altKey && !e.ctrlKey && !e.metaKey && c === 'KeyH') { e.preventDefault(); bar.style.display = bar.style.display === 'none' ? '' : 'none'; if (bar.style.display !== 'none') say('Paste helper v' + V + ': back'); return; }
+    if (bar.style.display === 'none' || typing()) return;
+    if (e.ctrlKey && !e.altKey && c === 'KeyQ') { e.preventDefault(); sendToStudio().catch(er => say(er.message, true)); return; }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && c === 'KeyM') { e.preventDefault(); reuseMask().catch(er => say(er.message, true)); return; }
+    if ((e.ctrlKey || e.metaKey) && c === 'KeyV') { pasteTo = e.shiftKey ? 'Image Reference' : 'Image Source'; clearTimeout(pasteT); pasteT = setTimeout(() => { pasteTo = null; }, 1500); }
   });
+  document.addEventListener('paste', e => {
+    if (window.__tgPaste !== bar || bar.style.display === 'none') return;
+    const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith('image/'));
+    if (!f || typing()) return;
+    const to = pasteTo || 'Image Source'; pasteTo = null;
+    e.preventDefault(); take(f, to).catch(er => say(er.message, true));
+  });
+  bub.title = 'Paste helper v' + V + ' · ' + KEYS;
   if (window.opener) toStudioPost({ type: 'ping' });
-  say('Paste helper v' + V + (window.opener ? ': ready, linked to Studio' : ': ready, tap the bubble'));
+  say('Paste helper v' + V + (window.opener ? ': ready, linked to Studio' : ': ready, tap the bubble') + (matchMedia('(any-pointer: fine)').matches ? '. Keys: ' + KEYS : ''));
 })();
