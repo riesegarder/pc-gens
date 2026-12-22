@@ -1,5 +1,5 @@
 (() => {
-  const V = 5;
+  const V = 6;
   if (window.__tgPaste) { if (window.__tgPaste.dataset.v === String(V)) { window.__tgPaste.style.display = ''; return; } window.__tgPaste.style.display = 'none'; }
   const LIMIT = 2 * 1024 * 1024 - 20000;
   const say = (t, bad, warn) => {
@@ -189,7 +189,7 @@
   };
   const menu = document.createElement('div'); menu.style.cssText = 'position:fixed;display:none;flex-direction:column;gap:8px';
   const reuse = btn('Reuse the last mask', 'mask', () => reuseMask().catch(er => say(er.message, true))); reuse.style.display = 'none';
-  const toS = btn('Send the picture on screen to Studio', 'studio', () => sendToStudio().catch(er => say(er.message, true))); toS.style.display = window.opener ? '' : 'none';
+  const toS = btn('Send the picture on screen to Studio', 'studio', () => sendToStudio().catch(er => say(er.message, true)));
   menu.append(toS, reuse, btn('Paste → Image Reference', 'ref', () => fromClipboard('Image Reference')), btn('Paste → Image Source', 'paste', () => fromClipboard('Image Source'), true),
     btn('Hide (tap the bookmark to bring it back)', 'hide', () => { bar.style.display = 'none'; }));
   const bub = document.createElement('button'); bub.setAttribute('aria-label', 'Paste helper'); bub.style.cssText = round(true) + ';width:48px;height:48px;position:fixed;opacity:.92'; bub.innerHTML = SVG(IC.open);
