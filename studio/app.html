@@ -356,7 +356,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.10.1: no mask badge over the picture">
+<meta name="publish-note" content="v0.11.0: linked Tungsten tab, pictures sent without the clipboard">
 </head>
 <body>
 <div id="app">
@@ -378,7 +378,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.10.1';
+const APP_VERSION = '0.11.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -7008,6 +7008,41 @@ function paintMaskMenu() {
     has && { icon: 'copy', label: 'Copy picture + mask (for Tungsten)', onClick: () => paintCopy(null, true) },
     { icon: 'copy', label: 'Copy the picture only', onClick: () => paintCopy(null, false) }]);
 }
+const TabLink = {
+  NAME: 'studio-tungsten', URL: 'https://tungsten.run/generator', ORIGIN: 'https://tungsten.run', win: null, pending: null,
+  alive() { try { return !!this.win && !this.win.closed; } catch (e) { return false; } },
+  ensure() {
+    if (this.alive()) { try { this.win.focus(); } catch (e) { } return this.win; }
+    let w = null; try { w = window.open('', this.NAME); } catch (e) { }
+    if (!w) { toast('The browser did not open the Tungsten tab (pop-ups blocked?)', 'err'); return null; }
+    let blank = false; try { blank = !w.location.href || w.location.href === 'about:blank'; } catch (e) { blank = false; }
+    if (blank) { try { w.location.href = this.URL; } catch (e) { } }
+    this.win = w; return w;
+  },
+  post(msg) { if (!this.alive()) return false; try { this.win.postMessage({ studio: 1, ...msg }, this.ORIGIN); return true; } catch (e) { console.warn('tab link', e); return false; } },
+  async send() {
+    const d = Paint.doc; if (!d) return;
+    if (!this.ensure()) return;
+    Paint.commitFloat();
+    const blob = await canvasBlob(Paint.flatten()); const mask = Paint.maskHas() ? await canvasBlob(d.mask.c) : null;
+    this.pending = { type: 'image', id: uid('tl_'), blob, mask, name: d.name };
+    if (!this.post(this.pending)) return toast('The Tungsten tab is not linked: try again', 'err');
+    clearTimeout(this._t);
+    this._t = setTimeout(() => { if (this.pending) toast('Sent. In the Tungsten tab, tap the paste-helper bookmark if its bar is not showing', 'info'); }, 2500);
+  },
+  async onMessage(e) {
+    if (e.origin !== this.ORIGIN || !e.data || e.data.studio !== 1) return;
+    const m = e.data; if (e.source) this.win = e.source;
+    if (m.type === 'ping') { if (this.pending) this.post(this.pending); else this.post({ type: 'hello' }); return; }
+    if (m.type === 'got') { if (this.pending && m.id === this.pending.id) { this.pending = null; clearTimeout(this._t); toast(m.error ? 'Tungsten: ' + m.error : 'In Tungsten\'s Image Source' + (m.mask ? ' with the mask' : ''), m.error ? 'err' : 'ok'); } return; }
+    if (m.type === 'image' && m.blob instanceof Blob) {
+      if (UI.view.screen !== 'paint') UI.go({ screen: 'paint' });
+      await paintReceive(m.blob, m.name || 'From Tungsten');
+      this.post({ type: 'got', id: m.id });
+    }
+  },
+};
+window.addEventListener('message', e => { TabLink.onMessage(e).catch(er => toast(er.message, 'err')); });
 const PAINT_ICON = { brush: 'brush', eraser: 'eraser', fill: 'bucket', picker: 'pipette', rect: 'rectsel', lasso: 'lasso', poly: 'polysel', wand: 'wand', move: 'drag', hand: 'hand' };
 SCREENS.paint = {
   title() { const d = Paint.doc; return { t1: 'Image editor', t2: d ? `${d.name} · ${d.w}×${d.h}` : 'Paste or open a picture' }; },
@@ -7023,6 +7058,8 @@ SCREENS.paint = {
       d && { sep: true },
       d && { icon: 'copy', label: 'Copy the picture only', onClick: () => paintCopy(null, false) },
       d && Paint.maskHas() && { icon: 'copy', label: 'Copy picture + mask (for Tungsten)', onClick: () => paintCopy(null, true) },
+      d && { icon: 'send', label: Paint.maskHas() ? 'Send picture + mask to the Tungsten tab' : 'Send to the Tungsten tab', onClick: () => TabLink.send().catch(e => toast(e.message, 'err')) },
+      { icon: 'open', label: 'Open the linked Tungsten tab', onClick: () => TabLink.ensure() },
       d && { icon: 'mask', label: 'Inpaint mask…', onClick: paintMaskMenu },
       d && { icon: 'gallery', label: 'Save to Studio images', onClick: () => Paint.saveToStudio().then(n => toast('Saved to ' + P(n.id)), e => toast(e.message, 'err')) },
       d && { icon: 'download', label: 'Download PNG', onClick: async () => Data.download({ blob: await Paint.pngBlob(), filename: (d.name || 'image').replace(/[^\w\- ]+/g, '_') + ' edit.png' }) },
@@ -7118,6 +7155,7 @@ SCREENS.paint = {
         h('button', { class: 'icon', 'aria-label': 'Undo', title: 'Undo', disabled: !Paint.undoStack.length && !Paint.float && !Paint.poly, onclick: () => Paint.undo() }, icon('undo')),
         h('button', { class: 'icon', 'aria-label': 'Redo', title: 'Redo', disabled: !Paint.redoStack.length, onclick: () => Paint.redo() }, icon('redo')),
         h('button', { class: 'icon', 'aria-label': 'Save to Studio images', title: 'Save to Studio', onclick: e => busy(e.currentTarget, '…', async () => { const n = await Paint.saveToStudio(); toast('Saved to ' + P(n.id)); }) }, icon('gallery')),
+        h('button', { class: 'icon', 'aria-label': 'Send to the Tungsten tab', title: 'Send to the Tungsten tab (no clipboard)', onclick: () => TabLink.send().catch(er => toast(er.message, 'err')) }, icon('send')),
         h('button', { class: 'primary pt-copy', onclick: e => paintCopy(e.currentTarget) }, icon('copy', { cls: 'sm' }), Paint.maskHas() ? 'Copy + mask' : 'Copy'));
     };
     const drawZoom = () => { zoom.textContent = Paint.doc ? Math.round(Paint.view.z * 100) + '%' : ''; };
@@ -7131,7 +7169,9 @@ SCREENS.paint = {
         h('div', { class: 'row', style: { gap: '8px', marginTop: '10px', flexWrap: 'wrap' } },
           h('button', { onclick: () => pickLocalImage(f => paintReceive(f, f.name.replace(/\.\w+$/, ''))) }, icon('upload', { cls: 'sm' }), 'Device'),
           h('button', { onclick: () => paintFromStudio(false) }, icon('gallery', { cls: 'sm' }), 'Studio'),
-          h('button', { onclick: paintNewBlank }, icon('plus', { cls: 'sm' }), 'Blank'))));
+          h('button', { onclick: paintNewBlank }, icon('plus', { cls: 'sm' }), 'Blank')),
+        h('div', { class: 'hint' }, 'Or skip the clipboard: open Tungsten as a linked tab, then use "→ Studio" on the paste-helper bar there.'),
+        h('button', { style: { width: '100%' }, onclick: () => TabLink.ensure() }, icon('open', { cls: 'sm' }), 'Open the linked Tungsten tab')));
     };
     const layout = () => {
       const has = !!Paint.doc;
