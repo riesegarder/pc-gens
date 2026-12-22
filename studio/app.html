@@ -341,6 +341,19 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sw { width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 0; border-radius: 50%; border: 2px solid #333336; }
 .pt-note { font-size: 12px; color: #9d9d9d; white-space: nowrap; }
 .pt-opts button.on { color: #e7e7e7; border-color: #0078d4; }
+.pt-adj { border-top: 1px solid #333336; background: #1f1f20; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
+.pt-adj-m { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+.pt-adj-m .pt-rng { flex: 1; width: auto; min-width: 0; }
+.pt-wrap { white-space: normal; line-height: 1.3; }
+.pt-adj-ref { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px 4px 4px; border-radius: 12px; flex: none; }
+.pt-adj-ref img { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; }
+.pt-adj-ref.on { border-color: #0078d4; background: rgba(0,120,212,.18); color: #e7e7e7; }
+.pt-adj-g { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+.pt-adj-g .pt-rng { width: auto; }
+.pt-adj-g .pt-rng input { min-height: 32px; }
+.pt-adj-b { display: flex; gap: 6px; }
+.pt-adj-b > button { flex: 1; min-height: 40px; padding: 0 8px; }
+.pt-adj-b > button.primary { flex: 1.3; }
 .pt-empty { flex: 1; overflow-y: auto; padding: 16px 12px; display: flex; align-items: flex-start; justify-content: center; }
 .pt-start { max-width: 460px; width: 100%; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .pt-start-t { font-weight: 600; color: #e7e7e7; font-size: 15px; }
@@ -356,7 +369,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.11.0: linked Tungsten tab, pictures sent without the clipboard">
+<meta name="publish-note" content="v0.12.0: colour tools (match to a reference, sliders), undo keeps the zoom">
 </head>
 <body>
 <div id="app">
@@ -378,7 +391,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.11.0';
+const APP_VERSION = '0.12.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -563,6 +576,7 @@ const ICONS = {
   users: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M16 5a3 3 0 0 1 0 6M21 20c0-2.5-1.5-4-3.5-4.7"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
   book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+  sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
   sparkle: '<path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
@@ -6305,6 +6319,54 @@ async function blobBitmap(blob) {
     try { const img = new Image(); img.src = u; await img.decode(); return img; } catch (e2) { throw new Error('That is not an image this browser can open.'); } finally { setTimeout(() => URL.revokeObjectURL(u), 1000); }
   }
 }
+const PaintColor = {
+  tables() {
+    if (this._lin) return;
+    const L = this._lin = new Float32Array(256); for (let i = 0; i < 256; i++) { const c = i / 255; L[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+    const G = this._gam = new Uint8ClampedArray(4097); for (let i = 0; i <= 4096; i++) { const v = i / 4096; G[i] = Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)); }
+  },
+  stats(data, sel) {
+    this.tables(); const T = this._lin, n = data.length / 4, step = Math.max(1, Math.floor(n / 250000));
+    let c = 0, sL = 0, sL2 = 0, sC = 0;
+    for (let i = 0; i < n; i += step) {
+      const k = i * 4; if (data[k + 3] < 128 || (sel && sel[k + 3] < 128)) continue;
+      const r = T[data[k]], g = T[data[k + 1]], b = T[data[k + 2]];
+      const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), q = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+      const L = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * q, A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * q, B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * q;
+      c++; sL += L; sL2 += L * L; sC += Math.sqrt(A * A + B * B);
+    }
+    if (!c) return null; const mL = sL / c; return { mL, sdL: Math.sqrt(Math.max(1e-6, sL2 / c - mL * mL)), mC: sC / c };
+  },
+  recipe({ src, ref, k = 1, br = 0, ct = 0, sat = 0, vib = 0 }) {
+    let Lmul = 1, Ladd = 0, Cmul = 1; const P0 = src ? src.mL : 0.5;
+    if (src && ref && k > 0) {
+      const ratio = clamp(ref.sdL / Math.max(1e-3, src.sdL), 0.6, 1.8), shift = clamp(ref.mL - src.mL, -0.25, 0.25);
+      Lmul = 1 + k * (ratio - 1); Ladd = k * (src.mL * (1 - ratio) + shift);
+      Cmul = 1 + k * (clamp(ref.mC / Math.max(1e-3, src.mC), 0.5, 2.5) - 1);
+    }
+    const P = P0 * Lmul + Ladd, cf = 1 + ct / 100;
+    Lmul *= cf; Ladd = (Ladd - P) * cf + P + br / 100 * 0.2; Cmul *= 1 + sat / 100;
+    return { Lmul, Ladd, Cmul, vib: vib / 100, id: Lmul === 1 && Ladd === 0 && Cmul === 1 && !vib };
+  },
+  apply(src, dst, R) {
+    this.tables(); const T = this._lin, G = this._gam, n = src.length;
+    if (R.id) { dst.set(src); return; }
+    const { Lmul, Ladd, Cmul, vib } = R;
+    for (let k = 0; k < n; k += 4) {
+      const al = src[k + 3]; dst[k + 3] = al; if (!al) { dst[k] = src[k]; dst[k + 1] = src[k + 1]; dst[k + 2] = src[k + 2]; continue; }
+      const r = T[src[k]], g = T[src[k + 1]], b = T[src[k + 2]];
+      const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), q = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+      let L = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * q, A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * q, B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * q;
+      L = L * Lmul + Ladd; L = L < 0 ? 0 : L > 1 ? 1 : L;
+      let f = Cmul; if (vib) { const C = Math.sqrt(A * A + B * B) * Cmul; f *= 1 + vib * Math.max(0, 1 - C / 0.2); if (f < 0) f = 0; }
+      A *= f; B *= f;
+      const l2 = L + 0.3963377774 * A + 0.2158037573 * B, m2 = L - 0.1055613458 * A - 0.0638541728 * B, q2 = L - 0.0894841775 * A - 1.2914855480 * B;
+      const l3 = l2 * l2 * l2, m3 = m2 * m2 * m2, q3 = q2 * q2 * q2;
+      let R2 = 4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * q3, G2 = -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * q3, B2 = -0.0041960863 * l3 - 0.7034186147 * m3 + 1.7076147010 * q3;
+      dst[k] = G[R2 <= 0 ? 0 : R2 >= 1 ? 4096 : (R2 * 4096 + 0.5) | 0]; dst[k + 1] = G[G2 <= 0 ? 0 : G2 >= 1 ? 4096 : (G2 * 4096 + 0.5) | 0]; dst[k + 2] = G[B2 <= 0 ? 0 : B2 >= 1 ? 4096 : (B2 * 4096 + 0.5) | 0];
+    }
+  },
+};
 const Paint = {
   doc: null, tool: 'brush', prevTool: 'brush', undoStack: [], redoStack: [], float: null, poly: null, lasso: null, rsel: null, stroke: null, drag: null,
   hover: null, listeners: new Set(), view: { z: 1, x: 0, y: 0 }, cv: null, raf: 0, scr: [], restored: false, needFit: false,
@@ -6318,7 +6380,7 @@ const Paint = {
   newDoc(w, h, src = null, name = 'Image', srcId = null, keepMask = null) {
     let s = 1; if (Math.max(w, h) > PAINT_MAX_SIDE) s = PAINT_MAX_SIDE / Math.max(w, h);
     const W = Math.max(1, Math.round(w * s)), H = Math.max(1, Math.round(h * s));
-    this.doc = { w: W, h: H, layers: [], active: 0, sel: null, name, n: 1, srcId };
+    this.doc = { w: W, h: H, layers: [], active: 0, sel: null, name, n: 1, srcId }; this.adj = null;
     const L = this.mkLayer(src ? 'Background' : 'Layer 1');
     const g = L.c.getContext('2d');
     if (src) g.drawImage(src, 0, 0, W, H); else { g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); }
@@ -6340,7 +6402,7 @@ const Paint = {
     this.tx('Paste as layer', () => { const l = this.mkLayer(`${name} ${++d.n}`, c); d.layers.splice(d.active + 1, 0, l); d.active++; });
     if (!(w >= d.w - 1 && h >= d.h - 1)) this.setTool('move');
   },
-  async close() { this.doc = null; this.float = null; this.poly = null; this.undoStack = []; this.redoStack = []; this.scr = []; clearTimeout(this._as); await DB.del('kv', 'paintdoc'); this.emit('doc'); },
+  async close() { this.doc = null; this.adj = null; this.float = null; this.poly = null; this.undoStack = []; this.redoStack = []; this.scr = []; clearTimeout(this._as); await DB.del('kv', 'paintdoc'); this.emit('doc'); },
   snap() { const d = this.doc; return { w: d.w, h: d.h, active: d.active, layers: d.layers.map(l => ({ l, c: l.c, vis: l.vis, op: l.op, name: l.name })), mask: d.mask && { c: d.mask.c, vis: d.mask.vis } }; },
   restore(s) {
     const d = this.doc; d.w = s.w; d.h = s.h;
@@ -6375,20 +6437,21 @@ const Paint = {
     if (this.float) return this.cancelFloat();
     if (this.poly) { this.poly = null; this.emit('ui'); return this.draw(); }
     const e = this.undoStack.pop(); if (!e) return toast('Nothing to undo');
-    this.restore(e.s0);
+    const sz = this.sizeKey(); this.restore(e.s0);
     for (const p of [...e.pix].reverse()) { p.c.getContext('2d').putImageData(p.before, p.x, p.y); p.l.ver++; }
     if (e.sel) this.doc.sel = e.sel.before;
-    this.redoStack.push(e); this.afterSize(); this.emit('change'); this.draw(); this.autosave();
+    this.redoStack.push(e); this.afterSize(sz); this.emit('change'); this.draw(); this.autosave();
   },
   redo() {
     const e = this.redoStack.pop(); if (!e) return toast('Nothing to redo');
     this.commitFloat();
-    this.restore(e.s1);
+    const sz = this.sizeKey(); this.restore(e.s1);
     for (const p of e.pix) { p.c.getContext('2d').putImageData(p.after, p.x, p.y); p.l.ver++; }
     if (e.sel) this.doc.sel = e.sel.after;
-    this.undoStack.push(e); this.afterSize(); this.emit('change'); this.draw(); this.autosave();
+    this.undoStack.push(e); this.afterSize(sz); this.emit('change'); this.draw(); this.autosave();
   },
-  afterSize() { const d = this.doc; if (this._lastSize !== d.w + 'x' + d.h) { this._lastSize = d.w + 'x' + d.h; this.scr = []; this.fit(); } },
+  sizeKey() { const d = this.doc; return d ? d.w + 'x' + d.h : ''; },
+  afterSize(before) { if (before !== this.sizeKey()) { this.scr = []; this.fit(); } },
   scratch(k) { const d = this.doc; let c = this.scr[k]; if (!c || c.width !== d.w || c.height !== d.h) c = this.scr[k] = mkCanvas(d.w, d.h); return c; },
   bounds(c) {
     const { width: w, height: h } = c; const a = c.getContext('2d').getImageData(0, 0, w, h).data;
@@ -6551,17 +6614,66 @@ const Paint = {
   },
   crop() {
     const d = this.doc; if (!d.sel) return toast('Select the area to keep first');
-    const b = this.bounds(d.sel);
+    const b = this.bounds(d.sel); const sz = this.sizeKey();
     this.tx('Crop', () => {
       for (const l of [...d.layers, d.mask]) { const c = mkCanvas(b.w, b.h); c.getContext('2d').drawImage(l.c, -b.x, -b.y); l.c = c; }
       d.w = b.w; d.h = b.h; this.touchSel(); d.sel = null;
     });
-    this.afterSize();
+    this.afterSize(sz);
   },
   selOverlay() {
     const s = this.doc.sel; if (this._ov && this._ov.src === s) return this._ov.c;
     const c = cloneCanvas(s); const g = c.getContext('2d'); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#4daafc'; g.fillRect(0, 0, c.width, c.height);
     this._ov = { src: s, c }; return c;
+  },
+  adj: null,
+  async adjOpen() {
+    const d = this.doc; if (!d) return; this.commitFloat(); if (this.poly) this.poly = null; if (this.maskMode) this.setMaskMode(false);
+    const s = Math.min(1, 1400 / Math.max(d.w, d.h)), pw = Math.max(1, Math.round(d.w * s)), ph = Math.max(1, Math.round(d.h * s));
+    const orig = mkCanvas(pw, ph); const og = orig.getContext('2d'); og.drawImage(this.flatten(), 0, 0, pw, ph);
+    const src = og.getImageData(0, 0, pw, ph);
+    let sel = null; if (d.sel) { sel = mkCanvas(pw, ph); sel.getContext('2d').drawImage(d.sel, 0, 0, pw, ph); }
+    this.adj = { orig, src, sel, pv: mkCanvas(pw, ph), out: new ImageData(pw, ph), before: false, match: false, k: 1, br: 0, ct: 0, sat: 0, vib: 0, ref: null,
+      srcS: PaintColor.stats(src.data, sel && sel.getContext('2d').getImageData(0, 0, pw, ph).data) };
+    this.adjPreview(); this.emit('adj');
+    try { const r = await DB.get('kv', 'paintref'); if (r && r.v && r.v.blob && this.adj) await this.adjRef(r.v.blob, r.v.name, true); } catch (e) { console.warn('paint ref', e); }
+  },
+  async adjRef(blob, name = 'Reference', quiet = false) {
+    const a = this.adj; if (!a) return;
+    const bmp = await blobBitmap(blob); const s = Math.min(1, 512 / Math.max(bmp.width, bmp.height));
+    const c = mkCanvas(Math.max(1, Math.round(bmp.width * s)), Math.max(1, Math.round(bmp.height * s))); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const st = PaintColor.stats(c.getContext('2d').getImageData(0, 0, c.width, c.height).data); if (!st) throw new Error('That picture has no opaque pixels.');
+    const t = mkCanvas(96, 96); const tg = t.getContext('2d'); const ts = Math.max(96 / c.width, 96 / c.height); tg.drawImage(c, (96 - c.width * ts) / 2, (96 - c.height * ts) / 2, c.width * ts, c.height * ts);
+    a.ref = { stats: st, name, thumb: t.toDataURL('image/jpeg', 0.8) };
+    if (!quiet) { a.match = true; DB.put('kv', { k: 'paintref', v: { blob, name } }).catch(e => console.warn(e)); }
+    this.adjPreview(); this.emit('adjui');
+  },
+  adjRecipe() { const a = this.adj; return PaintColor.recipe({ src: a.srcS, ref: a.match && a.ref ? a.ref.stats : null, k: a.k, br: a.br, ct: a.ct, sat: a.sat, vib: a.vib }); },
+  adjSet(patch) { if (!this.adj) return; Object.assign(this.adj, patch); this.adjPreview(); },
+  adjPreview() {
+    if (this._adjRaf) return;
+    this._adjRaf = requestAnimationFrame(() => {
+      this._adjRaf = 0; const a = this.adj; if (!a) return;
+      PaintColor.apply(a.src.data, a.out.data, this.adjRecipe());
+      const g = a.pv.getContext('2d'); g.globalCompositeOperation = 'copy'; g.putImageData(a.out, 0, 0);
+      if (a.sel) { g.globalCompositeOperation = 'destination-in'; g.drawImage(a.sel, 0, 0); g.globalCompositeOperation = 'destination-over'; g.drawImage(a.orig, 0, 0); }
+      g.globalCompositeOperation = 'source-over'; this.draw();
+    });
+  },
+  adjChanged() { const a = this.adj; return !!a && !this.adjRecipe().id; },
+  adjCancel() { this.adj = null; this.emit('adj'); this.draw(); },
+  adjApply() {
+    const a = this.adj, d = this.doc; if (!a || !d) return;
+    const R = this.adjRecipe(); if (R.id) return this.adjCancel();
+    const out = d.layers.map(l => {
+      const c = mkCanvas(d.w, d.h); const g = c.getContext('2d'); const img = l.c.getContext('2d').getImageData(0, 0, d.w, d.h);
+      const o = g.createImageData(d.w, d.h); PaintColor.apply(img.data, o.data, R); g.putImageData(o, 0, 0);
+      if (d.sel) { g.globalCompositeOperation = 'destination-in'; g.drawImage(d.sel, 0, 0); g.globalCompositeOperation = 'destination-over'; g.drawImage(l.c, 0, 0); g.globalCompositeOperation = 'source-over'; }
+      return c;
+    });
+    this.adj = null;
+    this.tx(a.match ? 'Match colours' : 'Adjust colours', () => d.layers.forEach((l, i) => { l.c = out[i]; l.ver++; }));
+    this.emit('adj');
   },
   maskHas() {
     const m = this.doc?.mask; if (!m) return false;
@@ -6754,14 +6866,15 @@ const Paint = {
     const { z, x, y } = this.view;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = this.checker(g); g.fillRect(x, y, d.w * z, d.h * z);
     g.setTransform(dpr * z, 0, 0, dpr * z, dpr * x, dpr * y); g.imageSmoothingEnabled = z < 2; g.imageSmoothingQuality = 'high';
-    for (const l of d.layers) {
+    if (this.adj) g.drawImage(this.adj.before ? this.adj.orig : this.adj.pv, 0, 0, d.w, d.h);
+    else for (const l of d.layers) {
       if (!l.vis) continue;
       g.globalAlpha = l.op; g.drawImage(this.layerView(l), 0, 0);
       if (this.float && this.float.l === l) this.drawFloat(g);
     }
-    if (d.mask && (d.mask.vis || this.maskMode)) { g.globalAlpha = 0.5; g.drawImage(this.layerView(d.mask), 0, 0); if (this.float && this.float.l === d.mask) this.drawFloat(g); }
+    if (!this.adj && d.mask && (d.mask.vis || this.maskMode)) { g.globalAlpha = 0.5; g.drawImage(this.layerView(d.mask), 0, 0); if (this.float && this.float.l === d.mask) this.drawFloat(g); }
     g.globalAlpha = 1;
-    if (d.sel) { g.globalAlpha = 0.3; g.drawImage(this.selOverlay(), 0, 0); g.globalAlpha = 1; }
+    if (d.sel && !this.adj) { g.globalAlpha = 0.3; g.drawImage(this.selOverlay(), 0, 0); g.globalAlpha = 1; }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const S = p => [x + p.x * z, y + p.y * z];
     g.lineWidth = 1.5; g.strokeStyle = '#4daafc'; g.fillStyle = '#4daafc';
@@ -6777,7 +6890,7 @@ const Paint = {
       const f = this.float; g.save(); g.translate(x + f.cx * z, y + f.cy * z); g.rotate(f.r * Math.PI / 180);
       const w = f.src.width * f.s * z, h = f.src.height * f.s * z; g.setLineDash([6, 4]); g.strokeRect(-w / 2, -h / 2, w, h); g.setLineDash([]); g.restore();
     }
-    if (this.hover && (this.tool === 'brush' || this.tool === 'eraser')) { g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1; g.beginPath(); g.arc(this.hover.sx, this.hover.sy, Math.max(1, this.opt().size / 2 * z), 0, Math.PI * 2); g.stroke(); }
+    if (this.hover && !this.adj && (this.tool === 'brush' || this.tool === 'eraser')) { g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1; g.beginPath(); g.arc(this.hover.sx, this.hover.sy, Math.max(1, this.opt().size / 2 * z), 0, Math.PI * 2); g.stroke(); }
     if (this.sizeHold || Date.now() < (this.sizeUntil || 0)) this.drawSize(g, cv.clientWidth / 2, cv.clientHeight / 2, z);
     if (this.pick) this.drawPick(g, x + this.pick.p.x * z, y + this.pick.p.y * z, cv.clientWidth);
   },
@@ -6821,7 +6934,7 @@ const Paint = {
       }
       if (pts.size > 2) return;
       const s = local(e); start = s; moved = false;
-      if (this.tool === 'hand' || e.button === 1 || this.space) { mode = 'pan'; pan = { s, v: { ...this.view } }; return; }
+      if (this.tool === 'hand' || e.button === 1 || this.space || this.adj) { mode = 'pan'; pan = { s, v: { ...this.view } }; return; }
       if (e.button === 2) { mode = null; return; }
       mode = 'tool'; this.toolDown(toDoc(s), e);
     });
@@ -7061,6 +7174,7 @@ SCREENS.paint = {
       d && { icon: 'send', label: Paint.maskHas() ? 'Send picture + mask to the Tungsten tab' : 'Send to the Tungsten tab', onClick: () => TabLink.send().catch(e => toast(e.message, 'err')) },
       { icon: 'open', label: 'Open the linked Tungsten tab', onClick: () => TabLink.ensure() },
       d && { icon: 'mask', label: 'Inpaint mask…', onClick: paintMaskMenu },
+      d && { icon: 'sliders', label: 'Adjust colours / match to a reference…', onClick: () => Paint.adjOpen() },
       d && { icon: 'gallery', label: 'Save to Studio images', onClick: () => Paint.saveToStudio().then(n => toast('Saved to ' + P(n.id)), e => toast(e.message, 'err')) },
       d && { icon: 'download', label: 'Download PNG', onClick: async () => Data.download({ blob: await Paint.pngBlob(), filename: (d.name || 'image').replace(/[^\w\- ]+/g, '_') + ' edit.png' }) },
       d && d.sel && { icon: 'crop', label: 'Crop to the selection', onClick: () => Paint.crop() },
@@ -7146,6 +7260,7 @@ SCREENS.paint = {
       tools.innerHTML = '';
       tools.append(h('button', { class: 'pt-tool pt-mtool' + (Paint.maskMode ? ' on' : ''), 'aria-label': 'Inpaint mask', title: 'Inpaint mask (Q)', 'aria-pressed': String(!!Paint.maskMode), onclick: () => Paint.setMaskMode(!Paint.maskMode) }, icon('mask')), h('span', { class: 'pt-sep' }));
       for (const [k, label] of PAINT_TOOLS) tools.append(h('button', { class: 'pt-tool' + (Paint.tool === k ? ' on' : ''), 'aria-label': label, title: label, 'aria-pressed': String(Paint.tool === k), onclick: () => Paint.setTool(k) }, icon(PAINT_ICON[k])));
+      tools.append(h('span', { class: 'pt-sep' }), h('button', { class: 'pt-tool', 'aria-label': 'Adjust colours', title: 'Adjust colours', onclick: () => Paint.adjOpen() }, icon('sliders')));
     };
     const drawActs = () => {
       acts.innerHTML = ''; const d = Paint.doc; if (!d) return;
@@ -7157,6 +7272,40 @@ SCREENS.paint = {
         h('button', { class: 'icon', 'aria-label': 'Save to Studio images', title: 'Save to Studio', onclick: e => busy(e.currentTarget, '…', async () => { const n = await Paint.saveToStudio(); toast('Saved to ' + P(n.id)); }) }, icon('gallery')),
         h('button', { class: 'icon', 'aria-label': 'Send to the Tungsten tab', title: 'Send to the Tungsten tab (no clipboard)', onclick: () => TabLink.send().catch(er => toast(er.message, 'err')) }, icon('send')),
         h('button', { class: 'primary pt-copy', onclick: e => paintCopy(e.currentTarget) }, icon('copy', { cls: 'sm' }), Paint.maskHas() ? 'Copy + mask' : 'Copy'));
+    };
+    const adjp = h('div', { class: 'pt-adj' });
+    const pickRef = () => {
+      const use = (blob, name) => Paint.adjRef(blob, name).catch(e => toast(e.message, 'err'));
+      Modal.menu('Match colours to…', [
+        { icon: 'gallery', label: 'A Studio image', onClick: () => pickImagesModal(curProjectId(), async ids => { const n = FS.get(ids[0]); const r = n && await Blobs.get(n.data.blobId); if (r) use(r.blob, n.name); }, [], 1) },
+        { icon: 'upload', label: 'A picture from this device', onClick: () => pickLocalImage(f => use(f, f.name.replace(/\.\w+$/, ''))) },
+        { icon: 'clipboard', label: 'The picture on the clipboard', onClick: async () => {
+          try { if (navigator.clipboard?.read) { const b = await Paint.readClipboard(); if (b) return use(b, 'Pasted'); } } catch (e) { }
+          let m; m = Modal.open({ title: 'Paste the reference', body: pasteBox(b => { m.close(); use(b, 'Pasted'); }) });
+        } }]);
+    };
+    const drawAdj = () => {
+      adjp.innerHTML = ''; const a = Paint.adj; if (!a) return;
+      const set = k => v => Paint.adjSet({ [k]: v });
+      const pct = v => (v > 0 ? '+' : '') + v;
+      const m = h('div', { class: 'pt-adj-m' });
+      if (a.ref) m.append(...[
+        h('button', { class: 'pt-adj-ref' + (a.match ? ' on' : ''), 'aria-pressed': String(a.match), title: a.ref.name, onclick: () => { Paint.adjSet({ match: !a.match }); drawAdj(); } },
+          h('img', { src: a.ref.thumb, alt: '' }), h('span', null, a.match ? 'Matching' : 'Match'), a.match ? icon('check', { cls: 'sm' }) : null),
+        a.match ? rng('Strength', 0, 100, 5, Math.round(a.k * 100), v => v + '%', v => Paint.adjSet({ k: v / 100 })) : null,
+        h('button', { class: 'small', onclick: pickRef }, 'Change')].filter(Boolean));
+      else m.append(h('button', { class: 'small', onclick: pickRef }, icon('gallery', { cls: 'sm' }), 'Match colours to…'),
+        h('span', { class: 'pt-note pt-wrap' }, "Pick one of the model's own pictures: copies its brightness, contrast and colourfulness"));
+      adjp.append(m,
+        h('div', { class: 'pt-adj-g' },
+          rng('Brightness', -100, 100, 1, a.br, pct, set('br')), rng('Contrast', -100, 100, 1, a.ct, pct, set('ct')),
+          rng('Saturation', -100, 100, 1, a.sat, pct, set('sat')), rng('Vibrance', -100, 100, 1, a.vib, pct, set('vib'))),
+        h('div', { class: 'pt-adj-b' },
+          h('button', { class: a.before ? 'tonal on' : '', 'aria-pressed': String(a.before), onclick: () => { a.before = !a.before; Paint.draw(); drawAdj(); } }, icon('eye', { cls: 'sm' }), a.before ? 'Showing before' : 'Before'),
+          h('button', { onclick: () => { Object.assign(a, { br: 0, ct: 0, sat: 0, vib: 0, match: false, k: 1, before: false }); Paint.adjPreview(); drawAdj(); } }, 'Reset'),
+          h('button', { onclick: () => Paint.adjCancel() }, 'Cancel'),
+          h('button', { class: 'primary', onclick: e => busy(e.currentTarget, '…', async () => { await new Promise(r => setTimeout(r, 30)); Paint.adjApply(); }) }, icon('check', { cls: 'sm' }), 'Apply')),
+        ...(Paint.doc.sel ? [h('div', { class: 'pt-note' }, 'Only inside the selection')] : []));
     };
     const drawZoom = () => { zoom.textContent = Paint.doc ? Math.round(Paint.view.z * 100) + '%' : ''; };
     const drawEmpty = () => {
@@ -7176,8 +7325,8 @@ SCREENS.paint = {
     const layout = () => {
       const has = !!Paint.doc;
       wrap.innerHTML = '';
-      if (has) wrap.append(opts, stage, tools, acts); else { drawEmpty(); wrap.append(empty); }
-      drawOpts(); drawTools(); drawActs(); drawZoom(); Paint.draw();
+      if (has && Paint.adj) wrap.append(stage, adjp); else if (has) wrap.append(opts, stage, tools, acts); else { drawEmpty(); wrap.append(empty); }
+      drawOpts(); drawTools(); drawActs(); drawAdj(); drawZoom(); Paint.draw();
     };
     let layersOpen = null;
     const layersSheet = () => {
@@ -7204,7 +7353,8 @@ SCREENS.paint = {
       layersOpen = Modal.open({ title: 'Layers', body, onClose: () => { Paint.listeners.delete(lis); layersOpen = null; } });
     };
     const lis = k => {
-      if (k === 'doc') { layout(); UI.refreshChrome(); return; }
+      if (k === 'doc' || k === 'adj') { layout(); UI.refreshChrome(); return; }
+      if (k === 'adjui') return drawAdj();
       if (k === 'view') return drawZoom();
       if (k === 'tool') { drawTools(); drawOpts(); drawZoom(); drawActs(); return; }
       if (k === 'opt') return drawOpts();
@@ -7215,7 +7365,7 @@ SCREENS.paint = {
     const back = () => { if (document.visibilityState === 'visible') Paint.heal('visible'); };
     document.addEventListener('visibilitychange', back); window.addEventListener('pageshow', back);
     const onKey = e => {
-      if (UI.view !== v || !Paint.doc || $('#modal-root').children.length) return;
+      if (UI.view !== v || !Paint.doc || Paint.adj || $('#modal-root').children.length) return;
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable) return;
       const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
       if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? Paint.redo() : Paint.undo(); return; }
