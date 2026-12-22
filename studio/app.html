@@ -263,8 +263,57 @@ details.box > .in { padding: 0 14px 14px; }
 .cpanel .no { position: absolute; left: 0; top: 0; background: #111; color: #fff; font-size: 10px; padding: 0 4px; }
 .cpanel .say { position: absolute; right: 2px; bottom: 0; font-size: 12px; }
 ::-webkit-scrollbar { width: 6px; height: 6px; } ::-webkit-scrollbar-thumb { background: #4a4a4d; border-radius: 3px; } ::-webkit-scrollbar-track { background: transparent; }
+
+.tg-scenes { display: flex; gap: 6px; overflow-x: auto; flex: 1; min-width: 0; padding: 2px 0; scrollbar-width: none; }
+.tg-sc { flex: none; min-width: 40px; height: 36px; padding: 0 12px; border-radius: 18px; position: relative; display: inline-flex; align-items: center; gap: 4px; }
+.tg-sc.on { background: #0078d4; border-color: #0078d4; color: #fff; }
+.tg-sc.done:not(.on) { color: #89d185; }
+.tg-sc.add { color: var(--dim); }
+.tg-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #d7ba7d; flex: none; }
+.tg-sc .tg-dot { position: absolute; top: 3px; right: 5px; }
+.tg-say { margin-top: 10px; padding: 10px; }
+.tg-say .inrow { display: flex; gap: 8px; align-items: flex-end; }
+.tg-say textarea { flex: 1; min-height: 56px; resize: vertical; }
+.tg-say .micbtn { background: transparent; border-color: transparent; color: var(--dim); }
+.tg-say .micbtn.on { background: #5a1d1d; border-color: #8a2b2b; color: #ffb3a8; }
+.tg-quick { margin-top: 10px; padding: 10px; }
+.tg-ql { font-size: 12px; color: var(--dim); margin: 8px 0 6px; }
+.tg-ql:first-child { margin-top: 0; }
+.tg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tg-chips .chip.on { background: color-mix(in srgb, #4daafc 18%, transparent); border-color: #0078d4; color: #e7e7e7; }
+.tg-chips .chip.off { opacity: .55; text-decoration: line-through; }
+.tg-qa { margin-top: 10px; gap: 8px; }
+.tg-qa input { flex: 1; min-width: 0; }
+.tg-groups { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.tg-g { background: var(--surface, #252526); border: 1px solid #333336; border-radius: 12px; padding: 4px 6px 8px 12px; }
+.tg-g.empty { padding-bottom: 4px; opacity: .8; }
+.tg-g.mine { border-color: #4a4a3a; }
+.tg-gh { display: flex; align-items: center; gap: 6px; min-height: 36px; }
+.tg-gl { font-size: 13px; font-weight: 600; color: #e7e7e7; }
+.tg-from { font-size: 11px; }
+.tchip { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 4px 10px; border-radius: 16px; background: #2d2d30; border: 1px solid #3c3c40; color: #cccccc; font: 13px 'JetBrains Mono', 'Cascadia Code', Consolas, monospace; cursor: pointer; }
+.tchip .tw { color: #4daafc; font-size: 11px; }
+.tchip .to { color: #d7ba7d; font-size: 10px; font-family: Inter, system-ui, sans-serif; }
+.tchip.hid { opacity: .45; text-decoration: line-through; }
+.tchip.brk { color: #c586c0; border-style: dashed; }
+.tchip.add { border-color: #388a34; color: #b5e8a8; }
+.tchip.del { border-color: #8a2b2b; color: #f4a39a; text-decoration: line-through; }
+.tg-diff { display: grid; grid-template-columns: 90px 1fr; gap: 8px; padding: 8px 0; border-bottom: 1px solid #333336; }
+.tg-diff > div:last-child { display: flex; flex-wrap: wrap; gap: 5px; }
+.tg-dl { font-size: 12px; color: var(--dim); padding-top: 6px; }
+.tg-checks { margin-top: 10px; padding: 6px 10px; border-color: #5a4a1d; }
+.tg-ck { display: flex; align-items: center; gap: 8px; font-size: 13px; min-height: 36px; color: #e2c08d; }
+.tg-out { margin-top: 10px; padding: 10px 12px; }
+.tg-pv { display: flex; gap: 6px; align-items: flex-start; }
+.tg-out .mono-pre { font: 12.5px/1.5 'JetBrains Mono', 'Cascadia Code', Consolas, monospace; color: #e7e7e7; user-select: text; -webkit-user-select: text; }
+.tg-out .tg-pvn { color: #9d9d9d; }
+.tg-foot { position: sticky; bottom: -12px; margin: 12px -12px -12px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: #1b1b1c; border-top: 1px solid #333336; display: flex; gap: 8px; }
+.tg-foot > button:not(.icon) { flex: 1; }
+.tg-foot button.on { color: #89d185; }
+.tg-sugg { margin-top: 6px; }
+.tg-s { display: flex; width: 100%; align-items: center; gap: 8px; min-height: 40px; text-align: left; margin-top: 4px; font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace; font-size: 13px; }
 </style>
-<meta name="publish-note" content="v0.7.5: Tungsten panel under Studio">
+<meta name="publish-note" content="v0.8.0: tag prompts with scenes for Tungsten">
 </head>
 <body>
 <div id="app">
@@ -286,7 +335,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.7.5';
+const APP_VERSION = '0.8.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -429,7 +478,7 @@ const DB = {
 
 const DEFAULT_SETTINGS = { defaultPermMode: 'auto', budget: 6000, lastSessionId: null,
   imgCount: 2, imgGuidance: 30, imgResolution: '512x768', keepBatches: 30, imgParallel: 2, diagParallel: 3, charStyle: 'sentences', checkTakes: false,
-  dockUrl: 'https://tungsten.run/generator', dockOpen: false, dockMin: false, dockH: 55 };
+  dockUrl: 'https://tungsten.run/generator', dockOpen: false, dockMin: false, dockH: 55, tagModel: 'wai', tagGroupMap: {}, tagFav: {}, tagRecent: {} };
 let SETTINGS = { ...DEFAULT_SETTINGS };
 let GRANTS = [];
 async function loadKV() {
@@ -441,8 +490,8 @@ const saveGrants = () => DB.put('kv', { k: 'grants', v: GRANTS });
 
 const SYS = { root: 'root', library: 'library', trash: 'trash', profiles: 'lib-profiles', bible: 'lib-bible', prompts: 'lib-prompts' };
 const CONTAINER_TYPES = new Set(['root', 'folder', 'project', 'library', 'trash']);
-const TYPE_ICON = { root: '◇', folder: '▸', project: '◆', library: '▣', trash: '⌫', doc: '≡', session: '✦', profile: '☺', image: '◩', prompt: '❝', character: '☻', style: '✎', place: '⌂', variable: '$', comic: '▥' };
-const TYPE_LABEL = { folder: 'folder', project: 'project', library: 'shared folder', trash: 'trash', doc: 'document', session: 'chat session', profile: 'profile', image: 'image', prompt: 'prompt recipe', character: 'character', style: 'style', place: 'place', variable: 'variable', comic: 'comic' };
+const TYPE_ICON = { root: '◇', folder: '▸', project: '◆', library: '▣', trash: '⌫', doc: '≡', session: '✦', profile: '☺', image: '◩', prompt: '❝', character: '☻', style: '✎', place: '⌂', variable: '$', comic: '▥', tags: '#' };
+const TYPE_LABEL = { folder: 'folder', project: 'project', library: 'shared folder', trash: 'trash', doc: 'document', session: 'chat session', profile: 'profile', image: 'image', prompt: 'prompt recipe', character: 'character', style: 'style', place: 'place', variable: 'variable', comic: 'comic', tags: 'tag prompt' };
 const ICONS = {
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
@@ -511,7 +560,7 @@ function glyph(g) { return ICONS[g] || GLYPH_ICON[g] ? icon(g, { cls: 'sm' }) : 
 function ib(name, label, onclick, cls = 'ghost') { return h('button', { class: cls + ' icon', 'aria-label': label, title: label, onclick }, icon(name)); }
 const TYPE_STYLE = { root: ['folder', '#dcb67a'], folder: ['folder', '#dcb67a'], project: ['project', '#4daafc'], library: ['library', '#9cdcfe'], trash: ['trash', '#9d9d9d'], doc: ['doc', '#4ec9b0'],
   session: ['chat', '#4fc1ff'], roleplay: ['users', '#f28b9b'], profile: ['user', '#9cdcfe'], image: ['image', '#c586c0'], prompt: ['wand', '#c586c0'], character: ['user', '#f28b9b'],
-  style: ['palette', '#dcdcaa'], place: ['pin', '#6ccf9d'], variable: ['braces', '#9cdcfe'], comic: ['comic', '#e8a87c'] };
+  style: ['palette', '#dcdcaa'], place: ['pin', '#6ccf9d'], variable: ['braces', '#9cdcfe'], comic: ['comic', '#e8a87c'], tags: ['hash', '#d7ba7d'] };
 function tintTile(name, color, sm = true) { return h('span', { class: 'tile' + (sm ? ' sm' : ''), style: { background: `color-mix(in srgb, ${color} 16%, transparent)`, color } }, icon(name, { cls: sm ? 'sm' : '' })); }
 function typeKey(n) { return typeof n === 'string' ? n : n.type === 'session' && n.data?.kind === 'roleplay' ? 'roleplay' : n.type; }
 function typeTile(n, sm = true) { const [ic, c] = TYPE_STYLE[typeKey(n)] || ['doc', '#9d9d9d']; return tintTile(ic, c, sm); }
@@ -709,6 +758,7 @@ const FS = {
     if (n.type === 'prompt') return [n.data.prompt, n.data.notes].filter(Boolean).join('\n');
     if (BIBLE_KINDS.includes(n.type)) return [n.data[BIBLE_FIELD[n.type]], n.data.personality, n.data.notes].filter(Boolean).join('\n');
     if (n.type === 'comic') return Comics.describe(n);
+    if (n.type === 'tags') return TagKit.describe(n);
     return '';
   },
 };
@@ -1025,6 +1075,7 @@ defTool({ name: 'fs.read', toolset: 'fs', category: 'read', summary: 'Read a fil
     if (n.type === 'prompt') return { summary: `${head}\nPrompt: ${n.data.prompt || ''}\nNegative: ${n.data.negative || '(none)'}\nSettings: ${recipeSettings(n.data)}${n.data.notes ? '\nNotes: ' + n.data.notes : ''}`, open: n.id };
     if (BIBLE_KINDS.includes(n.type)) return { summary: `${head}\n${bibleInfo(n)}`, open: n.id };
     if (n.type === 'comic') return { summary: `${head}\n${Comics.describe(n)}`, open: n.id };
+    if (n.type === 'tags') return { summary: `${head}\n${TagKit.describe(n)}`, open: n.id };
     return { summary: head, open: n.id };
   } });
 defTool({ name: 'fs.mkdir', toolset: 'fs', category: 'write', summary: 'Create a folder (and any missing parents). Relative paths are inside the current project.',
@@ -1847,6 +1898,334 @@ const Variants = {
   roll(text, projectId) { const p = this.prepare(text, projectId); return this.render(p).text; },
   picksLine(picks) { return (picks || []).map(p => p.value).join(' · '); },
   locksFromPicks(picks) { return Object.fromEntries((picks || []).map(p => [p.key, [p.value]])); },
+};
+const TAG_GROUPS = [
+  ['quality', 'Quality'], ['count', 'Count'], ['character', 'Character'], ['outfit', 'Outfit'], ['props', 'Props'],
+  ['expression', 'Face & gaze'], ['pose', 'Pose'], ['action', 'Action'], ['camera', 'Camera'], ['framing', 'Framing'],
+  ['setting', 'Setting'], ['light', 'Light & weather'], ['style', 'Style'], ['extra', 'Other'], ['negative', 'Negative']];
+const TG_KEYS = TAG_GROUPS.map(g => g[0]);
+const TG_LABEL = Object.fromEntries(TAG_GROUPS);
+const TG_ALIAS = { quality: 'quality', count: 'count', character: 'character', characters: 'character', char: 'character', body: 'character', appearance: 'character',
+  outfit: 'outfit', clothes: 'outfit', clothing: 'outfit', props: 'props', prop: 'props', objects: 'props', items: 'props',
+  expression: 'expression', face: 'expression', 'face & gaze': 'expression', gaze: 'expression', emotion: 'expression',
+  pose: 'pose', action: 'action', actions: 'action', camera: 'camera', angle: 'camera', view: 'camera', framing: 'framing', shot: 'framing',
+  setting: 'setting', background: 'setting', place: 'setting', scene: 'setting', light: 'light', lighting: 'light', 'light & weather': 'light', weather: 'light', time: 'light',
+  style: 'style', artist: 'style', extra: 'extra', other: 'extra', misc: 'extra', negative: 'negative', 'negative prompt': 'negative' };
+const TAG_MODELS = {
+  wai: { name: 'WAI-Illustrious', quality: ['masterpiece', 'best quality', 'amazing quality'], negative: ['bad quality', 'worst quality', 'worst detail', 'sketch', 'censor'],
+    note: 'Sampler Euler a · 25–30 steps · CFG 5–6 · Clip skip 2' },
+  illustrious: { name: 'Illustrious (general)', quality: ['masterpiece', 'best quality', 'very aesthetic', 'absurdres'], negative: ['lowres', 'worst quality', 'bad quality', 'bad anatomy', 'bad hands', 'jpeg artifacts', 'signature', 'watermark'],
+    note: 'Sampler Euler a · 25–30 steps · CFG 5–7' },
+  none: { name: 'No preset', quality: [], negative: [], note: '' },
+};
+const TAG_COMMON = {
+  quality: 'masterpiece, best quality, amazing quality, very aesthetic, absurdres, highres, newest, high quality',
+  count: '1girl, 1boy, 2girls, 2boys, 1other, solo, multiple girls, multiple boys, no humans, solo focus',
+  character: 'long hair, short hair, medium hair, very long hair, black hair, brown hair, blonde hair, white hair, grey hair, silver hair, red hair, blue hair, pink hair, purple hair, green hair, orange hair, multicolored hair, ponytail, twintails, braid, bangs, ahoge, messy hair, hair over one eye, blue eyes, red eyes, green eyes, brown eyes, yellow eyes, purple eyes, black eyes, grey eyes, heterochromia, pointy ears, animal ears, cat ears, fox ears, tail, wings, horns, freckles, scar, mole, muscular, muscular male, tall, petite, dark skin, pale skin, tan, elf, beard, facial hair, mature male, mature female, old man, child',
+  outfit: 'shirt, white shirt, t-shirt, dress, skirt, pleated skirt, pants, shorts, jeans, jacket, coat, hoodie, sweater, cardigan, vest, school uniform, serafuku, military uniform, suit, kimono, armor, cape, cloak, hood, scarf, necktie, gloves, fingerless gloves, belt, boots, thigh boots, shoes, sneakers, sandals, high heels, socks, thighhighs, pantyhose, hat, beret, helmet, glasses, earrings, necklace, choker, hair ornament, hair ribbon, headband, bikini, swimsuit, apron, bodysuit, barefoot, nude, topless',
+  props: 'sword, katana, dagger, gun, rifle, staff, spear, shield, bow (weapon), book, umbrella, phone, cup, bag, backpack, flower, lantern, mug, bottle, food, guitar, microphone, wand, scythe, axe, card',
+  expression: 'smile, grin, light smile, open mouth, closed mouth, blush, closed eyes, half-closed eyes, one eye closed, wink, crying, tears, angry, frown, pout, surprised, sad, serious, expressionless, smirk, laughing, embarrassed, shy, :d, :o, looking at viewer, looking away, looking back, looking up, looking down, looking to the side, looking at another, eye contact',
+  pose: 'standing, sitting, lying, on back, on stomach, on side, kneeling, squatting, crouching, leaning forward, leaning back, leaning against wall, all fours, walking, running, jumping, floating, falling, arms up, arm up, arms behind head, arms behind back, hand on own hip, hands on own hips, crossed arms, crossed legs, outstretched arm, outstretched arms, spread arms, hand up, head tilt, contrapposto, stretching, v, salute, hands in pockets, fetal position, seiza, indian style, dynamic pose, fighting stance',
+  action: 'holding, holding sword, holding weapon, holding book, holding phone, holding umbrella, holding cup, pointing, pointing at viewer, waving, fighting, attacking, slashing, punching, kicking, eating, drinking, reading, sleeping, dancing, singing, playing guitar, hug, kiss, carrying, riding, cooking, writing, casting spell, unsheathing, sheathed, drawing sword, sword raised, aiming',
+  camera: 'from above, from below, from side, from behind, pov, dutch angle, straight-on, dynamic angle, fisheye, foreshortening, perspective, profile, three-quarter view, upside-down',
+  framing: 'portrait, upper body, cowboy shot, full body, lower body, close-up, wide shot, very wide shot, head out of frame, feet out of frame, face focus, solo focus',
+  setting: 'outdoors, indoors, scenery, sky, cloud, blue sky, night sky, starry sky, hill, mountain, field, grass, flower field, forest, tree, city, cityscape, street, alley, rooftop, building, ruins, castle, cave, desert, beach, ocean, lake, river, water, snow, bedroom, classroom, room, kitchen, library, cafe, shrine, battlefield, space, simple background, white background, black background, gradient background, blurry background, depth of field',
+  light: 'day, night, sunset, sunrise, evening, dusk, dawn, golden hour, sunlight, moonlight, backlighting, rim light, dramatic lighting, cinematic lighting, light rays, sunbeam, lens flare, glowing, dark, shadow, rain, snowing, fog, mist, wind, storm, lightning, cherry blossoms, falling petals, sparkle, fire, smoke',
+  style: 'anime coloring, cel shading, flat color, sketch, lineart, monochrome, greyscale, watercolor (medium), oil painting (medium), traditional media, realistic, 3d, chibi, pixel art, comic, retro artstyle, 1990s (style), official art, game cg',
+  extra: '',
+  negative: 'bad quality, worst quality, worst detail, lowres, bad anatomy, bad hands, extra digits, fewer digits, jpeg artifacts, signature, watermark, text, censor, sketch, blurry',
+};
+const TAG_CLASH = [
+  [['standing', 'sitting', 'lying', 'kneeling', 'squatting', 'crouching', 'all fours', 'seiza', 'indian style'], 'body position'],
+  [['on back', 'on stomach', 'on side'], 'lying direction'],
+  [['from above', 'from below'], 'camera height'],
+  [['portrait', 'upper body', 'cowboy shot', 'full body', 'lower body', 'close-up'], 'framing'],
+  [['open mouth', 'closed mouth'], 'mouth'],
+  [['closed eyes', 'one eye closed', 'half-closed eyes', 'wide-eyed'], 'eyes'],
+  [['day', 'night'], 'time of day'], [['indoors', 'outdoors'], 'place'],
+  [['solo', 'multiple girls', 'multiple boys', '2girls', '2boys', '3girls', '3boys'], 'how many'],
+];
+const TG_FRAMES = [['portrait', 'Portrait'], ['upper body', 'Upper'], ['cowboy shot', 'Cowboy'], ['full body', 'Full']];
+const TG_FRAME_ALL = ['portrait', 'upper body', 'cowboy shot', 'full body', 'lower body', 'close-up'];
+const TG_CAMS = [['from above', 'Above'], ['from below', 'Below'], ['from side', 'Side'], ['from behind', 'Behind'], ['dutch angle', 'Tilted'], ['pov', 'POV']];
+const TG_FEET_RE = /\b(boots?|shoes?|sneakers|sandals|heels|loafers|slippers|geta|barefoot|socks|kneehighs|anklet|toes|feet|soles|footwear)\b/;
+const TG_LEGS_RE = /\b(thighhighs|pantyhose|stockings|leggings|garter|legwear)\b/;
+const TG_LOWER_RE = /\b(skirt|miniskirt|pants|shorts|trousers|jeans|hakama|pelvic curtain|bloomers|panties)\b/;
+const TG_EYES_RE = /^(?!closed|half-closed|one|wide|empty|glowing eyes$)[a-z -]*\beyes$|^heterochromia$/;
+const TG_HIDE = {
+  portrait: [TG_FEET_RE, TG_LEGS_RE, TG_LOWER_RE], 'close-up': [TG_FEET_RE, TG_LEGS_RE, TG_LOWER_RE],
+  'upper body': [TG_FEET_RE, TG_LEGS_RE], 'cowboy shot': [TG_FEET_RE],
+};
+const TG_RULES = [
+  ['quality', /^(masterpiece|best quality|amazing quality|very aesthetic|aesthetic|absurdres|highres|newest|recent|year \d{4}|score_\d.*|(high|normal|low|worst|bad) quality)$/],
+  ['count', /^(\d+|multiple|no) ?(girls?|boys?|others?|humans)$|^solo( focus)?$/],
+  ['negative', /^(lowres|bad anatomy|bad hands|worst detail|jpeg artifacts|signature|watermark|username|error|cropped|extra (digits?|fingers|arms|legs)|fewer digits|missing fingers|censor(ed)?)$/],
+  ['camera', /^from (above|below|side|behind|outside)$|angle$|^pov\b|^(fisheye|foreshortening|perspective|profile|straight-on|three-quarter view|upside-down)$/],
+  ['framing', /^(portrait|upper body|cowboy shot|full body|lower body|close-up|(very )?wide shot|\w+ out of frame|\w+ focus)$/],
+  ['expression', /^looking\b|\b(smile|smiling|grin|blush|blushing|frown|pout|tears|crying|teeth|tongue|mouth|eyes closed|closed eyes|wink|smirk|laugh(ing)?|expression(less)?|angry|sad|surprised|embarrassed|shy|serious|scared|nervous|confused|happy|annoyed|sweatdrop|sweat|drool(ing)?)$|^[:;]|^[\^>][_.][\^<]$|^o_o$|^x_x$|^-_-$/],
+  ['action', /^(holding|carrying|hugging|grabbing|pointing|waving|reaching|aiming|swinging|throwing|catching|pulling|pushing|drawing|unsheathing|sheathing|sheathed|eating|drinking|reading|writing|playing|riding|casting|fighting|attacking|slashing|punching|kicking|dancing|singing|cooking|sleeping|kiss(ing)?|hug)\b/],
+  ['pose', /^(standing|sitting|lying|kneeling|squatting|crouching|leaning|bending|walking|running|jumping|floating|falling|flying|stretching|crawling)\b|^(arm|arms|hand|hands|leg|legs|knee|knees|head|foot|feet|finger|fingers)\b.*\b(up|down|behind|on|between|together|apart|crossed|raised|out|forward|back|over|in|to|tilt)\b|^(crossed (arms|legs)|outstretched|spread (arms|legs)|contrapposto|all fours|on (back|stomach|side)|v|salute|fighting stance|dynamic pose|fetal position|seiza|indian style|wariza|head tilt)\b/],
+  ['light', /\b(lighting|light|lights|sunlight|moonlight|backlighting|rim light|sunset|sunrise|dusk|dawn|twilight|evening|night|day|golden hour|light rays|sunbeams?|lens flare|glowing|glow|shadows?|rain|raining|snowing|fog|foggy|mist|wind|windy|storm|lightning|petals|sparkles?|bokeh)$/],
+  ['setting', /\b(background|scenery|landscape|outdoors|indoors|sky|clouds?|forest|woods|city|cityscape|street|alley|road|room|bedroom|bathroom|kitchen|classroom|library|office|cafe|restaurant|shop|beach|ocean|sea|lake|river|pond|waterfall|mountains?|hills?|hilltop|field|meadow|grass|garden|park|desert|cave|ruins|castle|temple|shrine|church|tower|bridge|rooftop|building|house|village|battlefield|space|planet|underwater|snowfield|tree|trees|bush|rocks?|cliff)$/],
+  ['outfit', /\b(shirt|blouse|dress|skirt|miniskirt|pants|shorts|trousers|jeans|jacket|coat|hoodie|sweater|cardigan|vest|uniform|serafuku|suit|kimono|yukata|hakama|armor|armour|breastplate|gauntlets|pauldrons|cape|cloak|hood|scarf|necktie|tie|bowtie|ribbon|bow|gloves|mittens|belt|boots|shoes|sneakers|sandals|heels|loafers|socks|kneehighs|thighhighs|pantyhose|leggings|stockings|hat|cap|beret|helmet|crown|tiara|glasses|eyewear|goggles|earrings|necklace|choker|bracelet|ring|jewelry|hair ornament|hairclip|hairband|headband|headwear|bikini|swimsuit|leotard|bodysuit|apron|robe|sleeves|collar|mask|veil|underwear|bra|lingerie|clothes|clothing|outfit|costume|nude|naked|topless|barefoot|sleeveless|off shoulder)\b/],
+  ['character', /\b(hair|eyes|pupils|eyebrows|eyelashes|skin|ears|tail|horns|wings|breasts|chest|abs|muscles|muscular|beard|mustache|stubble|freckles|mole|scar|fangs|teeth|tattoo|body|figure|bangs|ahoge|ponytail|twintails|braid|braids|sidelocks|bun|curly|elf|demon|angel|kemonomimi|loli|shota|mature|old|young|tall|short|petite|chubby|fat|thin|slim)\b/],
+  ['props', /\b(sword|katana|blade|dagger|knife|weapon|gun|pistol|rifle|staff|spear|polearm|axe|scythe|hammer|shield|bow \(weapon\)|arrow|wand|book|umbrella|phone|smartphone|cup|mug|bag|backpack|lantern|bottle|food|flower|guitar|microphone|instrument|card|box|chair|table|bed|car|motorcycle|bicycle|horse|cat|dog|bird)\b/],
+];
+const TG_SPLIT_RE = /,/;
+const TagKit = {
+  clean(t) {
+    let s = String(t || '').replace(/\s+/g, ' ').trim();
+    if (s === 'BREAK') return s;
+    s = s.replace(/\\([()\[\]])/g, '$1');
+    if (s.length > 3) s = s.replace(/_/g, ' ');
+    return s.replace(/\s+/g, ' ').trim().toLowerCase();
+  },
+  splitTop(s) {
+    const out = []; let d = 0, b = 0, cur = '';
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (c === '\\' && i + 1 < s.length) { cur += c + s[i + 1]; i++; continue; }
+      if (c === '(' || c === '[') d++; else if ((c === ')' || c === ']') && d > 0) d--;
+      else if (c === '{') b++; else if (c === '}' && b > 0) b--;
+      if ((c === ',' || c === '\n') && !d && !b) { out.push(cur); cur = ''; continue; }
+      cur += c;
+    }
+    out.push(cur); return out.map(x => x.trim()).filter(Boolean);
+  },
+  parse(text) {
+    const out = [];
+    const add = (seg, w) => {
+      seg = seg.trim(); if (!seg) return;
+      if (/\sBREAK\s|^BREAK\s|\sBREAK$/.test(seg) && seg !== 'BREAK') { seg.split(/\s*\bBREAK\b\s*/).forEach((p, i, a) => { add(p, w); if (i < a.length - 1) out.push({ t: 'BREAK' }); }); return; }
+      if (seg === 'BREAK') { out.push({ t: 'BREAK' }); return; }
+      let m = /^\(([\s\S]*):\s*(-?\d*\.?\d+)\s*\)$/.exec(seg);
+      if (m && !/\\$/.test(m[1])) { this.splitTop(m[1]).forEach(p => add(p, Math.round(w * Number(m[2]) * 100) / 100)); return; }
+      m = /^(\(+)([\s\S]*?)(\)+)$/.exec(seg);
+      if (m && m[1].length === m[3].length && !/\\$/.test(m[2])) { const k = m[1].length; this.splitTop(m[2]).forEach(p => add(p, Math.round(w * Math.pow(1.1, k) * 100) / 100)); return; }
+      m = /^(\[+)([\s\S]*?)(\]+)$/.exec(seg);
+      if (m && m[1].length === m[3].length) { const k = m[1].length; this.splitTop(m[2]).forEach(p => add(p, Math.round(w / Math.pow(1.1, k) * 100) / 100)); return; }
+      const t = this.clean(seg); if (!t) return;
+      out.push(w !== 1 ? { t, w } : { t });
+    };
+    this.splitTop(String(text || '')).forEach(s => add(s, 1));
+    return out;
+  },
+  out(tag, { esc = true } = {}) {
+    if (tag.t === 'BREAK') return 'BREAK';
+    let t = tag.t; if (esc) t = t.replace(/(?<!\\)([()])/g, '\\$1');
+    const w = tag.w; return w && w !== 1 ? `(${t}:${Number(w.toFixed(2))})` : t;
+  },
+  join(tags, opts) {
+    let s = '';
+    for (const tg of tags) {
+      const x = this.out(tg, opts);
+      if (x === 'BREAK') { s = s.replace(/,\s*$/, '') + (s ? ' ' : '') + 'BREAK '; continue; }
+      s += (s && !/BREAK $/.test(s) ? ', ' : '') + x;
+    }
+    return s.trim();
+  },
+  commonMap: null,
+  common(g) { return String(TAG_COMMON[g] || '').split(',').map(x => x.trim()).filter(Boolean); },
+  groupOf(t) {
+    t = this.clean(t); if (!t) return 'extra';
+    if (t === 'BREAK') return null;
+    if (/^\{[^{}]*\|/.test(t)) return this.groupOf(t.slice(1).split('|')[0]);
+    const mine = SETTINGS.tagGroupMap?.[t]; if (mine && TG_KEYS.includes(mine)) return mine;
+    if (!this.commonMap) { this.commonMap = new Map(); for (const g of TG_KEYS) if (g !== 'negative') for (const x of this.common(g)) if (!this.commonMap.has(x)) this.commonMap.set(x, g); }
+    if (this.commonMap.has(t)) return this.commonMap.get(t);
+    const d = TagDict.info(t);
+    if (d) { if (d.c === 1) return 'style'; if (d.c === 3 || d.c === 4) return 'character'; if (d.c === 5) return 'quality'; }
+    for (const [g, re] of TG_RULES) if (re.test(t)) return g;
+    return null;
+  },
+  async remember(t, g) { SETTINGS.tagGroupMap = { ...(SETTINGS.tagGroupMap || {}), [this.clean(t)]: g }; await saveSettings(); },
+  async sort(tags, { ai = true, fixed = null } = {}) {
+    const out = {}; const unknown = [];
+    let lastG = null;
+    for (const tg of tags) {
+      let g = fixed || (tg.t === 'BREAK' ? lastG || 'extra' : this.groupOf(tg.t));
+      if (!g) { unknown.push(tg); continue; }
+      (out[g] = out[g] || []).push(tg); lastG = g;
+    }
+    if (unknown.length) {
+      let map = {};
+      if (ai && LLM.available()) { try { map = await this.aiGroups(unknown.map(x => x.t)); } catch (e) { console.warn(e); } }
+      for (const tg of unknown) { const g = map[tg.t] || 'extra'; (out[g] = out[g] || []).push(tg); }
+    }
+    return out;
+  },
+  async aiGroups(list) {
+    const instruction = `Sort these Danbooru image tags into groups.\nGroups:\n${TAG_GROUPS.filter(g => g[0] !== 'negative').map(([k, l]) => `- ${k} (${l.toLowerCase()})`).join('\n')}\n\ncharacter = body, hair, eyes, species, who the character is; outfit = clothes and accessories worn; props = objects; expression = face and where they look; pose = body position and limbs; action = what they do or hold; camera = angle; framing = how much of the body is in the shot; setting = place and background; light = light, time, weather and effects; style = art style or artist; extra = anything else.\n\nTags:\n${list.map(t => '- ' + t).join('\n')}\n\nAnswer one line per tag, exactly "tag => group", nothing else.`;
+    const r = await LLM.run({ instruction, retries: 2 });
+    const map = {};
+    for (const line of String(r.text || '').split('\n')) {
+      const m = /^\s*[-*]?\s*(.+?)\s*(?:=>|->|:)\s*([a-z &]+)\s*$/i.exec(line); if (!m) continue;
+      const t = this.clean(m[1].replace(/^["']|["']$/g, '')); const g = TG_ALIAS[m[2].trim().toLowerCase()];
+      if (t && g && list.includes(t)) map[t] = g;
+    }
+    return map;
+  },
+  fresh(model = 'wai') {
+    const M = TAG_MODELS[model] || TAG_MODELS.wai; const over = Object.fromEntries(TG_KEYS.map(k => [k, []]));
+    over.quality = M.quality.map(t => ({ t })); over.negative = M.negative.map(t => ({ t }));
+    return { model, things: [], scenes: [{ id: uid('sc_'), name: '', over, vis: {}, done: false }], mode: 'keep', esc: true, autoHide: true };
+  },
+  resolve(d, i) {
+    const groups = Object.fromEntries(TG_KEYS.map(k => [k, []])); const vis = {}; const from = {};
+    for (let j = 0; j <= i && j < d.scenes.length; j++) {
+      const sc = d.scenes[j];
+      for (const [g, arr] of Object.entries(sc.over || {})) if (TG_KEYS.includes(g)) { groups[g] = arr; from[g] = j; }
+      Object.assign(vis, sc.vis || {});
+    }
+    return { groups, vis, from };
+  },
+  changed(d, i, g) {
+    if (i === 0 || !d.scenes[i]?.over || !(g in d.scenes[i].over)) return false;
+    const a = this.resolve(d, i - 1).groups[g], b = d.scenes[i].over[g];
+    return JSON.stringify(a) !== JSON.stringify(b);
+  },
+  thing(d, id) { return d.things.find(x => x.id === id); },
+  shown(d, vis, id) { return vis[id] !== false && !!this.thing(d, id); },
+  effective(d, i) {
+    const { groups, vis } = this.resolve(d, i);
+    const frame = groups.framing.map(x => x.t).find(t => TG_FRAME_ALL.includes(t));
+    const closed = groups.expression.some(x => x.t === 'closed eyes');
+    const hidden = new Map();
+    for (const g of TG_KEYS) for (const tg of groups[g]) {
+      if (tg.o && !this.shown(d, vis, tg.o)) { hidden.set(tg, 'not in shot: ' + (this.thing(d, tg.o)?.name || '?')); continue; }
+      if (!d.autoHide || tg.k || (g !== 'character' && g !== 'outfit')) continue;
+      if (frame && TG_HIDE[frame]?.some(re => re.test(tg.t))) hidden.set(tg, frame + ' hides it');
+      else if (closed && TG_EYES_RE.test(tg.t)) hidden.set(tg, 'eyes are closed');
+    }
+    return { groups, vis, hidden, frame };
+  },
+  prompt(d, i) {
+    const { groups, hidden } = this.effective(d, i);
+    const pos = [], seen = new Set();
+    for (const g of TG_KEYS) { if (g === 'negative') continue; for (const tg of groups[g]) { if (hidden.has(tg)) continue; const k = tg.t === 'BREAK' ? uid() : tg.t; if (seen.has(k)) continue; seen.add(k); pos.push(tg); } }
+    const neg = groups.negative.filter(tg => !hidden.has(tg));
+    return { positive: this.join(pos, { esc: d.esc !== false }), negative: this.join(neg, { esc: d.esc !== false }) };
+  },
+  expand(text) {
+    if (!/\{[^{}]*\|/.test(text)) return [text];
+    const ast = Variants.parse(text, null); const groups = []; let ci = 0;
+    for (const nd of ast) { if (typeof nd === 'string' || nd.k !== 'pick' || nd.opts.length < 2) continue; nd.key = 'c' + (ci++); groups.push({ key: nd.key, label: '', opts: nd.opts.map(o => o.raw.trim()), w: nd.opts.map(o => o.w) }); }
+    const prep = { ast, groups, has: true, projectId: undefined };
+    const { choices } = Variants.plan(prep, 1, { every: true });
+    return [...new Set(choices.map(c => Variants.render(prep, c).text.replace(/,\s*,/g, ',').replace(/^\s*,\s*|\s*,\s*$/g, '')))];
+  },
+  describe(n) {
+    const d = n.data; const M = TAG_MODELS[d.model] || TAG_MODELS.none;
+    const th = d.things?.length ? '\nCharacters & props: ' + d.things.map(t => t.name).join(', ') : '';
+    return `Tag prompt for ${M.name}, ${d.scenes.length} scene${d.scenes.length === 1 ? '' : 's'}${th}\n` + d.scenes.map((sc, k) => {
+      const p = this.prompt(d, k); const { groups } = this.resolve(d, k);
+      const lines = TG_KEYS.filter(g => g !== 'negative' && groups[g].length).map(g => `  ${g}: ${groups[g].map(x => this.out(x, { esc: false })).join(', ')}`);
+      return `Scene ${k + 1}${sc.name ? ' "' + sc.name + '"' : ''}${sc.done ? ' (done)' : ''}:\n${lines.join('\n')}\n  prompt: ${p.positive}${k === 0 || TagKit.changed(d, k, 'negative') ? '\n  negative: ' + p.negative : ''}`;
+    }).join('\n');
+  },
+  checks(d, i) {
+    const { groups, hidden } = this.effective(d, i); const out = [];
+    const all = TG_KEYS.filter(g => g !== 'negative').flatMap(g => groups[g].filter(tg => !hidden.has(tg) && tg.t !== 'BREAK').map(tg => ({ g, tg })));
+    const cnt = new Map(); for (const x of all) cnt.set(x.tg.t, (cnt.get(x.tg.t) || 0) + 1);
+    for (const [t, n] of cnt) if (n > 1) out.push({ kind: 'dup', t, msg: `"${t}" is in the prompt ${n} times (sent once)` });
+    const have = new Set(all.map(x => x.tg.t));
+    for (const [set, label] of TAG_CLASH) { const hit = set.filter(t => have.has(t)); if (hit.length > 1) out.push({ kind: 'clash', tags: hit, msg: `Clash (${label}): ${hit.join(' + ')}` }); }
+    if (TagDict.ready()) for (const { g, tg } of all) {
+      if (/[{}|]/.test(tg.t) || TagDict.info(tg.t) || (d.okTags || []).includes(tg.t)) continue;
+      const sug = TagDict.suggest(tg.t);
+      if (sug) out.push({ kind: 'spell', g, t: tg.t, sug, msg: `"${tg.t}" is not a known tag. Did you mean "${sug}"?` });
+    }
+    return out;
+  },
+};
+const TAGDICT_URL = 'https://raw.githubusercontent.com/DominikDoom/a1111-sd-webui-tagcomplete/main/tags/danbooru.csv';
+const TagDict = {
+  names: null, counts: null, cats: null, index: null, alias: null, loading: null, failed: false,
+  ready() { return !!this.index; },
+  info(t) { if (!this.index) return null; const i = this.index.get(t); return i == null ? null : { n: this.names[i], c: this.cats[i], k: this.counts[i] }; },
+  load() {
+    if (this.index || this.loading) return this.loading || Promise.resolve(true);
+    this.loading = (async () => {
+      try {
+        let rec = await DB.get('kv', 'tagdict');
+        if (!rec || rec.v?.ver !== 1) {
+          const r = await fetch(TAGDICT_URL); if (!r.ok) throw new Error('HTTP ' + r.status);
+          rec = { k: 'tagdict', v: { ver: 1, at: Date.now(), ...this.parseCsv(await r.text()) } };
+          if (!rec.v.n.length) throw new Error('empty tag list');
+          await DB.put('kv', rec);
+        }
+        const v = rec.v; this.names = v.n; this.counts = v.k; this.cats = v.c;
+        this.index = new Map(this.names.map((n, i) => [n, i]));
+        this.alias = new Map(); for (const [a, i] of v.a) if (!this.index.has(a)) this.alias.set(a, i);
+        return true;
+      } catch (e) { console.warn('tag list', e); this.failed = true; return false; } finally { this.loading = null; }
+    })();
+    return this.loading;
+  },
+  parseCsv(text) {
+    const n = [], k = [], c = [], a = []; const min = { 0: 20, 5: 20, 3: 50, 4: 100, 1: 200 };
+    for (const line of text.split('\n')) {
+      if (!line) continue;
+      const m = /^("(?:[^"]|"")*"|[^,]*),(\d+),(\d+)(?:,(.*))?$/.exec(line.trim()); if (!m) continue;
+      const name = TagKit.clean(m[1].replace(/^"|"$/g, '').replace(/""/g, '"')); const cat = +m[2], cnt = +m[3];
+      if (!name || cnt < (min[cat] ?? 1e9)) continue;
+      const i = n.length; n.push(name); k.push(cnt); c.push(cat);
+      if (cat === 0 && m[4]) for (const al of m[4].replace(/^"|"$/g, '').split(',')) { const x = TagKit.clean(al); if (x && !x.startsWith('/') && x !== name) a.push([x, i]); }
+    }
+    return { n, k, c, a };
+  },
+  search(q, limit = 8) {
+    q = TagKit.clean(q); if (!q || !this.index) return [];
+    const res = [], seen = new Set();
+    const push = (i, via) => { if (seen.has(i)) return; seen.add(i); res.push({ t: this.names[i], k: this.counts[i], c: this.cats[i], via }); };
+    for (let i = 0; i < this.names.length && res.length < limit; i++) if (this.names[i].startsWith(q)) push(i);
+    if (res.length < limit) for (const [al, i] of this.alias) { if (al.startsWith(q)) push(i, al); if (res.length >= limit) break; }
+    if (res.length < limit && q.length > 2) for (let i = 0; i < this.names.length && res.length < limit; i++) if (this.names[i].includes(' ' + q)) push(i);
+    return res;
+  },
+  memo: new Map(),
+  suggest(t) {
+    if (!this.index) return null;
+    if (this.memo.has(t)) return this.memo.get(t);
+    const r = this.suggest1(t); this.memo.set(t, r); return r;
+  },
+  suggest1(t) {
+    if (this.alias.has(t)) return this.names[this.alias.get(t)];
+    let best = null, bd = 3;
+    const max = t.length < 6 ? 1 : 2;
+    for (let i = 0; i < this.names.length && i < 30000; i++) {
+      const nm = this.names[i]; if (Math.abs(nm.length - t.length) > max) continue;
+      const dd = lev(nm, t); if (dd <= max && dd < bd) { bd = dd; best = nm; if (dd === 1) break; }
+    }
+    return best;
+  },
+};
+const TagSay = {
+  describe(d, i) {
+    const { groups, vis } = TagKit.resolve(d, i);
+    const lines = TG_KEYS.map(g => `${g}: ${groups[g].map(x => x.t).join(', ')}`);
+    const th = d.things.map(t => `${t.name} (${t.kind === 'char' ? 'character' : 'prop'}, ${vis[t.id] === false ? 'hidden' : 'shown'})`);
+    return lines.join('\n') + (th.length ? `\n\nThings that can be shown or hidden as a whole: ${th.join('; ')}` : '');
+  },
+  async ask(d, i, request) {
+    const instruction = `You edit an anime image prompt written as Danbooru tags (for Illustrious models). The tags are sorted into groups.\n\nCurrent scene:\n${this.describe(d, i)}\n\nChange request: "${request}"\n\nWrite ONLY the groups that change, one per line, as "group: tag, tag, tag" with the COMPLETE new tag list for that group (a group you write replaces the old one; a group you do not write stays as it is). Use real Danbooru tags: lowercase, spaces instead of underscores (standing, arms behind head, from above, holding sword). Remove tags that no longer fit the change (for example "standing" when the character now lies down, or "holding sword" when the sword is gone). Keep everything the request does not ask to change. To take a whole thing out of the picture write "hide: name", to bring it back "show: name". An empty group is written "group: none". Write nothing else.\nGroups: ${TG_KEYS.join(', ')}.`;
+    const r = await LLM.run({ instruction, retries: 3 });
+    return this.parse(d, String(r.text || ''));
+  },
+  parse(d, text) {
+    const groups = {}, vis = {};
+    for (const line of text.split('\n')) {
+      const m = /^\s*[-*]?\s*\**([a-z &]+?)\**\s*:\s*(.*)$/i.exec(line); if (!m) continue;
+      const key = m[1].trim().toLowerCase(); const val = m[2].trim();
+      if (key === 'hide' || key === 'show') {
+        for (const nm of val.split(',').map(x => normKey(x)).filter(Boolean)) { const t = d.things.find(x => normKey(x.name) === nm || normKey(x.name).includes(nm) || nm.includes(normKey(x.name))); if (t) vis[t.id] = key === 'show'; }
+        continue;
+      }
+      const g = TG_ALIAS[key]; if (!g) continue;
+      groups[g] = /^(none|nothing|empty|-)?\.?$/i.test(val) ? [] : TagKit.parse(val);
+    }
+    return { groups, vis };
+  },
 };
 
 const CHROMA_GUIDE = `Perchance's image model (Chroma, based on FLUX) works best with prompts written like a detailed image caption:
@@ -3042,6 +3421,36 @@ defTool({ name: 'comic.create', toolset: 'comic', category: 'write', summary: 'C
 defTool({ name: 'comic.read', toolset: 'comic', category: 'read', summary: 'Show a comic: pages, panels, scenes, text and what is drawn.',
   args: comicArgs, describe: a => a.comic,
   run(a, ctx) { const n = Comics.must(a.comic, ctx); return { summary: P(n.id) + '\n' + Comics.describe(n), open: n.id }; } });
+const tagsMust = (ref, ctx) => { const n = resolveCtx(ref, ctx); if (n.type !== 'tags') throw new Error(`${P(n.id)} is a ${n.type}, not a tag prompt.`); return n; };
+defTool({ name: 'tags.create', toolset: 'prompt', category: 'write', summary: 'Create a tag prompt (Danbooru tags for Illustrious models such as WAI-Illustrious on Tungsten; the user copies it to the site). tags = comma-separated tags, sorted into groups automatically.',
+  args: [{ n: 'name', t: 'string', req: true }, { n: 'tags', t: 'string' }],
+  describe: a => a.name,
+  async run(a, ctx) {
+    const proj = ctxProject(ctx); if (!proj) throw new Error('No current project.');
+    const d = TagKit.fresh(SETTINGS.tagModel || 'wai');
+    if (a.tags) { const by = await TagKit.sort(TagKit.parse(a.tags)); for (const [g, arr] of Object.entries(by)) { const have = new Set(d.scenes[0].over[g].map(x => x.t)); d.scenes[0].over[g] = [...d.scenes[0].over[g], ...arr.filter(x => !have.has(x.t))]; } }
+    const folder = await Projects.folder(proj.id, 'prompts');
+    const n = await FS.create({ parentId: folder.id, type: 'tags', name: a.name, data: d });
+    return { summary: `Created ${P(n.id)}.\n${TagKit.describe(n)}`, open: n.id };
+  } });
+defTool({ name: 'tags.read', toolset: 'prompt', category: 'read', summary: 'Show a tag prompt: its scenes, groups and the final prompts.',
+  args: [{ n: 'file', t: 'string', req: true }], describe: a => a.file,
+  run(a, ctx) { const n = tagsMust(a.file, ctx); return { summary: P(n.id) + '\n' + TagKit.describe(n), open: n.id }; } });
+defTool({ name: 'tags.change', toolset: 'prompt', category: 'write', summary: 'Change a scene of a tag prompt in plain words ("lying on his back, from above, no sword"). scene = number (default the last); new_scene=true adds the change as a new scene after it.',
+  args: [{ n: 'file', t: 'string', req: true }, { n: 'change', t: 'string', req: true }, { n: 'scene', t: 'number' }, { n: 'new_scene', t: 'boolean' }],
+  describe: a => a.change,
+  async run(a, ctx) {
+    const n = tagsMust(a.file, ctx); const d = n.data;
+    let k = clamp(a.scene ? a.scene - 1 : d.scenes.length - 1, 0, d.scenes.length - 1);
+    const ch = await TagSay.ask(d, k, a.change);
+    if (!Object.keys(ch.groups).length && !Object.keys(ch.vis).length) throw new Error('No change came out of that; say it more concretely.');
+    if (a.new_scene) { d.scenes.splice(k + 1, 0, { id: uid('sc_'), name: '', over: {}, vis: {}, done: false }); k++; }
+    const sc = d.scenes[k]; sc.over = sc.over || {};
+    for (const [g, arr] of Object.entries(ch.groups)) sc.over[g] = arr;
+    sc.vis = { ...(sc.vis || {}), ...ch.vis };
+    await FS.save(n);
+    return { summary: `Scene ${k + 1} of ${P(n.id)} now:\n${TagKit.prompt(d, k).positive}`, open: n.id };
+  } });
 defTool({ name: 'comic.plan', toolset: 'comic', category: 'generate', summary: 'Break a story into pages and panels (scenes, characters, captions, dialogue). Adds pages after existing ones unless replace=true.',
   args: [...comicArgs, { n: 'story', t: 'string', req: true }, { n: 'pages', t: 'number' }, { n: 'replace', t: 'boolean' }],
   describe: a => `${a.comic}: ${trunc(a.story, 40)}`,
@@ -3159,6 +3568,10 @@ Rules:
 - A library variable with one value per line is a list: [POSES] picks one line per image, the same line everywhere in that prompt.
 - The result lists each image's picks. To keep a pick the user liked, write that option as plain text in the next prompt.
 - With prompt.compose, put the {…} blocks in the idea; they are kept.
+
+# Tag prompts (Danbooru tags for Illustrious models, e.g. WAI-Illustrious on Tungsten)
+- The user writes these for an outside site and copies them over; Studio cannot generate with them. Use tags.create / tags.read / tags.change, not image.generate.
+- Tags: lowercase, spaces instead of underscores, comma-separated (1boy, solo, red hair, standing, arms up, from below, full body, hill, sunset). A scene file keeps groups (character, outfit, pose, camera…) and later scenes only change what differs.
 
 # Details mixing up (bleed)
 - The image model lets details spread: colours land on the wrong thing, two people swap clothes, objects double. Write prompts with one sentence per person or important object, each colour right before its noun, limiting words (plain, solid, only, a single), positions for several people.
@@ -3879,6 +4292,7 @@ function openNode(id) {
   if (n.type === 'image') return openImage(id);
   if (n.type === 'prompt') return UI.go({ screen: 'prompt', id });
   if (n.type === 'comic') return UI.go({ screen: 'comic', id });
+  if (n.type === 'tags') return UI.go({ screen: 'tags', id });
   if (BIBLE_KINDS.includes(n.type)) return UI.go({ screen: 'bible', id });
   return UI.go({ screen: 'files', id });
 }
@@ -4004,6 +4418,7 @@ function createTiles(done, extra = []) {
     ['comic', '#e8a87c', 'Comics', 'Plan, draw, letter', id => newComicFlow(id)],
     ['users', '#f28b9b', 'Roleplay', 'Chat as characters', id => newRoleplayFlow(id)],
     ['book', '#dcdcaa', 'Library', 'Characters, styles', id => UI.go({ screen: 'biblelist', id })],
+    ['hash', '#d7ba7d', 'Tag prompts', 'Danbooru tags, scenes', id => newTagPromptFlow(id)],
     ...extra].map(tile));
 }
 function createSheet() {
@@ -4508,6 +4923,7 @@ function nodeMeta(n) {
   if (n.type === 'image') return `${n.data.w || '?'}×${n.data.h || '?'}${n.data.rating ? ' · ' + '★'.repeat(n.data.rating) : ''} · ${fmtAgo(n.created)}`;
   if (n.type === 'prompt') return trunc(n.data.prompt || '(empty)', 80);
   if (n.type === 'comic') { const st = Comics.stats(n); return `comic · ${st.pages} page${st.pages === 1 ? '' : 's'} · ${st.drawn}/${st.panels} drawn · ${fmtAgo(n.updated)}`; }
+  if (n.type === 'tags') return `tag prompt · ${n.data.scenes?.length || 1} scene${n.data.scenes?.length === 1 ? '' : 's'} · ${fmtAgo(n.updated)}`;
   if (BIBLE_KINDS.includes(n.type)) return `${n.type} · ${trunc(Bible.text(n) || '(empty)', 70)}`;
   return fmtAgo(n.updated);
 }
@@ -4883,8 +5299,8 @@ SCREENS.diagnostics = {
 
 const userCtx = projectId => ({ session: null, projectId: projectId || null, actor: 'user' });
 async function busy(btn, label, fn) {
-  const old = btn.textContent; btn.disabled = true; btn.textContent = label;
-  try { await fn(); } catch (e) { console.error(e); toast(e.message || String(e), 'err'); } finally { btn.disabled = false; btn.textContent = old; }
+  const old = btn.innerHTML; btn.disabled = true; btn.textContent = label;
+  try { await fn(); } catch (e) { console.error(e); toast(e.message || String(e), 'err'); } finally { btn.disabled = false; btn.innerHTML = old; }
 }
 function setImgSrc(img, blobId, kind = 'thumb') {
   const c = Blobs.cached(blobId, kind); if (c) { img.src = c; return; }
@@ -5454,6 +5870,349 @@ function drawFlow(n, targets, label) {
   const live = targets.filter(t => Comics.find(n, t.panelId)?.pn.scene.trim());
   if (!live.length) return toast('Write a scene for the panel(s) first.', 'err');
   Modal.menu(`${label}: images per panel`, [1, 2, 3, 4].map(c => ({ icon: String(c), label: `${c} candidate${c > 1 ? 's' : ''} per panel (${c * live.length} image${c * live.length > 1 ? 's' : ''})`, onClick: () => { startComicDraw(n, live, { count: c }); } })));
+}
+async function newTagPromptFlow(pid) {
+  const t = await Modal.prompt({ title: 'New tag prompt', label: 'Name', placeholder: 'e.g. Kael on the hill' }); if (!t || !t.trim()) return;
+  const folder = await Projects.folder(pid, 'prompts');
+  const n = await FS.create({ parentId: folder.id, type: 'tags', name: t.trim(), data: TagKit.fresh(SETTINGS.tagModel || 'wai') });
+  UI.go({ screen: 'tags', id: n.id });
+}
+function dictateButton(ta) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
+  const btn = h('button', { class: 'round micbtn', 'aria-label': 'Dictate', type: 'button' }, icon('mic'));
+  let rec = null, on = false;
+  const stop = () => { on = false; btn.classList.remove('on'); try { rec && rec.stop(); } catch (e) { } };
+  const listen = () => {
+    const base = ta.value.trim() ? ta.value.replace(/\s*$/, ' ') : ''; let heard = '';
+    rec = new SR(); rec.lang = navigator.language || 'en-US'; rec.interimResults = true; rec.continuous = false;
+    rec.onresult = e => { let fin = '', mid = ''; for (const r of e.results) (r.isFinal ? (fin += r[0].transcript) : (mid += r[0].transcript)); heard = fin; ta.value = base + fin + mid; ta.dispatchEvent(new Event('input')); };
+    rec.onerror = e => { if (e.error === 'no-speech' || e.error === 'aborted') return; stop(); toast(e.error === 'not-allowed' ? 'The microphone is blocked: allow it for perchance.org in your browser\'s site settings.' : 'Dictation stopped: ' + e.error, 'err'); };
+    rec.onend = () => { ta.value = (base + heard).trim(); ta.dispatchEvent(new Event('input')); rec = null; stop(); };
+    rec.start();
+  };
+  btn.onclick = () => { if (on) return stop(); try { on = true; btn.classList.add('on'); listen(); } catch (e) { stop(); toast('Dictation is not available here: ' + e.message, 'err'); } };
+  return btn;
+}
+SCREENS.tags = {
+  title(v) { const n = FS.get(v.id); return { t1: n.name, t2: 'Tag prompt · scene ' + ((v.scene || 0) + 1) + ' of ' + n.data.scenes.length }; },
+  context(v) { const n = FS.get(v.id); const i = clamp(v.scene || 0, 0, n.data.scenes.length - 1); const p = TagKit.prompt(n.data, i); return `Tag prompt ${P(n.id)}, scene ${i + 1} of ${n.data.scenes.length}:\n${p.positive}${p.negative ? '\nNegative: ' + p.negative : ''}`; },
+  more(v) {
+    const n = FS.get(v.id);
+    return [{ icon: 'upload', label: 'Paste a prompt into this scene…', onClick: () => tagsPaste(n, v) },
+      { icon: 'settings', label: 'Model & output settings', onClick: () => tagsSettings(n, v) },
+      { icon: 'panel', label: Dock.isOpen() ? 'Hide the site panel' : 'Show the site panel (' + Dock.name() + ')', onClick: () => Dock.toggle() },
+      { icon: '✦', label: 'Ask the assistant about this', onClick: () => askAssistant(FS.projectOf(n.id)?.id, UI.contextFor()) }];
+  },
+  render(v, main) {
+    const n = FS.get(v.id); const d = n.data;
+    if (!d.scenes?.length) Object.assign(d, TagKit.fresh());
+    v.scene = clamp(v.scene || 0, 0, d.scenes.length - 1);
+    TagDict.load().then(okk => { if (okk && UI.view === v) draw(); });
+    const undo = [];
+    const snap = () => { undo.push(JSON.stringify(d)); if (undo.length > 40) undo.shift(); };
+    const save = debounce(() => FS.save(n), 400);
+    const commit = () => { save(); draw(); };
+    UI.cleanup = (prev => () => { prev && prev(); save.flush(); })(UI.cleanup);
+    const i = () => v.scene;
+    const sc = () => d.scenes[i()];
+    const setGroup = (g, arr) => { snap(); sc().over = sc().over || {}; sc().over[g] = arr; commit(); };
+    const cur = g => TagKit.resolve(d, i()).groups[g];
+    const autoOwn = (g, tags) => {
+      const chars = d.things.filter(t => t.kind === 'char');
+      for (const tg of tags) {
+        if (tg.o || tg.t === 'BREAK') continue;
+        const p = d.things.find(t => t.kind !== 'char' && (t.keys?.length ? t.keys : [normKey(t.name)]).some(k => k && new RegExp('\\b' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + 's?\\b').test(tg.t)));
+        if (p) tg.o = p.id; else if (chars.length === 1 && (g === 'character' || g === 'outfit')) tg.o = chars[0].id;
+      }
+      return tags;
+    };
+    const addTags = (g, tags) => {
+      const have = new Set(cur(g).map(x => x.t));
+      const add = autoOwn(g, tags.filter(x => x.t === 'BREAK' || !have.has(x.t)));
+      if (!add.length) return;
+      setGroup(g, [...cur(g), ...add]);
+      const rec = SETTINGS.tagRecent = SETTINGS.tagRecent || {}; rec[g] = [...new Set([...add.map(x => x.t).filter(t => t !== 'BREAK'), ...(rec[g] || [])])].slice(0, 16); saveSettings();
+    };
+    const addSorted = async (text, { replace = false } = {}) => {
+      const tags = TagKit.parse(text); if (!tags.length) return 0;
+      const by = await TagKit.sort(tags);
+      snap(); sc().over = sc().over || {};
+      for (const [g, arr] of Object.entries(by)) {
+        const base = replace ? [] : cur(g); const have = new Set(base.map(x => x.t));
+        sc().over[g] = [...base, ...autoOwn(g, arr.filter(x => x.t === 'BREAK' || !have.has(x.t)))];
+      }
+      commit(); return tags.length;
+    };
+    const root = h('div');
+    screenWrap(main, root);
+    const foot = h('div', { class: 'tg-foot' }); main.querySelector('.screen').append(foot);
+
+    const sceneStrip = () => {
+      const wrap = h('div', { class: 'tg-scenes' });
+      d.scenes.forEach((s, k) => {
+        const changed = k > 0 && TG_KEYS.some(g => TagKit.changed(d, k, g)) || Object.keys(s.vis || {}).length && k > 0;
+        wrap.append(h('button', { class: 'tg-sc' + (k === i() ? ' on' : '') + (s.done ? ' done' : ''), onclick: () => { v.scene = k; draw(); UI.refreshChrome(); } },
+          s.done ? icon('check', { cls: 'sm' }) : null, s.name ? trunc(s.name, 14) : String(k + 1), changed ? h('span', { class: 'tg-dot' }) : null));
+      });
+      wrap.append(h('button', { class: 'tg-sc add', 'aria-label': 'New scene', onclick: () => newScene() }, icon('plus', { cls: 'sm' })));
+      return wrap;
+    };
+    const newScene = () => { snap(); d.scenes.splice(i() + 1, 0, { id: uid('sc_'), name: '', over: {}, vis: {}, done: false }); v.scene = i() + 1; commit(); UI.refreshChrome(); };
+    const sceneMenu = () => Modal.menu('Scene ' + (i() + 1), [
+      { icon: 'check', label: sc().done ? 'Mark as not done' : 'Mark as done', onClick: () => { snap(); sc().done = !sc().done; commit(); } },
+      { icon: 'pen', label: 'Name this scene…', onClick: async () => { const t = await Modal.prompt({ title: 'Scene name', value: sc().name || '', placeholder: 'e.g. On the hill' }); if (t != null) { snap(); sc().name = t.trim(); commit(); } } },
+      { icon: 'plus', label: 'New scene after this one', onClick: newScene },
+      i() > 0 && { icon: 'undo', label: 'Make this scene the same as the one before', onClick: () => { snap(); sc().over = {}; sc().vis = {}; commit(); } },
+      d.scenes.length > 1 && { icon: 'trash', label: 'Delete this scene', danger: true, onClick: () => {
+        snap(); const k = i(); const next = d.scenes[k + 1];
+        if (next) {
+          if (k === 0) { const r = TagKit.resolve(d, 1); next.over = { ...r.groups }; next.vis = { ...r.vis }; }
+          else { next.over = { ...(d.scenes[k].over || {}), ...(next.over || {}) }; next.vis = { ...(d.scenes[k].vis || {}), ...(next.vis || {}) }; }
+        }
+        d.scenes.splice(k, 1); v.scene = clamp(k - (next ? 0 : 1), 0, d.scenes.length - 1); commit(); UI.refreshChrome();
+      } }]);
+
+    const sayTa = h('textarea', { rows: 2, placeholder: 'Say what changes, e.g. lying on his back, arms behind head, from above, no sword' });
+    const sayBtn = h('button', { class: 'primary small' }, icon('wand', { cls: 'sm' }), 'Change');
+    const sayNext = h('button', { class: 'small' }, icon('plus', { cls: 'sm' }), 'As new scene');
+    const runSay = async asNew => {
+      const req = sayTa.value.trim(); if (!req) return toast('Say or type what should change.', 'err');
+      if (!LLM.available()) return toast('The AI text plugin is not available.', 'err');
+      const btn = asNew ? sayNext : sayBtn;
+      await busy(btn, 'Thinking…', async () => {
+        const base = i();
+        const ch = await TagSay.ask(d, base, req);
+        if (!Object.keys(ch.groups).length && !Object.keys(ch.vis).length) { toast('The AI did not suggest any change. Try saying it differently.', 'err'); return; }
+        if (!await sayPreview(base, ch, asNew)) return;
+        snap();
+        if (asNew) { d.scenes.splice(base + 1, 0, { id: uid('sc_'), name: '', over: {}, vis: {}, done: false }); v.scene = base + 1; }
+        sc().over = sc().over || {};
+        for (const [g, arr] of Object.entries(ch.groups)) sc().over[g] = autoOwn(g, arr);
+        sc().vis = { ...(sc().vis || {}), ...ch.vis };
+        sayTa.value = ''; commit(); UI.refreshChrome();
+      });
+    };
+    sayBtn.onclick = () => runSay(false); sayNext.onclick = () => runSay(true);
+    const sayPreview = (base, ch, asNew) => new Promise(res => {
+      const before = TagKit.resolve(d, base); let done = false;
+      const rows = [];
+      for (const [g, arr] of Object.entries(ch.groups)) {
+        const old = before.groups[g].map(x => x.t); const nw = arr.map(x => x.t);
+        if (JSON.stringify(old) === JSON.stringify(nw)) continue;
+        rows.push(h('div', { class: 'tg-diff' }, h('div', { class: 'tg-dl' }, TG_LABEL[g]),
+          h('div', null, old.filter(t => !nw.includes(t)).map(t => h('span', { class: 'tchip del' }, t)), nw.map(t => h('span', { class: 'tchip' + (old.includes(t) ? '' : ' add') }, t)), !nw.length ? h('span', { class: 'dim' }, '(empty)') : null)));
+      }
+      for (const [id, on] of Object.entries(ch.vis)) { const t = TagKit.thing(d, id); if (t && (before.vis[id] !== false) !== on) rows.push(h('div', { class: 'tg-diff' }, h('div', { class: 'tg-dl' }, t.name), h('div', null, on ? 'back in the shot' : 'not in the shot'))); }
+      if (!rows.length) { toast('Nothing to change: the scene already looks like that.'); res(false); return; }
+      const m = Modal.open({ title: asNew ? 'New scene with these changes?' : 'Apply these changes?', body: h('div', null, rows),
+        foot: [h('button', { onclick: () => m.close() }, 'Cancel'), h('button', { class: 'primary', onclick: () => { done = true; m.close(); res(true); } }, 'Apply')], onClose: () => { if (!done) res(false); } });
+    });
+
+    const quick = () => {
+      const g = cur('framing'); const frame = g.map(x => x.t).find(t => TG_FRAME_ALL.includes(t)) || '';
+      const fr = seg([['', 'Auto'], ...TG_FRAMES], TG_FRAMES.some(f => f[0] === frame) ? frame : '', val => {
+        const rest = cur('framing').filter(x => !TG_FRAME_ALL.includes(x.t)); setGroup('framing', val ? [{ t: val }, ...rest] : rest);
+      });
+      const cams = cur('camera').map(x => x.t);
+      const camRow = h('div', { class: 'tg-chips' }, TG_CAMS.map(([t, l]) => h('button', { class: 'chip' + (cams.includes(t) ? ' on' : ''), onclick: () => {
+        let arr = cur('camera').filter(x => x.t !== t);
+        if (!cams.includes(t)) { const clash = TAG_CLASH.find(([set]) => set.includes(t)); if (clash) arr = arr.filter(x => !clash[0].includes(x.t)); arr = [...arr, { t }]; }
+        setGroup('camera', arr);
+      } }, l)));
+      const { vis } = TagKit.resolve(d, i());
+      const thingRow = h('div', { class: 'tg-chips' }, d.things.map(t => {
+        const shown = vis[t.id] !== false;
+        return h('button', { class: 'chip' + (shown ? ' on' : ' off'), onclick: () => { snap(); sc().vis = { ...(sc().vis || {}), [t.id]: !shown }; commit(); } },
+          icon(shown ? 'eye' : 'x', { cls: 'sm' }), t.name);
+      }), h('button', { class: 'chip', onclick: () => thingsModal() }, icon('plus', { cls: 'sm' }), d.things.length ? 'Edit' : 'Character or prop'));
+      return h('div', { class: 'card tg-quick' },
+        h('div', { class: 'tg-ql' }, 'Shot'), fr,
+        h('div', { class: 'tg-ql' }, 'Camera'), camRow,
+        h('div', { class: 'tg-ql' }, 'In the shot', h('span', { class: 'dim' }, ' · tap to show or hide everything tied to it')), thingRow);
+    };
+    const thingsModal = () => {
+      const body = h('div'); let m;
+      const drawT = () => {
+        body.innerHTML = '';
+        body.append(h('div', { class: 'hint', style: { marginTop: 0 } }, 'A character or prop owns its tags: hide it in a scene and all of them leave the prompt (the sword, "holding sword", "sheathed"…). Tags that mention a prop\'s name are tied to it automatically.'));
+        for (const t of d.things) {
+          const owned = TG_KEYS.reduce((a, g) => a + d.scenes.reduce((b, s) => b + (s.over?.[g] || []).filter(x => x.o === t.id).length, 0), 0);
+          body.append(h('div', { class: 'li' }, icon(t.kind === 'char' ? 'user' : 'tag', { cls: 'sm' }), h('span', { class: 'grow' }, t.name, h('span', { class: 'dim' }, ` · ${owned} tag${owned === 1 ? '' : 's'}`)),
+            h('button', { class: 'small', onclick: async () => { const nm = await Modal.prompt({ title: 'Rename', value: t.name }); if (nm && nm.trim()) { snap(); t.name = nm.trim(); t.keys = [normKey(nm)]; commit(); drawT(); } } }, 'Rename'),
+            h('button', { class: 'small danger', onclick: () => { snap(); d.things = d.things.filter(x => x !== t); for (const s of d.scenes) { for (const arr of Object.values(s.over || {})) for (const x of arr) if (x.o === t.id) delete x.o; if (s.vis) delete s.vis[t.id]; } commit(); drawT(); } }, 'Remove')));
+        }
+        const nm = h('input', { type: 'text', placeholder: 'Name, e.g. Kael or sword' });
+        const kind = seg([['char', 'Character'], ['prop', 'Prop']], 'prop', val => { kind.dataset.v = val; }); kind.dataset.v = 'prop';
+        body.append(h('div', { class: 'label' }, 'Add'), nm, h('div', { style: { marginTop: '6px' } }, kind),
+          h('button', { class: 'primary', style: { marginTop: '8px' }, onclick: () => {
+            const name = nm.value.trim(); if (!name) return;
+            snap(); const t = { id: uid('th_'), kind: kind.dataset.v, name, keys: [normKey(name)] }; d.things.push(t);
+            for (const s of d.scenes) for (const [g, arr] of Object.entries(s.over || {})) autoOwn(g, arr);
+            commit(); drawT();
+          } }, 'Add'));
+      };
+      drawT(); m = Modal.open({ title: 'Characters & props', body });
+    };
+
+    const chipFor = (g, tg, hiddenWhy) => {
+      const th = tg.o && TagKit.thing(d, tg.o);
+      return h('button', { class: 'tchip' + (hiddenWhy ? ' hid' : '') + (tg.t === 'BREAK' ? ' brk' : ''), title: hiddenWhy || '', onclick: () => chipMenu(g, tg, hiddenWhy) },
+        tg.t, tg.w && tg.w !== 1 ? h('span', { class: 'tw' }, '×' + Number(tg.w.toFixed(2))) : null, th ? h('span', { class: 'to' }, th.name) : null);
+    };
+    const chipMenu = (g, tg, hiddenWhy) => {
+      const arr = () => cur(g).map(x => ({ ...x }));
+      const idx = cur(g).indexOf(tg);
+      const edit = fn => { const a = arr(); fn(a[idx], a); setGroup(g, a.filter(Boolean)); };
+      const fav = (SETTINGS.tagFav?.[g] || []).includes(tg.t);
+      Modal.menu(tg.t + (hiddenWhy ? ' — ' + hiddenWhy : ''), [
+        { icon: 'plus', label: 'Stronger (weight ' + Number(((tg.w || 1) + 0.1).toFixed(2)) + ')', onClick: () => edit(x => { x.w = Math.round(((x.w || 1) + 0.1) * 100) / 100; if (x.w === 1) delete x.w; }) },
+        { icon: 'down', label: 'Weaker (weight ' + Number(((tg.w || 1) - 0.1).toFixed(2)) + ')', onClick: () => edit(x => { x.w = Math.max(0.1, Math.round(((x.w || 1) - 0.1) * 100) / 100); if (x.w === 1) delete x.w; }) },
+        tg.w && tg.w !== 1 && { icon: 'undo', label: 'Normal weight', onClick: () => edit(x => { delete x.w; }) },
+        { icon: 'pen', label: 'Edit text…', onClick: async () => { const t = await Modal.prompt({ title: 'Edit tag', value: tg.t }); if (t != null && t.trim()) edit(x => { const p = TagKit.parse(t)[0]; if (p) { x.t = p.t; if (p.w) x.w = p.w; } }); } },
+        { icon: 'move', label: 'Move to another group…', onClick: () => Modal.menu('Move "' + tg.t + '" to', TAG_GROUPS.filter(x => x[0] !== g).map(([k, l]) => ({ icon: 'right', label: l, onClick: async () => {
+          snap(); sc().over = sc().over || {}; sc().over[g] = cur(g).filter(x => x !== tg); sc().over[k] = [...cur(k), { ...tg }]; commit(); await TagKit.remember(tg.t, k); toast(`"${tg.t}" will go to ${l} from now on`);
+        } }))) },
+        d.things.length && { icon: 'tag', label: th0(tg) ? 'Tied to ' + th0(tg) + ' (change…)' : 'Tie to a character or prop…', onClick: () => Modal.menu('Tie "' + tg.t + '" to', [
+          ...d.things.map(t => ({ icon: t.kind === 'char' ? 'user' : 'tag', label: t.name, onClick: () => edit(x => { x.o = t.id; }) })),
+          tg.o && { icon: 'x', label: 'Not tied to anything', onClick: () => edit(x => { delete x.o; }) }]) },
+        hiddenWhy && !tg.o && { icon: 'eye', label: 'Keep it even though the shot hides it', onClick: () => edit(x => { x.k = true; }) },
+        tg.k && { icon: 'undo', label: 'Let the shot hide it again', onClick: () => edit(x => { delete x.k; }) },
+        { icon: 'star', label: fav ? 'Remove from favourites' : 'Add to favourites', onClick: async () => { const f = SETTINGS.tagFav = SETTINGS.tagFav || {}; f[g] = fav ? (f[g] || []).filter(x => x !== tg.t) : [...new Set([tg.t, ...(f[g] || [])])]; await saveSettings(); toast(fav ? 'Removed' : 'Added to favourites'); } },
+        { icon: 'trash', label: 'Remove', danger: true, onClick: () => edit((x, a) => { a[idx] = null; }) }]);
+    };
+    const th0 = tg => tg.o && TagKit.thing(d, tg.o)?.name;
+    const groupCard = (g, eff) => {
+      const arr = eff.groups[g]; const mine = i() > 0 && sc().over && g in sc().over; const changed = TagKit.changed(d, i(), g);
+      const from = eff.from?.[g];
+      const head = h('div', { class: 'tg-gh' }, h('span', { class: 'tg-gl' }, TG_LABEL[g]), changed ? h('span', { class: 'tg-dot', title: 'Changed in this scene' }) : null,
+        i() > 0 && !mine && arr.length ? h('span', { class: 'dim tg-from' }, 'from scene ' + ((from ?? 0) + 1)) : null,
+        h('span', { class: 'grow' }),
+        h('button', { class: 'ghost icon small', 'aria-label': 'Add tags to ' + TG_LABEL[g], onclick: () => addSheet(g) }, icon('plus', { cls: 'sm' })),
+        h('button', { class: 'ghost icon small', 'aria-label': TG_LABEL[g] + ' options', onclick: () => groupMenu(g, mine) }, icon('dots', { cls: 'sm' })));
+      return h('div', { class: 'tg-g' + (arr.length ? '' : ' empty') + (mine ? ' mine' : '') }, head,
+        arr.length ? h('div', { class: 'tg-chips' }, arr.map(tg => chipFor(g, tg, eff.hidden.get(tg)))) : null);
+    };
+    const groupMenu = (g, mine) => Modal.menu(TG_LABEL[g], [
+      { icon: 'plus', label: 'Add tags…', onClick: () => addSheet(g) },
+      { icon: 'retry', label: 'Replace all with…', onClick: () => addSheet(g, { replace: true }) },
+      { icon: 'copy', label: 'Copy these tags', onClick: () => copyText(TagKit.join(cur(g), { esc: d.esc !== false })) },
+      { icon: 'plus', label: 'Add BREAK here', onClick: () => addTags(g, [{ t: 'BREAK' }]) },
+      mine && { icon: 'undo', label: 'Same as the scene before', onClick: () => { snap(); delete sc().over[g]; commit(); } },
+      cur(g).length && { icon: 'trash', label: 'Clear', danger: true, onClick: () => setGroup(g, []) }]);
+    const addSheet = (g, { replace = false } = {}) => {
+      if (replace) setGroup(g, []);
+      const inp = h('input', { type: 'text', placeholder: 'Type a tag (or several, with commas)', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
+      const sugg = h('div', { class: 'tg-sugg' }); const pal = h('div');
+      const added = h('div', { class: 'tg-chips', style: { minHeight: '8px' } });
+      const drawAdded = () => { added.innerHTML = ''; for (const tg of cur(g)) added.append(h('span', { class: 'tchip' }, tg.t)); };
+      const addOne = t => { addTags(g, TagKit.parse(t)); drawAdded(); drawPal(); };
+      const drawSugg = () => {
+        sugg.innerHTML = ''; const q = inp.value.split(',').pop().trim(); if (!q) return;
+        const res = TagDict.search(q, 8);
+        for (const r of res) sugg.append(h('button', { class: 'tg-s', onclick: () => { const parts = inp.value.split(','); parts.pop(); const pre = parts.join(',').trim(); if (pre) addOne(pre); addOne(r.t); inp.value = ''; drawSugg(); inp.focus(); } },
+          h('span', { class: 'grow' }, r.t, r.via ? h('span', { class: 'dim' }, ' ← ' + r.via) : null), h('span', { class: 'dim' }, fmtK(r.k))));
+        if (!res.length) sugg.append(h('div', { class: 'hint' }, TagDict.ready() ? 'No known tag starts like that: Add keeps it as typed.' : TagDict.failed ? 'Tag list unavailable (offline?): Add keeps it as typed.' : 'Loading the tag list…'));
+      };
+      inp.addEventListener('input', drawSugg);
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (inp.value.trim()) { addOne(inp.value); inp.value = ''; drawSugg(); } } });
+      const drawPal = () => {
+        pal.innerHTML = ''; const have = new Set(cur(g).map(x => x.t));
+        const sec = (label, list) => { list = [...new Set(list)].filter(t => !have.has(t)); if (!list.length) return; pal.append(h('div', { class: 'label' }, label), h('div', { class: 'tg-chips' }, list.map(t => h('button', { class: 'chip', onclick: () => addOne(t) }, t)))); };
+        sec('Favourites', SETTINGS.tagFav?.[g] || []); sec('Recent', SETTINGS.tagRecent?.[g] || []);
+        sec(g === 'quality' || g === 'negative' ? 'Preset & common' : 'Common', [...(g === 'quality' ? TAG_MODELS[d.model]?.quality || [] : g === 'negative' ? TAG_MODELS[d.model]?.negative || [] : []), ...TagKit.common(g)]);
+      };
+      drawAdded(); drawPal();
+      const m = Modal.open({ title: (replace ? 'Replace ' : 'Add to ') + TG_LABEL[g], body: h('div', null, added,
+        h('div', { class: 'row', style: { marginTop: '8px' } }, inp, h('button', { class: 'primary', onclick: () => { if (inp.value.trim()) { addOne(inp.value); inp.value = ''; drawSugg(); } } }, 'Add')), sugg, pal),
+        foot: [h('button', { class: 'primary', onclick: () => m.close() }, 'Done')] });
+    };
+
+    const qa = h('input', { type: 'text', placeholder: 'Quick add: lying, arms behind head, from above', autocapitalize: 'off', spellcheck: 'false' });
+    const qaBtn = h('button', { class: 'small', onclick: async () => { const t = qa.value.trim(); if (!t) return; await busy(qaBtn, 'Sorting…', async () => { const k = await addSorted(t); if (k) { qa.value = ''; toast(`Added ${k} tag${k === 1 ? '' : 's'}`); } }); } }, 'Add');
+    qa.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); qaBtn.click(); } });
+
+    const outCard = () => {
+      const p = TagKit.prompt(d, i()); const list = d.mode === 'expand' ? TagKit.expand(p.positive) : [p.positive];
+      const M = TAG_MODELS[d.model] || TAG_MODELS.wai;
+      return h('div', { class: 'card tg-out' },
+        h('div', { class: 'row' }, h('div', { class: 'label grow', style: { margin: 0 } }, 'Prompt' + (list.length > 1 ? ` (${list.length} versions)` : '')), h('span', { class: 'dim', style: { fontSize: '12px' } }, p.positive.length + ' chars')),
+        list.map((t, k) => h('div', { class: 'tg-pv' }, h('div', { class: 'mono-pre grow' }, t || '(empty)'), list.length > 1 ? ib('copy', 'Copy version ' + (k + 1), () => copyText(t, 'Version ' + (k + 1) + ' copied')) : null)),
+        h('div', { class: 'label' }, 'Negative'), h('div', { class: 'mono-pre tg-pvn' }, p.negative || '(empty)'),
+        M.note ? h('div', { class: 'hint' }, M.name + ' on the site: ' + M.note) : null);
+    };
+    const checksCard = () => {
+      const cs = TagKit.checks(d, i()); if (!cs.length) return null;
+      return h('div', { class: 'card tg-checks' }, cs.map(c => h('div', { class: 'tg-ck' }, h('span', { class: 'grow' }, c.msg),
+        c.kind === 'spell' ? h('button', { class: 'small ghost', onclick: () => { snap(); d.okTags = [...new Set([...(d.okTags || []), c.t])]; commit(); } }, 'Keep') : null,
+        c.kind === 'spell' ? h('button', { class: 'small', onclick: () => { const a = cur(c.g).map(x => x.t === c.t ? { ...x, t: c.sug } : x); setGroup(c.g, a); } }, 'Fix') : null,
+        c.kind === 'clash' ? h('button', { class: 'small', onclick: () => Modal.menu('Keep which one?', c.tags.map(t => ({ icon: 'check', label: t, onClick: () => { snap(); sc().over = sc().over || {}; for (const g of TG_KEYS) { const arr = cur(g); if (arr.some(x => c.tags.includes(x.t) && x.t !== t)) sc().over[g] = arr.filter(x => !c.tags.includes(x.t) || x.t === t); } commit(); } }))) }, 'Pick') : null)));
+    };
+    const drawFoot = () => {
+      const p = TagKit.prompt(d, i());
+      const list = d.mode === 'expand' ? TagKit.expand(p.positive) : [p.positive];
+      foot.innerHTML = '';
+      foot.append(
+        h('button', { class: 'primary', onclick: () => copyText(list[0], list.length > 1 ? 'Version 1 copied' : 'Prompt copied') }, icon('copy', { cls: 'sm' }), 'Prompt'),
+        h('button', { onclick: () => copyText(p.negative, 'Negative copied') }, icon('copy', { cls: 'sm' }), 'Negative'),
+        h('button', { class: 'icon', 'aria-label': 'Copy both (negative first, so the prompt is on top of your keyboard clipboard)', title: 'Copy both', onclick: () => copyBoth(p) }, icon('lines')),
+        h('button', { class: 'icon' + (sc().done ? ' on' : ''), 'aria-label': sc().done ? 'Done (tap to undo)' : 'Mark scene as done', title: 'Done', onclick: () => { snap(); sc().done = !sc().done; commit(); } }, icon('check')),
+        h('button', { class: 'icon' + (Dock.isOpen() ? ' on' : ''), 'aria-label': 'Show ' + Dock.name() + ' below', title: Dock.name(), onclick: () => { Dock.toggle(); drawFoot(); } }, icon('panel')));
+    };
+    const copyBoth = async p => {
+      try { await navigator.clipboard.writeText(p.negative); await sleep(700); await navigator.clipboard.writeText(p.positive); toast('Copied the negative, then the prompt: both are in your keyboard\'s clipboard list'); }
+      catch (e) { copyText(p.positive, 'Prompt copied (copy the negative separately)'); }
+    };
+    const undoBtn = h('button', { class: 'ghost icon small', 'aria-label': 'Undo', onclick: () => { const s = undo.pop(); if (!s) return toast('Nothing to undo'); Object.assign(d, JSON.parse(s)); v.scene = clamp(v.scene, 0, d.scenes.length - 1); commit(); UI.refreshChrome(); } }, icon('undo', { cls: 'sm' }));
+    const mic = dictateButton(sayTa);
+    const draw = () => {
+      const eff = { ...TagKit.effective(d, i()), from: TagKit.resolve(d, i()).from };
+      const keep = root.closest('.screen')?.scrollTop || 0;
+      root.innerHTML = '';
+      root.append(
+        h('div', { class: 'row', style: { alignItems: 'center', gap: '4px' } }, sceneStrip(), undoBtn, h('button', { class: 'ghost icon small', 'aria-label': 'Scene options', onclick: sceneMenu }, icon('dots', { cls: 'sm' }))),
+        h('div', { class: 'card tg-say' }, h('div', { class: 'inrow' }, sayTa, mic), h('div', { class: 'row', style: { marginTop: '6px', justifyContent: 'flex-end' } }, sayNext, sayBtn)),
+        quick(),
+        h('div', { class: 'row tg-qa' }, qa, qaBtn),
+        checksCard(),
+        h('div', { class: 'tg-groups' }, TG_KEYS.filter(g => g !== 'negative').map(g => groupCard(g, eff)), groupCard('negative', eff)),
+        outCard(),
+        h('div', { class: 'hint' }, TagDict.ready() ? `Tag list: ${fmtK(TagDict.names.length)} Danbooru tags (spelling checks on).` : TagDict.failed ? 'Tag list could not load: no autocomplete or spelling checks until it can.' : 'Loading the Danbooru tag list (first time only)…'));
+      drawFoot();
+      const scr = root.closest('.screen'); if (scr) scr.scrollTop = keep;
+    };
+    draw();
+  },
+};
+async function tagsPaste(n, v) {
+  const t = await Modal.prompt({ title: 'Paste a prompt', label: 'Tags with commas, from Tungsten, Civitai or anywhere. Each tag goes to its group (the AI sorts the ones it does not know).', multiline: true, okLabel: 'Next' });
+  if (!t || !t.trim()) return;
+  const how = await new Promise(res => { let done = false; const m = Modal.open({ title: 'Into scene ' + ((v.scene || 0) + 1), body: h('div', { class: 'hint', style: { marginTop: 0 } }, 'Replace the groups the pasted tags belong to, or add the tags to what is there?'),
+    foot: [h('button', { onclick: () => { done = true; m.close(); res('add'); } }, 'Add'), h('button', { class: 'primary', onclick: () => { done = true; m.close(); res('replace'); } }, 'Replace')], onClose: () => { if (!done) res(null); } }); });
+  if (!how) return;
+  const d = n.data; const sc = d.scenes[v.scene || 0];
+  const neg = /negative prompt\s*:/i.exec(t);
+  const posText = neg ? t.slice(0, neg.index) : t; const negText = neg ? t.slice(neg.index + neg[0].length) : '';
+  toast('Sorting tags…');
+  const by = await TagKit.sort(TagKit.parse(posText));
+  if (negText.trim()) by.negative = TagKit.parse(negText.replace(/\n(steps|sampler|cfg scale|seed|size|model)\s*:[\s\S]*$/i, ''));
+  const r = TagKit.resolve(d, v.scene || 0); sc.over = sc.over || {};
+  for (const [g, arr] of Object.entries(by)) { const base = how === 'replace' ? [] : r.groups[g]; const have = new Set(base.map(x => x.t)); sc.over[g] = [...base, ...arr.filter(x => x.t === 'BREAK' || !have.has(x.t))]; }
+  await FS.save(n); UI.render(); toast('Prompt sorted into groups');
+}
+function tagsSettings(n, v) {
+  const d = n.data; let m;
+  const body = h('div', null,
+    field('Model preset', (() => { const sel = h('select', { onchange: async () => {
+      const old = TAG_MODELS[d.model] || TAG_MODELS.none; const nw = TAG_MODELS[sel.value]; const s0 = d.scenes[0].over;
+      const same = (arr, list) => JSON.stringify((arr || []).map(x => x.t)) === JSON.stringify(list);
+      if (same(s0.quality, old.quality)) s0.quality = nw.quality.map(t => ({ t }));
+      if (same(s0.negative, old.negative)) s0.negative = nw.negative.map(t => ({ t }));
+      d.model = sel.value; SETTINGS.tagModel = sel.value; await saveSettings(); await FS.save(n); UI.render();
+    } }, Object.entries(TAG_MODELS).map(([k, M]) => h('option', { value: k, selected: d.model === k }, M.name))); return sel; })(), 'Sets the quality tags and negative prompt of scene 1 (if you have not changed them) and shows the settings to use on the site.'),
+    field('Random choices like {standing|sitting}', seg([['keep', 'Keep as written'], ['expand', 'One prompt each']], d.mode || 'keep', async val => { d.mode = val; await FS.save(n); UI.render(); }), 'Keep if the site understands {a|b}. Otherwise Studio writes one prompt per combination (up to 16) to copy one by one.'),
+    field('Brackets in tags', seg([[true, 'Escape \\( \\)'], [false, 'Leave as is']], d.esc !== false, async val => { d.esc = val; await FS.save(n); UI.render(); }), 'Tags like "ganyu (genshin impact)" need \\( \\) on sites that read (tag:1.2) weights.'),
+    field('Hide what the shot cannot show', seg([[true, 'On'], [false, 'Off']], d.autoHide !== false, async val => { d.autoHide = val; await FS.save(n); UI.render(); }), 'Upper body leaves out shoes and socks, a portrait also legwear and skirts, closed eyes leaves out the eye colour. Tap a greyed tag to keep it anyway.'));
+  m = Modal.open({ title: 'Tag prompt settings', body });
 }
 SCREENS.comic = {
   title(v) { const n = FS.get(v.id); const st = Comics.stats(n); return { t1: n.name, t2: `comic · ${st.pages} page${st.pages === 1 ? '' : 's'} · ${st.drawn}/${st.panels} drawn` }; },
