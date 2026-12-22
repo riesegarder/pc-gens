@@ -354,10 +354,9 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-lbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .pt-mtool.on { background: #143cff; border-color: #143cff; color: #fff; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
-.pt-mbadge { position: absolute; top: 8px; left: 8px; min-height: 30px; padding: 0 10px; font-size: 12px; background: rgba(20,60,255,.9); border-color: #143cff; color: #fff; gap: 6px; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.10.0: inpaint mask in the editor, copy picture + mask to Tungsten">
+<meta name="publish-note" content="v0.10.1: no mask badge over the picture">
 </head>
 <body>
 <div id="app">
@@ -379,7 +378,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.10.0';
+const APP_VERSION = '0.10.1';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -7037,8 +7036,7 @@ SCREENS.paint = {
     const opts = h('div', { class: 'pt-opts' });
     const cv = h('canvas', { class: 'pt-cv' });
     const zoom = h('button', { class: 'pt-zoom small', 'aria-label': 'Fit to screen', onclick: () => Paint.fit() });
-    const mbadge = h('button', { class: 'pt-mbadge small', onclick: () => Paint.setMaskMode(false) }, icon('mask', { cls: 'sm' }), 'Editing the mask', icon('x', { cls: 'sm' }));
-    const stage = h('div', { class: 'pt-stage' }, cv, zoom, mbadge);
+    const stage = h('div', { class: 'pt-stage' }, cv, zoom);
     const tools = h('div', { class: 'pt-tools' });
     const acts = h('div', { class: 'pt-acts' });
     const empty = h('div', { class: 'pt-empty' });
@@ -7122,7 +7120,7 @@ SCREENS.paint = {
         h('button', { class: 'icon', 'aria-label': 'Save to Studio images', title: 'Save to Studio', onclick: e => busy(e.currentTarget, '…', async () => { const n = await Paint.saveToStudio(); toast('Saved to ' + P(n.id)); }) }, icon('gallery')),
         h('button', { class: 'primary pt-copy', onclick: e => paintCopy(e.currentTarget) }, icon('copy', { cls: 'sm' }), Paint.maskHas() ? 'Copy + mask' : 'Copy'));
     };
-    const drawZoom = () => { zoom.textContent = Paint.doc ? Math.round(Paint.view.z * 100) + '%' : ''; mbadge.style.display = Paint.doc && Paint.maskMode ? '' : 'none'; };
+    const drawZoom = () => { zoom.textContent = Paint.doc ? Math.round(Paint.view.z * 100) + '%' : ''; };
     const drawEmpty = () => {
       empty.innerHTML = '';
       empty.append(h('div', { class: 'card pt-start' },
