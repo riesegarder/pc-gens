@@ -353,7 +353,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-th { width: 48px; height: 48px; border-radius: 6px; flex: none; }
 .pt-lbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 </style>
-<meta name="publish-note" content="v0.9.0: image editor with layers, paste in, copy out">
+<meta name="publish-note" content="v0.9.1: drag colour picker with preview, brush size preview">
 </head>
 <body>
 <div id="app">
@@ -375,7 +375,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.9.0';
+const APP_VERSION = '0.9.1';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -6458,16 +6458,23 @@ const Paint = {
     if (x < 0 || y < 0 || x >= d.w || y >= d.h) return;
     this.applySel(this.maskOf(this.region(this.pixels(o.all), x, y, o.tol, o.contig)), 'Magic wand');
   },
-  pickAt(p) {
-    const d = this.doc; const x = Math.floor(p.x), y = Math.floor(p.y); if (x < 0 || y < 0 || x >= d.w || y >= d.h) return;
-    const c = mkCanvas(1, 1); const g = c.getContext('2d');
+  sample(p) {
+    const d = this.doc; const x = Math.floor(p.x), y = Math.floor(p.y); if (x < 0 || y < 0 || x >= d.w || y >= d.h) return null;
+    const c = this._px || (this._px = mkCanvas(1, 1)); const g = c.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, 1, 1);
     for (const l of d.layers) if (l.vis) { g.globalAlpha = l.op; g.drawImage(l.c, -x, -y); }
-    const [r, gg, b, a] = g.getImageData(0, 0, 1, 1).data;
-    if (!a) return toast('Nothing there to pick (transparent)');
-    const hex = '#' + [r, gg, b].map(v => v.toString(16).padStart(2, '0')).join('');
-    this.setOpt({ color: hex }); this.addRecent(hex); toast('Colour ' + hex);
-    this.setTool(this.prevTool && this.prevTool !== 'picker' ? this.prevTool : 'brush');
+    g.globalAlpha = 1; const [r, gg, b, a] = g.getImageData(0, 0, 1, 1).data;
+    return a ? '#' + [r, gg, b].map(v => v.toString(16).padStart(2, '0')).join('') : '';
   },
+  pickMove(p) { this.pick = { p, hex: this.sample(p) }; this.draw(); },
+  pickEnd() {
+    const k = this.pick; this.pick = null; this.draw(); if (!k) return;
+    if (k.hex === null) return;
+    if (!k.hex) return toast('Nothing there to pick (transparent)');
+    this.setOpt({ color: k.hex }); this.addRecent(k.hex); toast('Colour ' + k.hex);
+    this.setTool(this.prevTool === 'fill' ? 'fill' : 'brush');
+  },
+  pickAt(p) { this.pickMove(p); this.pickEnd(); },
+  showSize(hold) { if (hold !== undefined) this.sizeHold = hold; this.sizeUntil = Date.now() + 900; this.draw(); clearTimeout(this._szt); this._szt = setTimeout(() => this.draw(), 950); },
   applySel(mask, label, mode = this.opt().selMode) {
     const d = this.doc; let out;
     if (mode === 'new') out = mask;
@@ -6593,6 +6600,7 @@ const Paint = {
     else if (t === 'lasso') this.lasso = [p];
     else if (t === 'rect') this.rsel = { a: p, b: p };
     else if (t === 'move') { if (!this.float && !this.startMove()) return; this.drag = { p, cx: this.float.cx, cy: this.float.cy }; }
+    else if (t === 'picker') this.pickMove(p);
   },
   toolMove(p, e) {
     const t = this.tool;
@@ -6600,6 +6608,7 @@ const Paint = {
     else if (t === 'lasso' && this.lasso) { const q = this.lasso[this.lasso.length - 1]; if (Math.hypot(p.x - q.x, p.y - q.y) * this.view.z > 2) { this.lasso.push(p); this.draw(); } }
     else if (t === 'rect' && this.rsel) { this.rsel.b = p; this.draw(); }
     else if (t === 'move' && this.drag && this.float) this.setFloat({ cx: this.drag.cx + p.x - this.drag.p.x, cy: this.drag.cy + p.y - this.drag.p.y });
+    else if (t === 'picker' && this.pick) this.pickMove(p);
   },
   toolUp(p, e, moved) {
     const t = this.tool, d = this.doc;
@@ -6612,11 +6621,12 @@ const Paint = {
       return;
     }
     if (t === 'move') { this.drag = null; this.emit('ui'); return; }
+    if (t === 'picker') { if (this.pick) this.pickMove(p); return this.pickEnd(); }
     if (moved) return;
     if (t === 'fill') this.fillAt(p); else if (t === 'wand') this.wandAt(p); else if (t === 'picker') this.pickAt(p); else if (t === 'poly') this.polyTap(p);
   },
   toolCancel() {
-    this.stroke = null; this.lasso = null; this.rsel = null;
+    this.stroke = null; this.lasso = null; this.rsel = null; this.pick = null;
     if (this.drag && this.float) { this.float.cx = this.drag.cx; this.float.cy = this.drag.cy; }
     this.drag = null; this.draw();
   },
@@ -6672,6 +6682,34 @@ const Paint = {
       const w = f.src.width * f.s * z, h = f.src.height * f.s * z; g.setLineDash([6, 4]); g.strokeRect(-w / 2, -h / 2, w, h); g.setLineDash([]); g.restore();
     }
     if (this.hover && (this.tool === 'brush' || this.tool === 'eraser')) { g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1; g.beginPath(); g.arc(this.hover.sx, this.hover.sy, Math.max(1, this.opt().size / 2 * z), 0, Math.PI * 2); g.stroke(); }
+    if (this.sizeHold || Date.now() < (this.sizeUntil || 0)) this.drawSize(g, cv.clientWidth / 2, cv.clientHeight / 2, z);
+    if (this.pick) this.drawPick(g, x + this.pick.p.x * z, y + this.pick.p.y * z, cv.clientWidth);
+  },
+  drawSize(g, cx, cy, z) {
+    const o = this.opt(); const r = Math.max(0.5, o.size / 2 * z); const erase = this.tool === 'eraser';
+    const col = erase ? '#ffffff' : o.color;
+    g.save(); g.globalAlpha = erase ? 0.35 : Math.max(0.25, o.alpha);
+    this.dab(g, cx, cy, r, col, o.hard); g.globalAlpha = 1;
+    g.lineWidth = 1; g.strokeStyle = 'rgba(0,0,0,.8)'; g.beginPath(); g.arc(cx, cy, r + 1, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(cx, cy, r + 2, 0, Math.PI * 2); g.stroke();
+    const t = o.size + 'px'; g.font = '600 12px Inter, system-ui, sans-serif'; const tw = g.measureText(t).width;
+    const ty = cy + r + 18; g.fillStyle = 'rgba(20,20,21,.85)'; g.beginPath(); g.roundRect(cx - tw / 2 - 8, ty - 13, tw + 16, 20, 10); g.fill();
+    g.fillStyle = '#e7e7e7'; g.textAlign = 'center'; g.fillText(t, cx, ty + 1); g.restore();
+  },
+  drawPick(g, sx, sy, W) {
+    const k = this.pick; const R = 38; let cy = sy - 92; if (cy - R < 4) cy = sy + 92; const cx = clamp(sx, R + 6, W - R - 6);
+    g.save();
+    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(sx - 10, sy); g.lineTo(sx + 10, sy); g.moveTo(sx, sy - 10); g.lineTo(sx, sy + 10); g.stroke();
+    const now = k.hex || null;
+    g.beginPath(); g.arc(cx, cy, R, Math.PI, 0); g.closePath(); g.fillStyle = now || '#1b1b1c'; g.fill();
+    if (!now) { g.fillStyle = this.checker(g); g.fill(); }
+    g.beginPath(); g.arc(cx, cy, R, 0, Math.PI); g.closePath(); g.fillStyle = this.opt().color; g.fill();
+    g.lineWidth = 3; g.strokeStyle = '#1b1b1c'; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 1.5; g.strokeStyle = '#e7e7e7'; g.beginPath(); g.arc(cx, cy, R + 2, 0, Math.PI * 2); g.stroke();
+    const t = k.hex === null ? 'outside' : k.hex ? k.hex : 'transparent';
+    g.font = '600 12px JetBrains Mono, Consolas, monospace'; const tw = g.measureText(t).width; const ty = cy + R + 18;
+    g.fillStyle = 'rgba(20,20,21,.9)'; g.beginPath(); g.roundRect(cx - tw / 2 - 8, ty - 13, tw + 16, 20, 10); g.fill();
+    g.fillStyle = '#e7e7e7'; g.textAlign = 'center'; g.fillText(t, cx, ty + 1); g.restore();
   },
   bind(cv) {
     this.cv = cv; const pts = new Map(); let mode = null, pinch = null, start = null, moved = false, pan = null;
@@ -6871,9 +6909,10 @@ SCREENS.paint = {
     const acts = h('div', { class: 'pt-acts' });
     const empty = h('div', { class: 'pt-empty' });
     Paint.bind(cv);
-    const rng = (label, min, max, step, val, fmt, set) => {
+    const rng = (label, min, max, step, val, fmt, set, preview) => {
       const out = h('span', null, fmt(val));
-      const inp = h('input', { type: 'range', min, max, step, value: val, oninput: () => { set(Number(inp.value), true); out.textContent = fmt(Number(inp.value)); }, onchange: () => set(Number(inp.value), false) });
+      const inp = h('input', { type: 'range', min, max, step, value: val, oninput: () => { set(Number(inp.value), true); out.textContent = fmt(Number(inp.value)); if (preview) Paint.showSize(); }, onchange: () => set(Number(inp.value), false) });
+      if (preview) { inp.addEventListener('pointerdown', () => Paint.showSize(true)); for (const ev of ['pointerup', 'pointercancel', 'blur']) inp.addEventListener(ev, () => Paint.showSize(false)); }
       return h('label', { class: 'pt-rng' }, h('span', { class: 'pt-rl' }, label, ' ', out), inp);
     };
     const optSet = k => (v, live) => { Paint.opt()[k] = v; if (!live) saveSettings(); Paint.draw(); };
@@ -6902,8 +6941,8 @@ SCREENS.paint = {
       opts.innerHTML = ''; const t = Paint.tool, o = Paint.opt(), d = Paint.doc; if (!d) return;
       if (d.sel && t !== 'move') opts.append(h('button', { class: 'small tonal', onclick: selMenu }, icon('rectsel', { cls: 'sm' }), 'Selection'), h('button', { class: 'small ghost icon', 'aria-label': 'Deselect', onclick: () => Paint.deselect() }, icon('x', { cls: 'sm' })));
       if (t === 'brush' || t === 'eraser') opts.append(t === 'brush' ? colorPick() : null,
-        rng('Size', 1, 300, 1, o.size, v => v + 'px', optSet('size')), rng('Opacity', 0.05, 1, 0.05, o.alpha, v => Math.round(v * 100) + '%', optSet('alpha')),
-        rng('Hardness', 0, 1, 0.05, o.hard, v => Math.round(v * 100) + '%', optSet('hard')));
+        rng('Size', 1, 300, 1, o.size, v => v + 'px', optSet('size'), true), rng('Opacity', 0.05, 1, 0.05, o.alpha, v => Math.round(v * 100) + '%', optSet('alpha'), true),
+        rng('Hardness', 0, 1, 0.05, o.hard, v => Math.round(v * 100) + '%', optSet('hard'), true));
       else if (t === 'fill') opts.append(colorPick(), rng('Tolerance', 0, 255, 1, o.tol, v => String(v), optSet('tol')), rng('Opacity', 0.05, 1, 0.05, o.alpha, v => Math.round(v * 100) + '%', optSet('alpha')), toggle('Connected', 'contig'), toggle('All layers', 'all'));
       else if (t === 'wand') opts.append(modeSeg(), rng('Tolerance', 0, 255, 1, o.tol, v => String(v), optSet('tol')), toggle('Connected', 'contig'), toggle('All layers', 'all'));
       else if (t === 'rect' || t === 'lasso') opts.append(modeSeg(), note(t === 'rect' ? 'Drag a box' : 'Draw around the area'));
@@ -6917,7 +6956,7 @@ SCREENS.paint = {
           h('button', { class: 'small' + (f.flip ? ' tonal on' : ''), onclick: () => { Paint.setFloat({ flip: !f.flip }); drawOpts(); } }, icon('flip', { cls: 'sm' }), 'Flip'),
           h('button', { class: 'small', onclick: () => Paint.cancelFloat() }, 'Cancel'), h('button', { class: 'small primary', onclick: () => Paint.commitFloat() }, icon('check', { cls: 'sm' }), 'Done'));
       }
-      else if (t === 'picker') opts.append(colorPick(), note('Tap the picture to take its colour'));
+      else if (t === 'picker') opts.append(colorPick(), note('Touch and drag over the picture, lift to take the colour'));
       else if (t === 'hand') opts.append(note('Drag to move around · two fingers to zoom'));
     };
     const drawTools = () => {
@@ -7000,7 +7039,7 @@ SCREENS.paint = {
       if (k === 'enter') { if (Paint.poly) Paint.polyClose(); else if (Paint.float) Paint.commitFloat(); return; }
       if (k === 'escape') { if (Paint.poly) { Paint.poly = null; Paint.emit('ui'); Paint.draw(); } else if (Paint.float) Paint.cancelFloat(); return; }
       if (k === 'delete' || k === 'backspace') { if (Paint.doc.sel) { e.preventDefault(); Paint.eraseSel(); } return; }
-      if (k === '[' || k === ']') { const o = Paint.opt(); Paint.setOpt({ size: clamp(Math.round(o.size * (k === ']' ? 1.25 : 0.8)) + (k === ']' ? 1 : -1), 1, 300) }); Paint.draw(); return; }
+      if (k === '[' || k === ']') { const o = Paint.opt(); Paint.setOpt({ size: clamp(Math.round(o.size * (k === ']' ? 1.25 : 0.8)) + (k === ']' ? 1 : -1), 1, 300) }); Paint.showSize(); return; }
       if (k === '0') { Paint.fit(); return; }
       const t = PAINT_TOOLS.find(x => x[2] === k); if (t) Paint.setTool(t[0]);
     };
