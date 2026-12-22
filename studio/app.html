@@ -353,7 +353,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-th { width: 48px; height: 48px; border-radius: 6px; flex: none; }
 .pt-lbtns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 </style>
-<meta name="publish-note" content="v0.9.1: drag colour picker with preview, brush size preview">
+<meta name="publish-note" content="v0.9.2: editor recovers when the phone drops its graphics memory">
 </head>
 <body>
 <div id="app">
@@ -375,7 +375,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.9.1';
+const APP_VERSION = '0.9.2';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -6273,7 +6273,12 @@ const PAINT_MAX_SIDE = 4096, PAINT_MAX_LAYERS = 12, PAINT_UNDO_BYTES = 160e6, PA
 const PAINT_DEFAULTS = { size: 24, hard: 0.85, alpha: 1, color: '#e7e7e7', tol: 32, contig: true, all: false, selMode: 'new', recent: [] };
 const PAINT_TOOLS = [['brush', 'Brush', 'b'], ['eraser', 'Eraser', 'e'], ['fill', 'Fill', 'g'], ['picker', 'Pick colour', 'i'], ['rect', 'Box select', 'm'],
   ['lasso', 'Lasso', 'l'], ['poly', 'Polygon select', 'p'], ['wand', 'Magic wand', 'w'], ['move', 'Move & resize', 'v'], ['hand', 'Pan', 'h']];
-function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
+function mkCanvas(w, h) {
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+  c.addEventListener('contextlost', () => { c._lost = true; }); c.addEventListener('contextrestored', () => { c._lost = true; });
+  return c;
+}
+function canvasLost(c) { try { return !!c._lost || !!c.getContext('2d').isContextLost?.(); } catch (e) { return true; } }
 function cloneCanvas(c) { const d = mkCanvas(c.width, c.height); d.getContext('2d').drawImage(c, 0, 0); return d; }
 function hexA(hex, a) { const n = parseInt(String(hex).slice(1, 7), 16) || 0; return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
 function canvasBlob(c, type = 'image/png', q) { return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('Could not encode the image.')), type, q)); }
@@ -6649,11 +6654,38 @@ const Paint = {
     if (this.float && this.float.l === l) return this.float.base;
     return l.c;
   },
+  heal(why) {
+    const old = this.cv;
+    if (old && old.isConnected) { const cv = document.createElement('canvas'); cv.className = old.className; old.replaceWith(cv); this.bind(cv); this._chk = null; this._cvBad = 0; }
+    this.healLayers(); this.draw();
+  },
+  async healLayers() {
+    const d = this.doc; if (!d || this._healing) return; const bad = d.layers.filter(l => canvasLost(l.c)); if (!bad.length) return;
+    this._healing = true; let lostEdits = false;
+    try {
+      for (const l of bad) {
+        const c = mkCanvas(d.w, d.h);
+        if (l._blob) { try { c.getContext('2d').drawImage(await blobBitmap(l._blob), 0, 0); } catch (e) { console.warn(e); } }
+        if (l._sv !== l.ver) lostEdits = true;
+        l.c = c; l._sc = c; l._sv = l.ver = (l.ver || 0) + 1;
+      }
+      if (this.float && canvasLost(this.float.base)) this.cancelFloat();
+      this.scr = {}; this.redoStack = []; this.undoStack = [];
+      toast(lostEdits ? 'The phone dropped the picture from memory: brought back from the last autosave (the last few seconds of changes and the undo history are gone)' : 'The phone dropped the picture from memory: brought it back (undo history cleared)', 'err');
+      this.emit('doc'); this.emit('change');
+    } finally { this._healing = false; this.draw(); }
+  },
   render() {
     const cv = this.cv; if (!cv || !cv.isConnected) return;
     const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
-    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); this._chk = null; }
+    let resized = false;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); this._chk = null; resized = true; }
     const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#141415'; g.fillRect(0, 0, cv.width, cv.height);
+    if ((resized || canvasLost(cv)) && cv.width > 0) {
+      let dead = canvasLost(cv); if (!dead) { try { dead = g.getImageData(0, 0, 1, 1).data[3] === 0; } catch (e) { dead = true; } }
+      if (dead) { if ((this._cvBad = (this._cvBad || 0) + 1) <= 2) { setTimeout(() => this.heal('dead view'), 0); return; } if (this._cvBad === 3) toast('The phone is out of graphics memory: close other tabs, or reload Studio', 'err'); }
+      else this._cvBad = 0;
+    }
     const d = this.doc; if (!d) return;
     if (this.needFit) { this.fit(); if (this.needFit) return; }
     const { z, x, y } = this.view;
@@ -6759,6 +6791,7 @@ const Paint = {
     const d = this.doc; if (!d) return;
     const layers = [];
     for (const l of d.layers) {
+      if (canvasLost(l.c)) { this.healLayers(); return; }
       if (!l._blob || l._sv !== l.ver || l._sc !== l.c) { const ver = l.ver, c = l.c; l._blob = await canvasBlob(c); l._sv = ver; l._sc = c; }
       layers.push({ id: l.id, name: l.name, vis: l.vis, op: l.op, blob: l._blob });
     }
@@ -7025,6 +7058,8 @@ SCREENS.paint = {
     };
     Paint.listeners.add(lis);
     const ro = new ResizeObserver(() => { if (Paint.needFit) Paint.fit(); Paint.draw(); }); ro.observe(stage);
+    const back = () => { if (document.visibilityState === 'visible') Paint.heal('visible'); };
+    document.addEventListener('visibilitychange', back); window.addEventListener('pageshow', back);
     const onKey = e => {
       if (UI.view !== v || !Paint.doc || $('#modal-root').children.length) return;
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable) return;
@@ -7052,7 +7087,7 @@ SCREENS.paint = {
     };
     document.addEventListener('keydown', onKey); document.addEventListener('keyup', onKeyUp); document.addEventListener('paste', onPaste);
     UI.cleanup = (prev => () => {
-      prev && prev(); Paint.listeners.delete(lis); ro.disconnect(); Paint.commitFloat(); Paint.poly = null;
+      prev && prev(); Paint.listeners.delete(lis); ro.disconnect(); document.removeEventListener('visibilitychange', back); window.removeEventListener('pageshow', back); Paint.commitFloat(); Paint.poly = null;
       document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKeyUp); document.removeEventListener('paste', onPaste);
       if (layersOpen) layersOpen.close();
     })(UI.cleanup);
