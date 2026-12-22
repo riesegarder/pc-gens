@@ -1,5 +1,5 @@
 (() => {
-  const V = 3;
+  const V = 4;
   if (window.__tgPaste) { if (window.__tgPaste.dataset.v === String(V)) { window.__tgPaste.style.display = ''; return; } window.__tgPaste.style.display = 'none'; }
   const LIMIT = 2 * 1024 * 1024 - 20000;
   const say = (t, bad, warn) => { msg.textContent = t; msg.style.color = bad ? '#f48771' : warn ? '#e2c08d' : '#89d185'; clearTimeout(say.t); say.t = setTimeout(() => { msg.textContent = ''; }, warn ? 8000 : 4000); };
@@ -101,6 +101,44 @@
     if (d && d.maskUri && d.maskUri !== seen) { seen = d.maskUri; remember({ uri: d.maskUri, uuid: d.maskUUID || null, w: d.width, h: d.height }); }
     reuse.style.display = recall() && d && d.imageUri && !d.maskUri ? '' : 'none';
   };
+  const fromStudio = o => /^https:\/\/([a-z0-9-]+\.)*perchance\.org$/.test(o);
+  let studio = null, studioOrigin = null;
+  const toStudioPost = m => { const w = studio || window.opener; if (!w) return false; try { w.postMessage({ studio: 1, ...m }, studio ? studioOrigin : '*'); return true; } catch (e) { return false; } };
+  window.addEventListener('message', async e => {
+    if (!fromStudio(e.origin) || !e.data || e.data.studio !== 1) return;
+    studio = e.source; studioOrigin = e.origin; toS.style.display = '';
+    const m = e.data; if (m.type !== 'image' || !(m.blob instanceof Blob)) return;
+    try {
+      if (m.mask instanceof Blob) {
+        const bm = await createImageBitmap(m.mask), pb = await createImageBitmap(m.blob);
+        const c = document.createElement('canvas'); c.width = pb.width; c.height = pb.height; c.getContext('2d').drawImage(bm, 0, 0, pb.width, pb.height);
+        await putWithMask({ pic: m.blob, mask: c, W: pb.width, H: pb.height });
+      } else await put(m.blob, 'Image Source');
+      toStudioPost({ type: 'got', id: m.id, mask: !!m.mask });
+    } catch (er) { say(er.message, true); toStudioPost({ type: 'got', id: m.id, error: er.message }); }
+  });
+  const bigImg = () => {
+    let best = null, A = 0;
+    for (const i of document.images) {
+      if (bar.contains(i) || !i.naturalWidth) continue; const r = i.getBoundingClientRect();
+      const a = Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
+      if (a > A) { A = a; best = i; }
+    }
+    return best;
+  };
+  const sendToStudio = async () => {
+    if (!studio && !window.opener) return say('Not linked to Studio: open Tungsten from Studio (Image editor → Open the linked Tungsten tab)', true);
+    const img = bigImg(); if (!img) return say('No picture on screen: open one first', true);
+    const src = img.currentSrc || img.src; let blob = null;
+    try { const r = await fetch(src); if (r.ok) blob = await r.blob(); } catch (e) { }
+    if (!blob || !blob.type.startsWith('image/')) {
+      const i2 = await loadImg(src); const c = document.createElement('canvas'); c.width = i2.naturalWidth; c.height = i2.naturalHeight; c.getContext('2d').drawImage(i2, 0, 0);
+      blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    }
+    if (!toStudioPost({ type: 'image', id: 't' + Date.now(), blob, name: 'From Tungsten' })) return say('Studio tab is gone: open Tungsten from Studio again', true);
+    try { (studio || window.opener).focus(); } catch (e) { }
+    say('Sent to Studio (' + Math.round(blob.size / 1024) + ' KB): switch to the Studio tab');
+  };
   const take = async (blob, label) => {
     if (label === 'Image Source') { const st = await split(blob); if (st && st.mask) return putWithMask(st); if (st) return put(st.pic, label); }
     return put(blob, label);
@@ -127,7 +165,8 @@
   const btn = (t, fn, main) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = 'min-height:36px;padding:0 12px;border-radius:10px;border:1px solid ' + (main ? '#0078d4' : '#3c3c40') + ';background:' + (main ? '#0078d4' : '#2d2d30') + ';color:' + (main ? '#fff' : '#cccccc') + ';font:inherit;cursor:pointer'; b.onclick = fn; return b; };
   const msg = document.createElement('span'); msg.style.cssText = 'max-width:180px;font-size:12px';
   const reuse = btn('Reuse mask', () => reuseMask().catch(er => say(er.message, true))); reuse.style.display = 'none';
-  bar.append(btn('Paste → Source', () => fromClipboard('Image Source'), true), btn('→ Reference', () => fromClipboard('Image Reference')), reuse, msg, btn('×', () => { bar.style.display = 'none'; }));
+  const toS = btn('→ Studio', () => sendToStudio().catch(er => say(er.message, true))); toS.style.display = window.opener ? '' : 'none';
+  bar.append(btn('Paste → Source', () => fromClipboard('Image Source'), true), btn('→ Reference', () => fromClipboard('Image Reference')), toS, reuse, msg, btn('×', () => { bar.style.display = 'none'; }));
   document.body.append(bar); window.__tgPaste = bar; bar.__props = srcProps; setInterval(watch, 1200);
   document.addEventListener('paste', e => {
     if (bar.style.display === 'none') return;
@@ -135,5 +174,6 @@
     if (!f || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName) && document.activeElement.type !== 'file') return;
     e.preventDefault(); take(f, 'Image Source').catch(er => say(er.message, true));
   });
-  say('Ready: copy an image, then tap Paste');
+  if (window.opener) toStudioPost({ type: 'ping' });
+  say(window.opener ? 'Ready, linked to Studio' : 'Ready: copy an image, then tap Paste');
 })();
