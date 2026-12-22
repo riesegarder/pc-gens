@@ -1,8 +1,11 @@
 (() => {
-  const V = 4;
+  const V = 5;
   if (window.__tgPaste) { if (window.__tgPaste.dataset.v === String(V)) { window.__tgPaste.style.display = ''; return; } window.__tgPaste.style.display = 'none'; }
   const LIMIT = 2 * 1024 * 1024 - 20000;
-  const say = (t, bad, warn) => { msg.textContent = t; msg.style.color = bad ? '#f48771' : warn ? '#e2c08d' : '#89d185'; clearTimeout(say.t); say.t = setTimeout(() => { msg.textContent = ''; }, warn ? 8000 : 4000); };
+  const say = (t, bad, warn) => {
+    msg.textContent = t; msg.style.color = bad ? '#f48771' : warn ? '#e2c08d' : '#89d185'; msg.style.opacity = '1'; msg.style.visibility = 'visible'; place();
+    clearTimeout(say.t); say.t = setTimeout(() => { msg.style.opacity = '0'; setTimeout(() => { if (msg.style.opacity === '0') msg.style.visibility = 'hidden'; }, 300); }, bad || warn ? 7000 : 3500);
+  };
   const fit = async blob => {
     if (blob.size <= LIMIT && /image\/(png|webp)/.test(blob.type)) return { b: blob, how: blob.type === 'image/png' ? 'PNG, lossless' : 'WebP' };
     const img = await createImageBitmap(blob);
@@ -100,6 +103,7 @@
     if (d && d.denoise) try { localStorage.setItem(MK + 'D', String(d.denoise)); } catch (e) { }
     if (d && d.maskUri && d.maskUri !== seen) { seen = d.maskUri; remember({ uri: d.maskUri, uuid: d.maskUUID || null, w: d.width, h: d.height }); }
     reuse.style.display = recall() && d && d.imageUri && !d.maskUri ? '' : 'none';
+    dot.style.display = studio || window.opener ? '' : 'none'; if (menu.style.display !== 'none') place();
   };
   const fromStudio = o => /^https:\/\/([a-z0-9-]+\.)*perchance\.org$/.test(o);
   let studio = null, studioOrigin = null;
@@ -159,15 +163,69 @@
       say('No image on the clipboard', true);
     } catch (e) { say('Clipboard blocked: allow it for this site, or press Ctrl+V', true); }
   };
-  const bar = document.createElement('div');
-  bar.dataset.v = String(V);
-  bar.style.cssText = 'position:fixed;z-index:2147483647;left:50%;transform:translateX(-50%);bottom:12px;max-width:calc(100vw - 16px);box-sizing:border-box;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px;background:#252526;border:1px solid #333336;border-radius:14px;box-shadow:0 6px 24px #0008;font:13px Inter,system-ui,sans-serif;color:#cccccc';
-  const btn = (t, fn, main) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = 'min-height:36px;padding:0 12px;border-radius:10px;border:1px solid ' + (main ? '#0078d4' : '#3c3c40') + ';background:' + (main ? '#0078d4' : '#2d2d30') + ';color:' + (main ? '#fff' : '#cccccc') + ';font:inherit;cursor:pointer'; b.onclick = fn; return b; };
-  const msg = document.createElement('span'); msg.style.cssText = 'max-width:180px;font-size:12px';
-  const reuse = btn('Reuse mask', () => reuseMask().catch(er => say(er.message, true))); reuse.style.display = 'none';
-  const toS = btn('→ Studio', () => sendToStudio().catch(er => say(er.message, true))); toS.style.display = window.opener ? '' : 'none';
-  bar.append(btn('Paste → Source', () => fromClipboard('Image Source'), true), btn('→ Reference', () => fromClipboard('Image Reference')), toS, reuse, msg, btn('×', () => { bar.style.display = 'none'; }));
-  document.body.append(bar); window.__tgPaste = bar; bar.__props = srcProps; setInterval(watch, 1200);
+  const SVG = p => '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
+  const IC = {
+    paste: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 10v7M9 14l3 3 3-3"/>',
+    ref: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+    studio: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
+    mask: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/>',
+    hide: '<path d="M9.9 4.2A10 10 0 0 1 12 4c7 0 10 8 10 8a13 13 0 0 1-1.7 2.7M6.6 6.6C3.9 8.3 2 12 2 12s3 8 10 8a9.7 9.7 0 0 0 5.4-1.6"/><path d="m2 2 20 20"/>',
+    open: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  };
+  const bar = document.createElement('div'); bar.dataset.v = String(V);
+  bar.style.cssText = 'position:fixed;z-index:2147483647;left:0;top:0;width:0;height:0;font:13px Inter,system-ui,sans-serif;color:#cccccc';
+  const round = (main) => 'width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;border:1px solid ' + (main ? '#0078d4' : '#3c3c40') + ';background:' + (main ? '#0078d4' : '#2d2d30') + ';color:' + (main ? '#fff' : '#e7e7e7') + ';box-shadow:0 4px 14px #0009';
+  const tip = document.createElement('div'); tip.style.cssText = 'position:fixed;padding:5px 10px;border-radius:8px;background:#252526;border:1px solid #333336;color:#e7e7e7;font-size:12px;white-space:nowrap;pointer-events:none;display:none;box-shadow:0 4px 14px #0009';
+  const btn = (label, ic, fn, main) => {
+    const b = document.createElement('button'); b.innerHTML = SVG(IC[ic]); b.setAttribute('aria-label', label); b.title = label; b.style.cssText = round(main);
+    let tm = 0, held = false;
+    b.addEventListener('pointerdown', () => { held = false; clearTimeout(tm); tm = setTimeout(() => { held = true; const r = b.getBoundingClientRect(); tip.textContent = label; tip.style.display = ''; const w = tip.offsetWidth; tip.style.left = Math.max(6, r.left - w - 8) + 'px'; tip.style.top = (r.top + 12) + 'px'; }, 420); });
+    const end = () => { clearTimeout(tm); setTimeout(() => { tip.style.display = 'none'; }, held ? 900 : 0); };
+    b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end); b.addEventListener('pointerleave', end);
+    b.addEventListener('contextmenu', e => e.preventDefault());
+    b.addEventListener('click', e => { e.stopPropagation(); if (held) { held = false; return; } close(); fn(); });
+    return b;
+  };
+  const menu = document.createElement('div'); menu.style.cssText = 'position:fixed;display:none;flex-direction:column;gap:8px';
+  const reuse = btn('Reuse the last mask', 'mask', () => reuseMask().catch(er => say(er.message, true))); reuse.style.display = 'none';
+  const toS = btn('Send the picture on screen to Studio', 'studio', () => sendToStudio().catch(er => say(er.message, true))); toS.style.display = window.opener ? '' : 'none';
+  menu.append(toS, reuse, btn('Paste → Image Reference', 'ref', () => fromClipboard('Image Reference')), btn('Paste → Image Source', 'paste', () => fromClipboard('Image Source'), true),
+    btn('Hide (tap the bookmark to bring it back)', 'hide', () => { bar.style.display = 'none'; }));
+  const bub = document.createElement('button'); bub.setAttribute('aria-label', 'Paste helper'); bub.style.cssText = round(true) + ';width:48px;height:48px;position:fixed;opacity:.92'; bub.innerHTML = SVG(IC.open);
+  const dot = document.createElement('span'); dot.style.cssText = 'position:absolute;top:2px;right:2px;width:11px;height:11px;border-radius:50%;background:#89d185;border:2px solid #1b1b1c'; dot.style.display = window.opener ? '' : 'none'; bub.append(dot);
+  const msg = document.createElement('div'); msg.style.cssText = 'position:fixed;max-width:min(260px,calc(100vw - 80px));padding:7px 11px;border-radius:10px;background:#252526;border:1px solid #333336;font-size:12px;line-height:1.35;box-shadow:0 4px 14px #0009;pointer-events:none;transition:opacity .3s;opacity:0;visibility:hidden';
+  bar.append(menu, bub, msg, tip);
+  const PK = '__tgPasteBubble';
+  let pos = (() => { try { return JSON.parse(localStorage.getItem(PK)) || null; } catch (e) { return null; } })() || { fx: 1, fy: 0.78 };
+  const place = () => {
+    const W = innerWidth, H = innerHeight, x = Math.min(W - 30, Math.max(30, pos.fx * W)), y = Math.min(H - 30, Math.max(30, pos.fy * H));
+    bub.style.left = (x - 24) + 'px'; bub.style.top = (y - 24) + 'px';
+    const left = x > W / 2;
+    menu.style.left = (x - 22) + 'px'; menu.style.top = ''; menu.style.bottom = '';
+    if (menu.style.display !== 'none') { const mh = menu.offsetHeight, up = y - 34 - mh >= 6; menu.style.flexDirection = up ? 'column' : 'column-reverse'; menu.style.top = (up ? y - 34 - mh : y + 34) + 'px'; }
+    msg.style.top = (y - 18) + 'px'; msg.style.left = ''; msg.style.right = '';
+    if (left) msg.style.right = (W - x + 34) + 'px'; else msg.style.left = (x + 34) + 'px';
+  };
+  const open = () => { menu.style.display = 'flex'; bub.innerHTML = SVG(IC.x); bub.append(dot); place(); };
+  const close = () => { if (menu.style.display === 'none') return; menu.style.display = 'none'; bub.innerHTML = SVG(IC.open); bub.append(dot); };
+  let drag = null;
+  bub.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: false }; try { bub.setPointerCapture(e.pointerId); } catch (er) { } });
+  bub.addEventListener('pointermove', e => {
+    if (!drag) return; if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+    if (!drag.moved) { drag.moved = true; close(); }
+    pos = { fx: e.clientX / innerWidth, fy: e.clientY / innerHeight }; place();
+  });
+  bub.addEventListener('pointerup', () => {
+    if (!drag) return; const d = drag; drag = null;
+    if (d.moved) { try { localStorage.setItem(PK, JSON.stringify(pos)); } catch (er) { } return; }
+    menu.style.display === 'none' ? open() : close();
+  });
+  bub.addEventListener('pointercancel', () => { drag = null; });
+  bub.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('pointerdown', e => { if (!bar.contains(e.target)) close(); }, true);
+  addEventListener('resize', place); place();
+  document.body.append(bar); window.__tgPaste = bar; bar.__props = srcProps; bar.__open = open; setInterval(watch, 1200);
   document.addEventListener('paste', e => {
     if (bar.style.display === 'none') return;
     const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith('image/'));
@@ -175,5 +233,5 @@
     e.preventDefault(); take(f, 'Image Source').catch(er => say(er.message, true));
   });
   if (window.opener) toStudioPost({ type: 'ping' });
-  say(window.opener ? 'Ready, linked to Studio' : 'Ready: copy an image, then tap Paste');
+  say(window.opener ? 'Ready, linked to Studio (tap the bubble)' : 'Ready: copy a picture, then tap the bubble');
 })();
