@@ -1,5 +1,5 @@
 (() => {
-  const V = 7;
+  const V = 8;
   if (window.__tgPaste) { if (window.__tgPaste.dataset.v === String(V)) { window.__tgPaste.style.display = ''; return; } window.__tgPaste.style.display = 'none'; }
   const LIMIT = 2 * 1024 * 1024 - 20000;
   const say = (t, bad, warn) => {
@@ -202,6 +202,8 @@
   const toS = btn('Send the picture on screen to Studio', 'studio', () => sendToStudio().catch(er => say(er.message, true)));
   menu.append(toS, reuse, btn('Paste → Image Reference', 'ref', () => fromClipboard('Image Reference')), btn('Paste → Image Source', 'paste', () => fromClipboard('Image Source'), true),
     btn('Hide (tap the bookmark to bring it back)', 'hide', () => { bar.style.display = 'none'; }));
+  const ver = document.createElement('div'); ver.textContent = 'v' + V; ver.style.cssText = 'align-self:center;font-size:11px;color:#9d9d9d;background:#252526;border:1px solid #333336;border-radius:8px;padding:1px 6px;pointer-events:none';
+  menu.append(ver);
   const bub = document.createElement('button'); bub.setAttribute('aria-label', 'Paste helper'); bub.style.cssText = round(true) + ';width:48px;height:48px;position:fixed;opacity:.92'; bub.innerHTML = SVG(IC.open);
   const dot = document.createElement('span'); dot.style.cssText = 'position:absolute;top:2px;right:2px;width:11px;height:11px;border-radius:50%;background:#89d185;border:2px solid #1b1b1c'; dot.style.display = window.opener ? '' : 'none'; bub.append(dot);
   const msg = document.createElement('div'); msg.style.cssText = 'position:fixed;max-width:min(260px,calc(100vw - 80px));padding:7px 11px;border-radius:10px;background:#252526;border:1px solid #333336;font-size:12px;line-height:1.35;box-shadow:0 4px 14px #0009;pointer-events:none;transition:opacity .3s;opacity:0;visibility:hidden';
@@ -243,5 +245,5 @@
     e.preventDefault(); take(f, 'Image Source').catch(er => say(er.message, true));
   });
   if (window.opener) toStudioPost({ type: 'ping' });
-  say(window.opener ? 'Ready, linked to Studio (tap the bubble)' : 'Ready: copy a picture, then tap the bubble');
+  say('Paste helper v' + V + (window.opener ? ': ready, linked to Studio' : ': ready, tap the bubble'));
 })();
