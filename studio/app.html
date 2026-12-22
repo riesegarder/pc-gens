@@ -77,6 +77,16 @@ a { color: var(--accent); }
 #tb-perm::before { content: ''; width: 6px; height: 6px; border-radius: 3px; background: currentColor; }
 #tb-perm.ask { background: #3a3417; color: var(--yellow); }
 #main { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+#dock { display: none; flex-direction: column; flex-shrink: 0; border-top: 1px solid var(--border2); background: var(--bg2); }
+#dock.on { display: flex; }
+#dock .dbar { display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 4px 0 2px; flex-shrink: 0; touch-action: none; }
+#dock .grip { width: 44px; height: 44px; display: grid; place-items: center; color: var(--dim); cursor: ns-resize; touch-action: none; }
+#dock .grip::before { content: ''; width: 22px; height: 4px; border-radius: 2px; background: var(--border2); }
+#dock .dt { flex: 1; min-width: 0; font-size: 12.5px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#dock .dbar button { min-height: 36px; }
+#dock iframe { flex: 1; min-height: 0; width: 100%; border: 0; background: #fff; }
+#dock.min iframe { height: 0; flex: 0 0 0; }
+#tb-dock.on { color: var(--accent); }
 .screen { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; -webkit-overflow-scrolling: touch; }
 .screen-inner { max-width: 760px; margin: 0 auto; padding-bottom: 40px; }
 
@@ -254,7 +264,7 @@ details.box > .in { padding: 0 14px 14px; }
 .cpanel .say { position: absolute; right: 2px; bottom: 0; font-size: 12px; }
 ::-webkit-scrollbar { width: 6px; height: 6px; } ::-webkit-scrollbar-thumb { background: #4a4a4d; border-radius: 3px; } ::-webkit-scrollbar-track { background: transparent; }
 </style>
-<meta name="publish-note" content="v0.7.4: comic panels only show what the shot shows">
+<meta name="publish-note" content="v0.7.5: Tungsten panel under Studio">
 </head>
 <body>
 <div id="app">
@@ -264,17 +274,19 @@ details.box > .in { padding: 0 14px 14px; }
     <div id="tb-title"><div id="tb-t1" class="ellipsis">Studio</div><div id="tb-t2" class="ellipsis"></div></div>
     <button id="tb-stop" class="danger" style="display:none" aria-label="Stop everything">Stop</button>
     <button id="tb-perm" style="display:none"></button>
+    <button id="tb-dock" class="ghost icon" aria-label="Side site panel"></button>
     <button id="tb-search" class="ghost icon" aria-label="Search"></button>
     <button id="tb-more" class="ghost icon" aria-label="More"></button>
   </div>
   <div id="main"></div>
+  <div id="dock"></div>
   <nav id="bnav"></nav>
 </div>
 <div id="modal-root"></div>
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.7.4';
+const APP_VERSION = '0.7.5';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -416,7 +428,8 @@ const DB = {
 };
 
 const DEFAULT_SETTINGS = { defaultPermMode: 'auto', budget: 6000, lastSessionId: null,
-  imgCount: 2, imgGuidance: 30, imgResolution: '512x768', keepBatches: 30, imgParallel: 2, diagParallel: 3, charStyle: 'sentences', checkTakes: false };
+  imgCount: 2, imgGuidance: 30, imgResolution: '512x768', keepBatches: 30, imgParallel: 2, diagParallel: 3, charStyle: 'sentences', checkTakes: false,
+  dockUrl: 'https://tungsten.run/generator', dockOpen: false, dockMin: false, dockH: 55 };
 let SETTINGS = { ...DEFAULT_SETTINGS };
 let GRANTS = [];
 async function loadKV() {
@@ -482,6 +495,7 @@ const ICONS = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   dot: '<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>',
   half: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
+  panel: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 13h18"/><path d="M8 17h8" />',
   flask: '<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7 15h10"/>',
 };
 const GLYPH_ICON = { '⚙': 'settings', '+': 'plus', '✕': 'x', '✗': 'x', '▸': 'folder', '▤': 'folder', '◇': 'folder', '◆': 'project', '☻': 'user', '☺': 'user', '◩': 'image', '▦': 'gallery', '≡': 'doc', '✦': 'sparkle',
@@ -3822,6 +3836,40 @@ $('#tb-title').onclick = () => { const v = UI.view; if (v?.screen === 'chat') UI
 $('#tb-stop').onclick = () => stopEverything();
 setInterval(() => { const b = $('#tb-stop'); if (!b) return; const on = busyCount() > 0; if ((b.style.display !== 'none') !== on) b.style.display = on ? '' : 'none'; }, 400);
 $('#tb-perm').onclick = () => { const v = UI.view; if (v?.screen === 'chat') permMenu(FS.get(v.id)); };
+const Dock = {
+  frame: null,
+  host() { try { return new URL(SETTINGS.dockUrl).host.replace(/^www\./, ''); } catch (e) { return 'site'; } },
+  name() { const hst = this.host(); return /tungsten/.test(hst) ? 'Tungsten' : hst; },
+  isOpen() { return !!SETTINGS.dockOpen; },
+  async set(patch) { Object.assign(SETTINGS, patch); await saveSettings(); this.draw(); },
+  toggle() { return this.isOpen() ? this.set({ dockOpen: false }) : this.set({ dockOpen: true, dockMin: false }); },
+  open() { return this.set({ dockOpen: true, dockMin: false }); },
+  reload() { if (this.frame) this.frame.src = SETTINGS.dockUrl; },
+  draw() {
+    const d = $('#dock'); const on = this.isOpen();
+    d.classList.toggle('on', on); d.classList.toggle('min', on && !!SETTINGS.dockMin);
+    $('#tb-dock').classList.toggle('on', on);
+    if (on && !this.frame) {
+      this.frame = h('iframe', { src: SETTINGS.dockUrl, title: this.name(), allow: 'clipboard-read; clipboard-write; fullscreen', referrerpolicy: 'strict-origin-when-cross-origin' });
+      const grip = h('div', { class: 'grip', 'aria-label': 'Drag to resize' });
+      const bar = h('div', { class: 'dbar' }, grip, h('div', { class: 'dt' }, this.name()),
+        ib('retry', 'Reload', () => this.reload()),
+        ib('open', 'Open in a new tab', () => window.open(SETTINGS.dockUrl, '_blank', 'noopener')),
+        h('button', { class: 'ghost icon dmin', 'aria-label': 'Minimise', title: 'Minimise', onclick: () => this.set({ dockMin: !SETTINGS.dockMin }) }, icon('down')),
+        ib('x', 'Close panel', () => this.set({ dockOpen: false })));
+      let startY = 0, startH = 0;
+      const move = e => { const y = e.touches ? e.touches[0].clientY : e.clientY; const hPct = clamp(startH + (startY - y) / window.innerHeight * 100, 20, 85); d.style.height = hPct + '%'; SETTINGS.dockH = Math.round(hPct); };
+      const end = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); this.frame.style.pointerEvents = ''; saveSettings(); };
+      grip.addEventListener('pointerdown', e => { e.preventDefault(); if (SETTINGS.dockMin) { this.set({ dockMin: false }); return; } startY = e.clientY; startH = SETTINGS.dockH || 55; this.frame.style.pointerEvents = 'none'; window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); });
+      bar.querySelector('.dt').onclick = () => { if (SETTINGS.dockMin) this.set({ dockMin: false }); };
+      d.innerHTML = ''; d.append(bar, this.frame);
+    }
+    if (on) { d.style.height = SETTINGS.dockMin ? '' : clamp(SETTINGS.dockH || 55, 20, 85) + '%'; const mb = d.querySelector('.dmin'); if (mb) { mb.innerHTML = ''; mb.append(icon(SETTINGS.dockMin ? 'send' : 'down')); } }
+    if (UI.view) drawBnav(TAB_OF[UI.view.screen]);
+  },
+  async setUrl(url) { SETTINGS.dockUrl = url; await saveSettings(); if (this.frame) { this.frame.remove(); this.frame = null; } $('#dock').innerHTML = ''; this.draw(); },
+};
+$('#tb-dock').append(icon('panel')); $('#tb-dock').onclick = () => Dock.toggle();
 $('#tb-more').onclick = () => { const scr = SCREENS[UI.view.screen]; const items = scr.more ? scr.more(UI.view) : []; Modal.menu('Menu', [...items, items.length && { sep: true }, { icon: '⚙', label: 'Settings', onClick: () => UI.go({ screen: 'settings' }) }]); };
 function openNode(id) {
   const n = FS.get(id); if (!n) return toast('That item no longer exists.', 'err');
@@ -3887,6 +3935,7 @@ function drawProjPill() {
   b.append(p ? projAv(p) : h('span', { class: 'pav', style: { background: 'var(--accent-bg)' } }, 'S'), h('span', { class: 'nm' }, p ? p.name : 'Studio'), icon('down', { cls: 'sm' }));
 }
 function drawBnav(tab) {
+  if (Dock.isOpen() && !SETTINGS.dockMin) tab = null;
   const nav = $('#bnav'); nav.classList.toggle('on', !!tab); nav.innerHTML = ''; if (!tab) return;
   const pid = curProjectId();
   const t = (key, ic, label, view) => h('button', { class: 'tab' + (tab === key ? ' on' : ''), onclick: () => UI.tab(view) }, icon(ic), label);
@@ -4736,6 +4785,8 @@ SCREENS.settings = {
       field('Images generated at the same time', numSet('imgParallel', 1, 4)),
       field('Characters in prompts', seg([['sentences', 'Own sentences'], ['text', 'As written']], SETTINGS.charStyle || 'sentences', async val => { SETTINGS.charStyle = val; await saveSettings(); }), 'Own sentences ties each detail to its character ("The tall elf man has bright blue eyes."), so colours and clothes mix up less.'),
       field('Check takes after generating', seg([[false, 'Off'], [true, 'On']], !!SETTINGS.checkTakes, async val => { SETTINGS.checkTakes = val; await saveSettings(); }), 'After each batch the AI looks at every image, answers yes/no questions from the prompt and marks the best take. One AI call per image.'),
+      h('div', { class: 'label' }, 'Site panel'),
+      field('Site shown in the panel', (() => { const el = h('input', { type: 'url', value: SETTINGS.dockUrl, onchange: async () => { let u = el.value.trim(); if (!u) u = DEFAULT_SETTINGS.dockUrl; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; el.value = u; await Dock.setUrl(u); toast('Panel site changed'); } }); return el; })(), 'The panel button in the top bar opens this site under Studio, so you can copy from Studio and paste there without switching tabs. Studio cannot type into the site or read it. If the site will not let you log in inside the panel, use its Open-in-new-tab button.'),
       h('div', { class: 'label' }, 'Export'), scopeSel, h('label', { class: 'row', style: { marginTop: '6px' } }, withImages, h('span', null, 'Include images (bigger file)')), exportBtns,
       h('div', { class: 'label' }, 'Import'), h('button', { onclick: () => fileIn.click() }, 'Choose file…'), fileIn,
       h('div', { class: 'label' }, 'Storage'), storage,
@@ -5712,6 +5763,7 @@ async function init() {
       SETTINGS.lastSessionId = s.id; await saveSettings(); UI.expanded.add(p.id);
     }
     UI.go({ screen: 'home' }, { noPush: true });
+    Dock.draw();
     setTimeout(() => Chars.ensureAll().catch(e => console.warn(e)), 1500);
     if (!LLM.available()) toast('AI text plugin not found: the assistant will not work until the lists panel imports it.', 'err');
   } catch (e) {
