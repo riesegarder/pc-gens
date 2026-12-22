@@ -373,7 +373,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.12.1: keyboard shortcuts in the image editor">
+<meta name="publish-note" content="v0.12.2: Ctrl+Q sends to the Tungsten tab">
 </head>
 <body>
 <div id="app">
@@ -395,7 +395,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.12.1';
+const APP_VERSION = '0.12.2';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -7116,7 +7116,7 @@ const PAINT_KEYS = [
   ['Selection & moving', [['Ctrl + A', 'Select all'], ['Ctrl + D', 'Deselect'], ['Ctrl + Shift + I', 'Invert the selection'], ['Delete', 'Delete what is selected'], ['Arrows', 'Nudge while moving (Shift: 10 px)'], ['Enter', 'Done (move) / close the polygon'], ['Esc', 'Cancel']]],
   ['Mask', [['Q', 'Edit the inpaint mask on / off'], ['Shift + Q', 'Show / hide the mask']]],
   ['Layers', [['N', 'New layer'], ['Ctrl + J', 'Duplicate (or the selection to a new layer)'], ['Ctrl + E', 'Merge down'], ['Ctrl + Shift + E', 'Flatten']]],
-  ['Picture', [['Ctrl + Z', 'Undo'], ['Ctrl + Shift + Z  /  Ctrl + Y', 'Redo'], ['Ctrl + C', 'Copy (with the mask, if any)'], ['Ctrl + Shift + C', 'Copy the picture only'], ['Ctrl + V', 'Paste'], ['Ctrl + S', 'Save to Studio images'], ['Ctrl + Enter', 'Send to the Tungsten tab'], ['U', 'Adjust colours']]],
+  ['Picture', [['Ctrl + Z', 'Undo'], ['Ctrl + Shift + Z  /  Ctrl + Y', 'Redo'], ['Ctrl + C', 'Copy (with the mask, if any)'], ['Ctrl + Shift + C', 'Copy the picture only'], ['Ctrl + V', 'Paste'], ['Ctrl + S', 'Save to Studio images'], ['Ctrl + Q', 'Send to the Tungsten tab (in Tungsten, the paste helper sends back with Ctrl + Q)'], ['U', 'Adjust colours']]],
   ['Adjust colours panel', [['Enter', 'Apply'], ['Esc', 'Cancel'], ['\\', 'Before / after']]],
   ['', [['?', 'This list']]],
 ];
@@ -7411,7 +7411,7 @@ SCREENS.paint = {
         if (k === 's') return run(() => Paint.saveToStudio().then(n => toast('Saved to ' + P(n.id)), er => toast(er.message, 'err')));
         if (k === 'j') return run(() => Paint.doc.sel ? Paint.selToLayer(false) : Paint.dupLayer());
         if (k === 'e') return run(() => sh ? Paint.flattenAll() : Paint.mergeDown());
-        if (k === 'enter') return run(() => TabLink.send().catch(er => toast(er.message, 'err')));
+        if (k === 'enter' || (k === 'q' && e.ctrlKey)) return run(() => TabLink.send().catch(er => toast(er.message, 'err')));
         if (k === '0') return run(() => Paint.fit());
         if (k === '=' || k === '+' || k === '-') return run(() => zoomBy(k === '-' ? 1 / 1.25 : 1.25));
         return;
