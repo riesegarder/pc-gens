@@ -373,7 +373,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.12.2: Ctrl+Q sends to the Tungsten tab">
+<meta name="publish-note" content="v0.12.3: hold D (or Alt) to pick colours while painting">
 </head>
 <body>
 <div id="app">
@@ -395,7 +395,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.12.2';
+const APP_VERSION = '0.12.3';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -6566,7 +6566,7 @@ const Paint = {
     if (k.hex === null) return;
     if (!k.hex) return toast('Nothing there to pick (transparent)');
     this.setOpt({ color: k.hex }); this.addRecent(k.hex); toast('Colour ' + k.hex);
-    this.setTool(this.prevTool === 'fill' ? 'fill' : 'brush');
+    if (!this.holdPick) this.setTool(this.prevTool === 'fill' ? 'fill' : 'brush');
   },
   pickAt(p) { this.pickMove(p); this.pickEnd(); },
   showSize(hold) { if (hold !== undefined) this.sizeHold = hold; this.sizeUntil = Date.now() + 900; this.draw(); clearTimeout(this._szt); this._szt = setTimeout(() => this.draw(), 950); },
@@ -7111,7 +7111,7 @@ async function paintCopy(btn, withMask = Paint.maskHas()) {
 }
 const PAINT_KEYS = [
   ['Moving around', [['Space + drag', 'Pan'], ['Middle-drag', 'Pan'], ['Wheel', 'Zoom at the pointer'], ['+  /  −', 'Zoom in / out'], ['0', 'Fit to screen'], ['1', '100% (actual pixels)'], ['Arrows', 'Pan (Shift: further)']]],
-  ['Tools', [['B', 'Brush'], ['E', 'Eraser'], ['G', 'Fill'], ['I', 'Pick colour'], ['Hold Alt', 'Pick colour, then back to the brush'], ['M', 'Box select'], ['L', 'Lasso'], ['P', 'Polygon select'], ['W', 'Magic wand'], ['V', 'Move & resize'], ['H', 'Pan tool']]],
+  ['Tools', [['B', 'Brush'], ['E', 'Eraser'], ['G', 'Fill'], ['I', 'Pick colour'], ['Hold D  /  Hold Alt', 'Pick colour while held (click to sample), back to your tool on release'], ['M', 'Box select'], ['L', 'Lasso'], ['P', 'Polygon select'], ['W', 'Magic wand'], ['V', 'Move & resize'], ['H', 'Pan tool']]],
   ['Brush', [['[  /  ]', 'Smaller / bigger'], ['Shift + [  /  ]', 'Softer / harder'], ['Shift + 1…9, 0', 'Opacity 10…90%, 100%']]],
   ['Selection & moving', [['Ctrl + A', 'Select all'], ['Ctrl + D', 'Deselect'], ['Ctrl + Shift + I', 'Invert the selection'], ['Delete', 'Delete what is selected'], ['Arrows', 'Nudge while moving (Shift: 10 px)'], ['Enter', 'Done (move) / close the polygon'], ['Esc', 'Cancel']]],
   ['Mask', [['Q', 'Edit the inpaint mask on / off'], ['Shift + Q', 'Show / hide the mask']]],
@@ -7389,7 +7389,9 @@ SCREENS.paint = {
     const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
     const cursor = () => { const t = Paint.tool; cv.style.cursor = Paint.space || t === 'hand' ? 'grab' : (t === 'brush' || t === 'eraser') && !Paint.adj ? 'none' : 'crosshair'; };
     const zoomBy = f => { const r = cv.getBoundingClientRect(); Paint.zoomAt(r.width / 2, r.height / 2, f); };
-    let altPick = false;
+    let holdKey = null;
+    const holdStart = (name, e) => { if (holdKey || e.repeat || !['brush', 'fill', 'eraser'].includes(Paint.tool) || Paint.stroke) return false; e.preventDefault(); holdKey = name; Paint.holdPick = true; Paint.setTool('picker'); cursor(); return true; };
+    const holdEnd = () => { const back = Paint.prevTool; holdKey = null; Paint.holdPick = false; if (Paint.tool === 'picker') { if (Paint.pick) Paint.pickEnd(); Paint.setTool(['fill', 'eraser'].includes(back) ? back : 'brush'); } cursor(); };
     const onKey = e => {
       if (UI.view !== v || !Paint.doc || $('#modal-root').children.length || typing()) return;
       const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey, sh = e.shiftKey;
@@ -7417,7 +7419,7 @@ SCREENS.paint = {
         return;
       }
       if (e.altKey) {
-        if (k === 'alt' && !e.repeat && ['brush', 'fill', 'eraser'].includes(Paint.tool) && !Paint.stroke) { e.preventDefault(); altPick = true; Paint.setTool('picker'); cursor(); }
+        if (k === 'alt') { if (holdKey === 'Alt' || holdStart('Alt', e)) e.preventDefault(); }
         return;
       }
       const code = e.code || '';
@@ -7439,13 +7441,14 @@ SCREENS.paint = {
       if (k === 'u') { Paint.adjOpen(); return; }
       if (k === 'n') { Paint.addLayer(); return; }
       if (k === '?' || k === '/') { paintKeysSheet(); return; }
+      if (k === 'd') { if (holdKey === 'd') e.preventDefault(); else holdStart('d', e); return; }
       const t = PAINT_TOOLS.find(x => x[2] === k); if (t) { Paint.setTool(t[0]); cursor(); }
     };
     const onKeyUp = e => {
       if (e.key === ' ') { Paint.space = false; cursor(); if (UI.view === v && !typing()) e.preventDefault(); }
-      if (e.key === 'Alt' && altPick) { altPick = false; e.preventDefault(); if (Paint.tool === 'picker' && !Paint.pick) Paint.setTool(Paint.prevTool === 'fill' ? 'fill' : Paint.prevTool === 'eraser' ? 'eraser' : 'brush'); cursor(); }
+      if (holdKey && (e.key === 'Alt' ? holdKey === 'Alt' : e.key.toLowerCase() === holdKey)) { e.preventDefault(); holdEnd(); }
     };
-    const onBlur = () => { if (Paint.space) { Paint.space = false; cursor(); } };
+    const onBlur = () => { if (Paint.space) { Paint.space = false; cursor(); } if (holdKey) holdEnd(); };
     window.addEventListener('blur', onBlur);
     const onPaste = e => {
       if (UI.view !== v || $('#modal-root').children.length) return;
