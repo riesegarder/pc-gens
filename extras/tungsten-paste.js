@@ -1,5 +1,5 @@
 (() => {
-  const V = 8;
+  const V = 9;
   if (window.__tgPaste) { if (window.__tgPaste.dataset.v === String(V)) { window.__tgPaste.style.display = ''; return; } window.__tgPaste.style.display = 'none'; }
   const LIMIT = 2 * 1024 * 1024 - 20000;
   const say = (t, bad, warn) => {
@@ -61,13 +61,17 @@
   const dataUrl = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
   const getBlob = async src => {
     if (/^(data|blob):/.test(src)) return (await fetch(src)).blob();
-    const r = await fetch(src, { mode: 'cors', cache: 'no-cache', credentials: 'omit' }); if (!r.ok) throw new Error('HTTP ' + r.status);
-    return r.blob();
+    let last = null;
+    for (const credentials of /(^|\.)tungsten\.run$/.test(new URL(src, location.href).hostname) ? ['include', 'omit'] : ['omit', 'include']) {
+      try { const r = await fetch(src, { mode: 'cors', cache: 'no-cache', credentials }); if (!r.ok) throw new Error('HTTP ' + r.status); const b = await r.blob(); if (b.type.startsWith('image/') || b.size > 2000) return b; last = new Error('not a picture (' + b.type + ')'); }
+      catch (e) { last = e; }
+    }
+    throw last;
   };
-  const imgEl = (src, cors) => new Promise((ok, no) => { const i = new Image(); if (cors) i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => no(new Error('could not load the picture')); i.src = src; });
+  const imgEl = (src, cors) => new Promise((ok, no) => { const i = new Image(); if (cors) i.crossOrigin = cors === true ? 'anonymous' : cors; i.onload = () => ok(i); i.onerror = () => no(new Error('could not load the picture')); i.src = src; });
   const loadImg = async src => {
     try { const b = await getBlob(src); const u = URL.createObjectURL(b); try { return await imgEl(u); } finally { setTimeout(() => URL.revokeObjectURL(u), 2000); } }
-    catch (e) { return imgEl(src, true); }
+    catch (e) { try { return await imgEl(src, 'use-credentials'); } catch (e2) { return imgEl(src, 'anonymous'); } }
   };
   const STACK = [[19, 167, 240], [240, 19, 122]];
   const split = async blob => {
@@ -143,9 +147,9 @@
     if (!studio && !window.opener) return say('Not linked to Studio: open Tungsten from Studio (Image editor → Open the linked Tungsten tab)', true);
     const img = bigImg(); if (!img) return say('No picture on screen: open one first', true);
     const src = img.currentSrc || img.src; let blob = null;
-    try { blob = await getBlob(src); } catch (e) { }
+    let gerr = null; try { blob = await getBlob(src); } catch (e) { gerr = e; }
     if (!blob || !blob.type.startsWith('image/')) {
-      let i2; try { i2 = await loadImg(src); } catch (e) { return say('Could not read that picture from ' + (new URL(src, location.href).host) + '. Long-press it → Copy image instead', true); }
+      let i2; try { i2 = await loadImg(src); } catch (e) { console.warn('tg paste', src, e); return say('Could not read that picture from ' + (new URL(src, location.href).host) + ' (' + ((gerr || e) && (gerr || e).message || e) + '). Long-press it → Copy image instead', true); }
       const c = document.createElement('canvas'); c.width = i2.naturalWidth; c.height = i2.naturalHeight; c.getContext('2d').drawImage(i2, 0, 0);
       blob = await new Promise(r => c.toBlob(r, 'image/png'));
     }
