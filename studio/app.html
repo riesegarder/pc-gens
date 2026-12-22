@@ -341,6 +341,10 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sw { width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 0; border-radius: 50%; border: 2px solid #333336; }
 .pt-note { font-size: 12px; color: #9d9d9d; white-space: nowrap; }
 .pt-opts button.on { color: #e7e7e7; border-color: #0078d4; }
+.pt-keys .label { margin-top: 12px; }
+.pt-krow { display: flex; gap: 12px; align-items: center; min-height: 30px; font-size: 13px; }
+.pt-kk { flex: 0 0 46%; display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.pt-keys kbd { font: 12px 'JetBrains Mono', 'Cascadia Code', Consolas, monospace; background: #2d2d30; border: 1px solid #3c3c40; border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; color: #e7e7e7; white-space: nowrap; }
 .pt-adj { border-top: 1px solid #333336; background: #1f1f20; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
 .pt-adj-m { display: flex; gap: 10px; align-items: center; min-height: 44px; }
 .pt-adj-m .pt-rng { flex: 1; width: auto; min-width: 0; }
@@ -369,7 +373,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.12.0: colour tools (match to a reference, sliders), undo keeps the zoom">
+<meta name="publish-note" content="v0.12.1: keyboard shortcuts in the image editor">
 </head>
 <body>
 <div id="app">
@@ -391,7 +395,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.12.0';
+const APP_VERSION = '0.12.1';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -576,6 +580,7 @@ const ICONS = {
   users: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M16 5a3 3 0 0 1 0 6M21 20c0-2.5-1.5-4-3.5-4.7"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
   book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+  keyboard: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
   sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
   sparkle: '<path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
@@ -7104,6 +7109,22 @@ async function paintCopy(btn, withMask = Paint.maskHas()) {
   const ok = await Paint.copyOut(withMask);
   if (ok) toast(withMask ? 'Copied with the mask: in Tungsten tap Paste → Source on the bookmarklet bar' : 'Copied: paste it into Tungsten'); else paintCopySheet(await Paint.pngBlob(withMask), withMask);
 }
+const PAINT_KEYS = [
+  ['Moving around', [['Space + drag', 'Pan'], ['Middle-drag', 'Pan'], ['Wheel', 'Zoom at the pointer'], ['+  /  −', 'Zoom in / out'], ['0', 'Fit to screen'], ['1', '100% (actual pixels)'], ['Arrows', 'Pan (Shift: further)']]],
+  ['Tools', [['B', 'Brush'], ['E', 'Eraser'], ['G', 'Fill'], ['I', 'Pick colour'], ['Hold Alt', 'Pick colour, then back to the brush'], ['M', 'Box select'], ['L', 'Lasso'], ['P', 'Polygon select'], ['W', 'Magic wand'], ['V', 'Move & resize'], ['H', 'Pan tool']]],
+  ['Brush', [['[  /  ]', 'Smaller / bigger'], ['Shift + [  /  ]', 'Softer / harder'], ['Shift + 1…9, 0', 'Opacity 10…90%, 100%']]],
+  ['Selection & moving', [['Ctrl + A', 'Select all'], ['Ctrl + D', 'Deselect'], ['Ctrl + Shift + I', 'Invert the selection'], ['Delete', 'Delete what is selected'], ['Arrows', 'Nudge while moving (Shift: 10 px)'], ['Enter', 'Done (move) / close the polygon'], ['Esc', 'Cancel']]],
+  ['Mask', [['Q', 'Edit the inpaint mask on / off'], ['Shift + Q', 'Show / hide the mask']]],
+  ['Layers', [['N', 'New layer'], ['Ctrl + J', 'Duplicate (or the selection to a new layer)'], ['Ctrl + E', 'Merge down'], ['Ctrl + Shift + E', 'Flatten']]],
+  ['Picture', [['Ctrl + Z', 'Undo'], ['Ctrl + Shift + Z  /  Ctrl + Y', 'Redo'], ['Ctrl + C', 'Copy (with the mask, if any)'], ['Ctrl + Shift + C', 'Copy the picture only'], ['Ctrl + V', 'Paste'], ['Ctrl + S', 'Save to Studio images'], ['Ctrl + Enter', 'Send to the Tungsten tab'], ['U', 'Adjust colours']]],
+  ['Adjust colours panel', [['Enter', 'Apply'], ['Esc', 'Cancel'], ['\\', 'Before / after']]],
+  ['', [['?', 'This list']]],
+];
+function paintKeysSheet() {
+  const body = h('div', { class: 'pt-keys' }, PAINT_KEYS.map(([t, rows]) => h('div', null, t ? h('div', { class: 'label' }, t) : null,
+    rows.map(([k, d]) => h('div', { class: 'pt-krow' }, h('span', { class: 'pt-kk' }, k.split(/(\s+[+/]\s+|,\s*)/).map(x => /^\s+[+/]\s+$|^,\s*$/.test(x) ? h('span', { class: 'dim' }, x) : h('kbd', null, x))), h('span', null, d))))));
+  Modal.open({ title: 'Keyboard shortcuts', body });
+}
 function paintMaskMenu() {
   const d = Paint.doc; if (!d) return; const has = Paint.maskHas();
   Modal.menu('Inpaint mask', [
@@ -7179,6 +7200,7 @@ SCREENS.paint = {
       d && { icon: 'download', label: 'Download PNG', onClick: async () => Data.download({ blob: await Paint.pngBlob(), filename: (d.name || 'image').replace(/[^\w\- ]+/g, '_') + ' edit.png' }) },
       d && d.sel && { icon: 'crop', label: 'Crop to the selection', onClick: () => Paint.crop() },
       d && d.layers.length > 1 && { icon: 'layers', label: 'Flatten all layers', onClick: () => Paint.flattenAll() },
+      matchMedia('(any-pointer: fine)').matches && { icon: 'keyboard', label: 'Keyboard shortcuts (?)', onClick: paintKeysSheet },
       d && { icon: 'trash', label: 'Close this picture', danger: true, onClick: async () => { if (Paint.undoStack.length && !(await Modal.confirm({ title: 'Close the picture?', body: 'Changes that are not copied or saved are lost.', okLabel: 'Close', danger: true }))) return; await Paint.close(); UI.refreshChrome(); } },
     ];
   },
@@ -7259,8 +7281,8 @@ SCREENS.paint = {
     const drawTools = () => {
       tools.innerHTML = '';
       tools.append(h('button', { class: 'pt-tool pt-mtool' + (Paint.maskMode ? ' on' : ''), 'aria-label': 'Inpaint mask', title: 'Inpaint mask (Q)', 'aria-pressed': String(!!Paint.maskMode), onclick: () => Paint.setMaskMode(!Paint.maskMode) }, icon('mask')), h('span', { class: 'pt-sep' }));
-      for (const [k, label] of PAINT_TOOLS) tools.append(h('button', { class: 'pt-tool' + (Paint.tool === k ? ' on' : ''), 'aria-label': label, title: label, 'aria-pressed': String(Paint.tool === k), onclick: () => Paint.setTool(k) }, icon(PAINT_ICON[k])));
-      tools.append(h('span', { class: 'pt-sep' }), h('button', { class: 'pt-tool', 'aria-label': 'Adjust colours', title: 'Adjust colours', onclick: () => Paint.adjOpen() }, icon('sliders')));
+      for (const [k, label, key] of PAINT_TOOLS) tools.append(h('button', { class: 'pt-tool' + (Paint.tool === k ? ' on' : ''), 'aria-label': label, title: `${label} (${key.toUpperCase()})`, 'aria-pressed': String(Paint.tool === k), onclick: () => Paint.setTool(k) }, icon(PAINT_ICON[k])));
+      tools.append(h('span', { class: 'pt-sep' }), h('button', { class: 'pt-tool', 'aria-label': 'Adjust colours', title: 'Adjust colours (U)', onclick: () => Paint.adjOpen() }, icon('sliders')));
     };
     const drawActs = () => {
       acts.innerHTML = ''; const d = Paint.doc; if (!d) return;
@@ -7356,7 +7378,7 @@ SCREENS.paint = {
       if (k === 'doc' || k === 'adj') { layout(); UI.refreshChrome(); return; }
       if (k === 'adjui') return drawAdj();
       if (k === 'view') return drawZoom();
-      if (k === 'tool') { drawTools(); drawOpts(); drawZoom(); drawActs(); return; }
+      if (k === 'tool') { drawTools(); drawOpts(); drawZoom(); drawActs(); cursor(); return; }
       if (k === 'opt') return drawOpts();
       drawOpts(); drawActs();
     };
@@ -7364,26 +7386,67 @@ SCREENS.paint = {
     const ro = new ResizeObserver(() => { if (Paint.needFit) Paint.fit(); Paint.draw(); }); ro.observe(stage);
     const back = () => { if (document.visibilityState === 'visible') Paint.heal('visible'); };
     document.addEventListener('visibilitychange', back); window.addEventListener('pageshow', back);
+    const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
+    const cursor = () => { const t = Paint.tool; cv.style.cursor = Paint.space || t === 'hand' ? 'grab' : (t === 'brush' || t === 'eraser') && !Paint.adj ? 'none' : 'crosshair'; };
+    const zoomBy = f => { const r = cv.getBoundingClientRect(); Paint.zoomAt(r.width / 2, r.height / 2, f); };
+    let altPick = false;
     const onKey = e => {
-      if (UI.view !== v || !Paint.doc || Paint.adj || $('#modal-root').children.length) return;
-      if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable) return;
-      const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
-      if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? Paint.redo() : Paint.undo(); return; }
-      if (mod && k === 'y') { e.preventDefault(); Paint.redo(); return; }
-      if (mod && k === 'd') { e.preventDefault(); Paint.deselect(); return; }
-      if (mod && k === 'a') { e.preventDefault(); Paint.selectAll(); return; }
-      if (mod && k === 'c' && !window.getSelection()?.toString()) { e.preventDefault(); paintCopy(); return; }
-      if (mod) return;
-      if (k === ' ') { Paint.space = true; e.preventDefault(); return; }
+      if (UI.view !== v || !Paint.doc || $('#modal-root').children.length || typing()) return;
+      const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey, sh = e.shiftKey;
+      if (k === ' ') { e.preventDefault(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); if (!Paint.space) { Paint.space = true; cursor(); } return; }
+      if (Paint.adj) {
+        if (k === 'escape') { e.preventDefault(); Paint.adjCancel(); } else if (k === 'enter') { e.preventDefault(); Paint.adjApply(); }
+        else if (k === '\\') { e.preventDefault(); if (!e.repeat) { Paint.adj.before = !Paint.adj.before; Paint.draw(); Paint.emit('adjui'); } }
+        else if (k === '0' || k === '=' || k === '+' || k === '-') { e.preventDefault(); k === '0' ? Paint.fit() : zoomBy(k === '-' ? 1 / 1.25 : 1.25); }
+        return;
+      }
+      if (mod) {
+        const run = f => { e.preventDefault(); f(); };
+        if (k === 'z') return run(() => sh ? Paint.redo() : Paint.undo());
+        if (k === 'y') return run(() => Paint.redo());
+        if (k === 'd') return run(() => Paint.deselect());
+        if (k === 'a') return run(() => Paint.selectAll());
+        if (k === 'i' && sh) return run(() => Paint.doc.sel ? Paint.invertSel() : toast('Nothing selected'));
+        if (k === 'c' && !window.getSelection()?.toString()) return run(() => paintCopy(null, sh ? false : Paint.maskHas()));
+        if (k === 's') return run(() => Paint.saveToStudio().then(n => toast('Saved to ' + P(n.id)), er => toast(er.message, 'err')));
+        if (k === 'j') return run(() => Paint.doc.sel ? Paint.selToLayer(false) : Paint.dupLayer());
+        if (k === 'e') return run(() => sh ? Paint.flattenAll() : Paint.mergeDown());
+        if (k === 'enter') return run(() => TabLink.send().catch(er => toast(er.message, 'err')));
+        if (k === '0') return run(() => Paint.fit());
+        if (k === '=' || k === '+' || k === '-') return run(() => zoomBy(k === '-' ? 1 / 1.25 : 1.25));
+        return;
+      }
+      if (e.altKey) {
+        if (k === 'alt' && !e.repeat && ['brush', 'fill', 'eraser'].includes(Paint.tool) && !Paint.stroke) { e.preventDefault(); altPick = true; Paint.setTool('picker'); cursor(); }
+        return;
+      }
+      const code = e.code || '';
+      if (sh && /^Digit\d$/.test(code)) { const n = Number(code.slice(5)); Paint.setOpt({ alpha: n ? n / 10 : 1 }); toast('Opacity ' + (n ? n * 10 : 100) + '%'); return; }
       if (k === 'enter') { if (Paint.poly) Paint.polyClose(); else if (Paint.float) Paint.commitFloat(); return; }
-      if (k === 'escape') { if (Paint.poly) { Paint.poly = null; Paint.emit('ui'); Paint.draw(); } else if (Paint.float) Paint.cancelFloat(); return; }
+      if (k === 'escape') { if (Paint.poly) { Paint.poly = null; Paint.emit('ui'); Paint.draw(); } else if (Paint.float) Paint.cancelFloat(); else if (Paint.maskMode) Paint.setMaskMode(false); return; }
       if (k === 'delete' || k === 'backspace') { if (Paint.doc.sel) { e.preventDefault(); Paint.eraseSel(); } return; }
       if (k === '[' || k === ']') { const o = Paint.opt(); Paint.setOpt({ size: clamp(Math.round(o.size * (k === ']' ? 1.25 : 0.8)) + (k === ']' ? 1 : -1), 1, 300) }); Paint.showSize(); return; }
+      if (k === '{' || k === '}') { const o = Paint.opt(); Paint.setOpt({ hard: clamp(Math.round((o.hard + (k === '}' ? 0.1 : -0.1)) * 10) / 10, 0, 1) }); Paint.showSize(); return; }
+      if (k.startsWith('arrow')) {
+        e.preventDefault(); const st = sh ? 10 : 1, dx = k === 'arrowleft' ? -1 : k === 'arrowright' ? 1 : 0, dy = k === 'arrowup' ? -1 : k === 'arrowdown' ? 1 : 0;
+        const f = Paint.float; if (f) return Paint.setFloat({ cx: f.cx + dx * st, cy: f.cy + dy * st });
+        Paint.view = { ...Paint.view, x: Paint.view.x - dx * st * 40, y: Paint.view.y - dy * st * 40 }; Paint.emit('view'); Paint.draw(); return;
+      }
       if (k === '0') { Paint.fit(); return; }
-      if (k === 'q') { Paint.setMaskMode(!Paint.maskMode); return; }
-      const t = PAINT_TOOLS.find(x => x[2] === k); if (t) Paint.setTool(t[0]);
+      if (k === '1') { const r = cv.getBoundingClientRect(); Paint.zoomAt(r.width / 2, r.height / 2, 1 / Paint.view.z); return; }
+      if (k === '=' || k === '+' || k === '-') { zoomBy(k === '-' ? 1 / 1.25 : 1.25); return; }
+      if (k === 'q') { sh ? Paint.toggleMaskVis() : Paint.setMaskMode(!Paint.maskMode); return; }
+      if (k === 'u') { Paint.adjOpen(); return; }
+      if (k === 'n') { Paint.addLayer(); return; }
+      if (k === '?' || k === '/') { paintKeysSheet(); return; }
+      const t = PAINT_TOOLS.find(x => x[2] === k); if (t) { Paint.setTool(t[0]); cursor(); }
     };
-    const onKeyUp = e => { if (e.key === ' ') Paint.space = false; };
+    const onKeyUp = e => {
+      if (e.key === ' ') { Paint.space = false; cursor(); if (UI.view === v && !typing()) e.preventDefault(); }
+      if (e.key === 'Alt' && altPick) { altPick = false; e.preventDefault(); if (Paint.tool === 'picker' && !Paint.pick) Paint.setTool(Paint.prevTool === 'fill' ? 'fill' : Paint.prevTool === 'eraser' ? 'eraser' : 'brush'); cursor(); }
+    };
+    const onBlur = () => { if (Paint.space) { Paint.space = false; cursor(); } };
+    window.addEventListener('blur', onBlur);
     const onPaste = e => {
       if (UI.view !== v || $('#modal-root').children.length) return;
       if (/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) return;
@@ -7393,7 +7456,7 @@ SCREENS.paint = {
     document.addEventListener('keydown', onKey); document.addEventListener('keyup', onKeyUp); document.addEventListener('paste', onPaste);
     UI.cleanup = (prev => () => {
       prev && prev(); Paint.listeners.delete(lis); ro.disconnect(); document.removeEventListener('visibilitychange', back); window.removeEventListener('pageshow', back); Paint.commitFloat(); Paint.poly = null;
-      document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKeyUp); document.removeEventListener('paste', onPaste);
+      document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKeyUp); document.removeEventListener('paste', onPaste); window.removeEventListener('blur', onBlur); Paint.space = false;
       if (layersOpen) layersOpen.close();
     })(UI.cleanup);
     layout();
