@@ -391,7 +391,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.16.1: pen pressure, tilt and palm rejection in the image editor">
+<meta name="publish-note" content="v0.17.0: the assistant can use the image editor and the pose figure">
 </head>
 <body>
 <div id="app">
@@ -413,7 +413,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.16.1';
+const APP_VERSION = '0.17.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -8291,7 +8291,7 @@ SCREENS.poser = {
     document.addEventListener('keydown', onKeyD); document.addEventListener('keyup', onKeyU);
     const onWheel = e => { e.preventDefault(); const c = Poser.st.cam; c.zoom = clamp(c.zoom * Math.exp(-e.deltaY * 0.0015), 0.3, 6); placeCam(); Poser.save(); };
     const ro = new ResizeObserver(() => fitCanvas()); ro.observe(stage);
-    SCREENS.poser._api = { preset: i => { snapshot(); Poser.applyPreset(T, fig, POSE_PRESETS[i][1]); ground(); commit(); select(null); drawBars(); }, fig: () => fig, cam: () => cam, T: () => T };
+    SCREENS.poser._api = { place: () => place(), preset: i => { snapshot(); Poser.applyPreset(T, fig, POSE_PRESETS[i][1]); ground(); commit(); select(null); drawBars(); }, fig: () => fig, cam: () => cam, T: () => T };
     UI.cleanup = (prev => () => {
       prev && prev(); alive = false; ro.disconnect(); cancelAnimationFrame(raf); SCREENS.poser._api = null; document.removeEventListener('keydown', onKeyD); document.removeEventListener('keyup', onKeyU);
       if (fig) commit();
@@ -8316,6 +8316,84 @@ SCREENS.poser = {
     drawBars();
   },
 };
+async function edDoc(need = true) { if (!Paint.doc) await Paint.load().catch(() => false); if (need && !Paint.doc) throw new Error('Nothing is open in the image editor. Open a picture with editor.open, or the user pastes one.'); return Paint.doc; }
+function edStatus() {
+  const d = Paint.doc; if (!d) return 'The image editor is empty.';
+  const sb = d.sel ? Paint.bounds(d.sel) : null; const mb = Paint.maskHas() ? Paint.bounds(d.mask.c) : null;
+  return [`Open in the image editor: "${d.name}", ${d.w}×${d.h}${d.srcId && FS.get(d.srcId) ? ' (from ' + P(d.srcId) + ')' : ''}.`,
+    'Layers, bottom to top: ' + d.layers.map((l, i) => `${i + 1}. ${l.name}${l.vis ? '' : ' (hidden)'}${l.op < 1 ? ' ' + Math.round(l.op * 100) + '%' : ''}${l === Paint.layer() ? ' ← active' : ''}`).join(', '),
+    mb ? `Inpaint mask: covers x ${mb.x}–${mb.x + mb.w}, y ${mb.y}–${mb.y + mb.h}.` : 'Inpaint mask: empty.',
+    sb ? `Selection: x ${sb.x}–${sb.x + sb.w}, y ${sb.y}–${sb.y + sb.h}.` : 'No selection.',
+    `Tool: ${Paint.tool}. ${Paint.undoStack.length} change(s) can be undone.`].join('\n');
+}
+defTool({ name: 'editor.status', toolset: 'image', category: 'read', summary: 'What is open in the image editor: size, layers, the inpaint mask and the selection.',
+  args: [], describe: () => '', async run() { await edDoc(false); return { summary: edStatus() }; } });
+defTool({ name: 'editor.open', toolset: 'image', category: 'write', summary: 'Open a Studio image in the image editor (as_layer=true adds it as a layer on the open picture), or a blank canvas with blank="832x1216". replace=true is needed to replace a picture that has edits.',
+  args: [{ n: 'image', t: 'string' }, { n: 'blank', t: 'string' }, { n: 'as_layer', t: 'boolean' }, { n: 'replace', t: 'boolean' }],
+  describe: a => a.image || a.blank || '',
+  async run(a, ctx) {
+    await edDoc(false);
+    if (!a.as_layer && Paint.doc && Paint.undoStack.length && !a.replace) throw new Error(`"${Paint.doc.name}" is open with edits. Ask the user, then use replace=true (or as_layer=true to add on top).`);
+    if (a.blank) {
+      const m = /(\d+)\s*[x×*]\s*(\d+)/.exec(a.blank); if (!m) throw new Error('blank = "WIDTHxHEIGHT", e.g. 832x1216.');
+      const w = clamp(+m[1], 16, PAINT_MAX_SIDE), hh = clamp(+m[2], 16, PAINT_MAX_SIDE);
+      Paint.newDoc(w, hh, null, 'Canvas'); return { summary: `Opened a blank ${w}×${hh} canvas.\n${edStatus()}` };
+    }
+    if (!a.image) throw new Error('Give image (a Studio image) or blank.');
+    const n = resolveCtx(a.image, ctx, { type: 'image' }); if (n.type !== 'image') throw new Error(`${P(n.id)} is not an image.`);
+    const r = await Blobs.get(n.data.blobId); if (!r) throw new Error(`The image data of ${P(n.id)} is missing.`);
+    if (a.as_layer && Paint.doc) await Paint.addBlob(r.blob, n.name); else await Paint.openBlob(r.blob, n.name, n.id);
+    return { summary: `${a.as_layer && Paint.doc ? 'Added as a layer' : 'Opened'}: ${P(n.id)}.\n${edStatus()}`, open: undefined };
+  } });
+defTool({ name: 'editor.save', toolset: 'image', category: 'write', summary: 'Save the image editor\'s picture (all visible layers) to Studio images.',
+  args: [], describe: () => '', async run() { await edDoc(); const n = await Paint.saveToStudio(); return { summary: 'Saved as ' + P(n.id), open: n.id }; } });
+defTool({ name: 'editor.look', toolset: 'image', category: 'generate', summary: 'Look at the picture in the image editor and answer a question about it (or describe it). with_mask=true shows the inpaint mask in red, to talk about what is being redrawn.',
+  args: [{ n: 'question', t: 'string' }, { n: 'with_mask', t: 'boolean' }], describe: a => trunc(a.question || 'describe', 50),
+  async run(a) {
+    const d = await edDoc(); Paint.commitFloat();
+    const c = Paint.flatten();
+    if (a.with_mask && Paint.maskHas()) { const t = mkCanvas(d.w, d.h); const g = t.getContext('2d'); g.drawImage(d.mask.c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#ff2020'; g.fillRect(0, 0, d.w, d.h); const cg = c.getContext('2d'); cg.globalAlpha = 0.55; cg.drawImage(t, 0, 0); cg.globalAlpha = 1; }
+    const blob = await reencode(await canvasBlob(c), 1536);
+    const r = await LLM.run({ instruction: ['Here is the picture the user is working on' + (a.with_mask && Paint.maskHas() ? ' (the red area is the inpaint mask: the part that will be redrawn)' : '') + ':\n', blob, `\n\n${a.question ? 'Answer this about it: ' + a.question : 'Describe it: subject, composition, colours, lighting, style, and what looks unfinished.'}\nAnswer plainly.`] });
+    if (r.stopReason === 'error' || !String(r.text || '').trim()) throw new Error('The AI could not read the picture. Try again.');
+    return { summary: String(r.text).trim() };
+  } });
+defTool({ name: 'editor.mask', toolset: 'image', category: 'write', summary: 'Change the inpaint mask: action = clear | invert | from_selection (adds the selection) | remove_selection.',
+  args: [{ n: 'action', t: 'string', req: true }], describe: a => a.action,
+  async run(a) {
+    await edDoc(); const k = String(a.action).toLowerCase().replace(/[\s-]+/g, '_');
+    if (k === 'clear') Paint.clearMask(); else if (k === 'invert') Paint.invertMask();
+    else if (k === 'from_selection' || k === 'remove_selection') { if (!Paint.doc.sel) throw new Error('No selection: the user selects the area first.'); Paint.selToMask(k === 'from_selection'); }
+    else throw new Error('action = clear, invert, from_selection or remove_selection.');
+    return { summary: edStatus() };
+  } });
+defTool({ name: 'editor.send_to_tungsten', toolset: 'image', category: 'write', summary: 'Send the image editor\'s picture (with its inpaint mask, if any) into the linked Tungsten tab\'s Image Source. Pair with tungsten.apply_style for the look. The user presses Generate.',
+  args: [], describe: () => '',
+  async run() { await edDoc(); if (!TabLink.alive()) throw new Error(TabLink.NOT_LINKED); await TabLink.send(); return { summary: `Sent "${Paint.doc.name}"${Paint.maskHas() ? ' with its mask' : ''} to Tungsten's Image Source.` }; } });
+defTool({ name: 'poser.pose', toolset: 'image', category: 'write', summary: `Set up the 3D pose figure (opens its screen): preset = ${POSE_PRESETS.map(p => p[0]).join(' | ')}; character = a cast character whose body type is saved; camera = ${POSE_CAMS.map(c => c[0]).join(' | ')}; look = shaded | silhouette | skin; place=true puts the figure on a new layer in the image editor.`,
+  args: [{ n: 'preset', t: 'string' }, { n: 'character', t: 'string' }, { n: 'camera', t: 'string' }, { n: 'look', t: 'string' }, { n: 'place', t: 'boolean' }],
+  describe: a => [a.preset, a.character, a.camera].filter(Boolean).join(', '),
+  async run(a, ctx) {
+    const st = await Poser.state(); const done = [];
+    const near = (list, q) => { const k = normKey(q); return list.findIndex(x => normKey(x[0]) === k) >= 0 ? list.findIndex(x => normKey(x[0]) === k) : list.findIndex(x => normKey(x[0]).includes(k) || k.includes(normKey(x[0]))); };
+    if (a.character) {
+      const n = Bible.find(a.character, ctx.projectId || curProjectId());
+      if (!n || n.type !== 'character') throw new Error(`No character "${a.character}" in the cast.`);
+      if (!n.data.body) throw new Error(`${n.name} has no body type saved yet: the user sets one in the pose screen (Body → Save to a character).`);
+      st.body = { ...POSE_BODY, ...n.data.body }; st.bodyName = n.name; st.charId = n.id; done.push(n.name + '\'s body');
+    }
+    if (a.camera) { const i = near(POSE_CAMS, a.camera); if (i < 0) throw new Error('camera = ' + POSE_CAMS.map(c => c[0]).join(', ')); const [nm, yaw, pitch] = POSE_CAMS[i]; Object.assign(st.cam, { yaw, pitch, tx: 0, ty: 0, tz: 0 }); done.push(nm + ' camera'); }
+    if (a.look) { const l = String(a.look).toLowerCase(); if (!['shaded', 'silhouette', 'skin'].includes(l)) throw new Error('look = shaded, silhouette or skin'); st.look = l; done.push(l); }
+    let pi = -1; if (a.preset) { pi = near(POSE_PRESETS, a.preset); if (pi < 0) throw new Error('preset = ' + POSE_PRESETS.map(p => p[0]).join(', ')); }
+    Poser.save(); if (Poser.save.flush) Poser.save.flush();
+    if (UI.view?.screen === 'poser') UI.render(); else UI.go({ screen: 'poser' });
+    const t0 = Date.now(); while (!(SCREENS.poser._api && SCREENS.poser._api.fig()) && Date.now() - t0 < 20000) await sleep(150);
+    const api = SCREENS.poser._api; if (!api || !api.fig()) throw new Error('The pose screen did not open (the 3D engine may not have loaded).');
+    if (pi >= 0) { api.preset(pi); done.push(POSE_PRESETS[pi][0]); }
+    if (a.place) { await api.place(); done.push('placed in the image editor'); }
+    return { summary: `Pose figure: ${done.join(', ') || 'opened'}.${a.place ? '\n' + edStatus() : ' The user can fine-tune it by dragging, then Place in picture.'}` };
+  } });
+
 SCREENS.comic = {
   title(v) { const n = FS.get(v.id); const st = Comics.stats(n); return { t1: n.name, t2: `comic · ${st.pages} page${st.pages === 1 ? '' : 's'} · ${st.drawn}/${st.panels} drawn` }; },
   context(v) { return `Comic ${P(v.id)} (open in the editor)`; },
