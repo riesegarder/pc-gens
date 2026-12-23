@@ -391,7 +391,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.17.0: the assistant can use the image editor and the pose figure">
+<meta name="publish-note" content="v0.17.1: the assistant can adjust colours and change layers in the image editor">
 </head>
 <body>
 <div id="app">
@@ -413,7 +413,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.17.0';
+const APP_VERSION = '0.17.1';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -8392,6 +8392,79 @@ defTool({ name: 'poser.pose', toolset: 'image', category: 'write', summary: `Set
     if (pi >= 0) { api.preset(pi); done.push(POSE_PRESETS[pi][0]); }
     if (a.place) { await api.place(); done.push('placed in the image editor'); }
     return { summary: `Pose figure: ${done.join(', ') || 'opened'}.${a.place ? '\n' + edStatus() : ' The user can fine-tune it by dragging, then Place in picture.'}` };
+  } });
+
+Paint.adjDirect = async function ({ br = 0, ct = 0, sat = 0, vib = 0, refBlob = null, k = 1 }) {
+  const d = this.doc; this.commitFloat();
+  const s = Math.min(1, 1400 / Math.max(d.w, d.h)), pw = Math.max(1, Math.round(d.w * s)), ph = Math.max(1, Math.round(d.h * s));
+  const c = mkCanvas(pw, ph); const g = c.getContext('2d'); g.drawImage(this.flatten(), 0, 0, pw, ph);
+  let selData = null; if (d.sel) { const sc = mkCanvas(pw, ph); sc.getContext('2d').drawImage(d.sel, 0, 0, pw, ph); selData = sc.getContext('2d').getImageData(0, 0, pw, ph).data; }
+  const srcS = PaintColor.stats(g.getImageData(0, 0, pw, ph).data, selData);
+  let ref = null;
+  if (refBlob) {
+    const bmp = await blobBitmap(refBlob); const rs = Math.min(1, 512 / Math.max(bmp.width, bmp.height));
+    const rc = mkCanvas(Math.max(1, Math.round(bmp.width * rs)), Math.max(1, Math.round(bmp.height * rs))); rc.getContext('2d').drawImage(bmp, 0, 0, rc.width, rc.height);
+    ref = PaintColor.stats(rc.getContext('2d').getImageData(0, 0, rc.width, rc.height).data); if (!ref) throw new Error('The reference has no opaque pixels.');
+  }
+  const R = PaintColor.recipe({ src: srcS, ref, k, br, ct, sat, vib }); if (R.id) return false;
+  const out = d.layers.map(l => {
+    const o = mkCanvas(d.w, d.h); const og = o.getContext('2d'); const img = l.c.getContext('2d').getImageData(0, 0, d.w, d.h);
+    const od = og.createImageData(d.w, d.h); PaintColor.apply(img.data, od.data, R); og.putImageData(od, 0, 0);
+    if (d.sel) { og.globalCompositeOperation = 'destination-in'; og.drawImage(d.sel, 0, 0); og.globalCompositeOperation = 'destination-over'; og.drawImage(l.c, 0, 0); og.globalCompositeOperation = 'source-over'; }
+    return o;
+  });
+  this.tx(ref ? 'Match colours' : 'Adjust colours', () => d.layers.forEach((l, i) => { l.c = out[i]; l.ver++; }));
+  this.draw(); return true;
+};
+defTool({ name: 'editor.colors', toolset: 'image', category: 'write', summary: 'Adjust the colours of the image editor\'s picture (all layers; only inside the selection if there is one), one undo step. brightness, contrast, saturation, vibrance = -100..100 (small steps like 10-25 are usually enough). match = a Studio image (or "last" for the reference last used in Adjust colours) whose brightness, contrast and colourfulness to copy, strength 0..100 (default 100). Use editor.look first to judge.',
+  args: [{ n: 'brightness', t: 'number' }, { n: 'contrast', t: 'number' }, { n: 'saturation', t: 'number' }, { n: 'vibrance', t: 'number' }, { n: 'match', t: 'string' }, { n: 'strength', t: 'number' }],
+  describe: a => [a.match && 'match ' + a.match, ...['brightness', 'contrast', 'saturation', 'vibrance'].filter(k => a[k]).map(k => `${k} ${a[k] > 0 ? '+' : ''}${a[k]}`)].filter(Boolean).join(', '),
+  async run(a, ctx) {
+    await edDoc(); if (Paint.adj) throw new Error('The user has the Adjust colours panel open: they apply or cancel it first.');
+    const v = k => clamp(Number(a[k]) || 0, -100, 100);
+    let refBlob = null, refName = '';
+    if (a.match) {
+      if (/^(last|reference|ref)$/i.test(a.match.trim())) { const r = await DB.get('kv', 'paintref').catch(() => null); if (!r?.v?.blob) throw new Error('No reference has been used in Adjust colours yet: give a Studio image.'); refBlob = r.v.blob; refName = r.v.name || 'the last reference'; }
+      else { const n = resolveCtx(a.match, ctx, { type: 'image' }); if (n.type !== 'image') throw new Error(`${P(n.id)} is not an image.`); const r = await Blobs.get(n.data.blobId); if (!r) throw new Error(`The image data of ${P(n.id)} is missing.`); refBlob = r.blob; refName = P(n.id); }
+    }
+    const changed = await Paint.adjDirect({ br: v('brightness'), ct: v('contrast'), sat: v('saturation'), vib: v('vibrance'), refBlob, k: a.strength == null ? 1 : clamp(a.strength, 0, 100) / 100 });
+    if (!changed) return { summary: 'Nothing to change (all values 0, no match).' };
+    const what = [refBlob && `matched to ${refName}${a.strength != null ? ' at ' + Math.round(a.strength) + '%' : ''}`, ...['brightness', 'contrast', 'saturation', 'vibrance'].filter(k => a[k]).map(k => `${k} ${v(k) > 0 ? '+' : ''}${v(k)}`)].filter(Boolean).join(', ');
+    return { summary: `Colours ${what}${Paint.doc.sel ? ' (inside the selection)' : ''}. One step: the user can undo it.` };
+  } });
+function edLayerIndex(ref) {
+  const d = Paint.doc; if (ref == null || ref === '') return d.active;
+  const s = String(ref).trim(); if (/^\d+$/.test(s)) { const i = +s - 1; if (i < 0 || i >= d.layers.length) throw new Error(`There are ${d.layers.length} layer(s): 1 to ${d.layers.length}.`); return i; }
+  if (/^(top)$/i.test(s)) return d.layers.length - 1; if (/^(bottom|background)$/i.test(s) && !d.layers.some(l => normKey(l.name) === normKey(s))) return 0;
+  const k = normKey(s); let i = d.layers.findIndex(l => normKey(l.name) === k); if (i < 0) i = d.layers.findIndex(l => normKey(l.name).includes(k));
+  if (i < 0) throw new Error(`No layer "${s}". Layers: ${d.layers.map((l, j) => `${j + 1}. ${l.name}`).join(', ')}.`); return i;
+}
+defTool({ name: 'editor.layer', toolset: 'image', category: 'write', summary: 'Change the image editor\'s layers. action = new (name?) | duplicate | delete | up | down | merge_down | flatten | select | rename (name) | show | hide | opacity (0..100) | from_selection (copy the selection to a new layer; cut=true to cut). layer = number (1 = bottom) or name; default the active layer. Each change is one undo step.',
+  args: [{ n: 'action', t: 'string', req: true }, { n: 'layer', t: 'string' }, { n: 'name', t: 'string' }, { n: 'opacity', t: 'number' }, { n: 'cut', t: 'boolean' }],
+  describe: a => a.action + (a.layer ? ' ' + a.layer : '') + (a.name ? ' "' + a.name + '"' : '') + (a.opacity != null ? ' ' + a.opacity + '%' : ''),
+  async run(a) {
+    const d = await edDoc(); if (Paint.adj) throw new Error('The user has the Adjust colours panel open: they apply or cancel it first.');
+    const act = String(a.action).toLowerCase().replace(/[\s-]+/g, '_'); const full = () => { if (d.layers.length >= PAINT_MAX_LAYERS) throw new Error(`Up to ${PAINT_MAX_LAYERS} layers: merge some first.`); };
+    const i = edLayerIndex(a.layer); const l = d.layers[i];
+    if (act !== 'flatten' && act !== 'new') Paint.setActive(i);
+    switch (act) {
+      case 'new': case 'add': full(); Paint.setActive(i); Paint.addLayer(); if (a.name) Paint.layer().name = a.name.trim(); break;
+      case 'duplicate': case 'copy': full(); Paint.dupLayer(); break;
+      case 'delete': case 'remove': if (d.layers.length < 2) throw new Error('It is the only layer.'); Paint.delLayer(); break;
+      case 'up': if (i === d.layers.length - 1) throw new Error(`${l.name} is already on top.`); Paint.moveLayer(1); break;
+      case 'down': if (i === 0) throw new Error(`${l.name} is already at the bottom.`); Paint.moveLayer(-1); break;
+      case 'merge_down': case 'merge': if (i === 0) throw new Error('Nothing below that layer.'); Paint.mergeDown(); break;
+      case 'flatten': if (d.layers.length < 2) throw new Error('There is only one layer.'); Paint.flattenAll(); break;
+      case 'select': case 'activate': break;
+      case 'rename': if (!a.name) throw new Error('Give the new name.'); Paint.setLayer(l, { name: a.name.trim() }, 'Rename layer'); break;
+      case 'show': Paint.setLayer(l, { vis: true }, 'Show layer'); break;
+      case 'hide': Paint.setLayer(l, { vis: false }, 'Hide layer'); break;
+      case 'opacity': if (a.opacity == null) throw new Error('Give opacity 0..100.'); Paint.setLayer(l, { op: clamp(a.opacity, 0, 100) / 100 }, 'Layer opacity'); break;
+      case 'from_selection': if (!d.sel) throw new Error('No selection: the user selects the area first.'); full(); Paint.selToLayer(!!a.cut); break;
+      default: throw new Error('action = new, duplicate, delete, up, down, merge_down, flatten, select, rename, show, hide, opacity or from_selection.');
+    }
+    Paint.emit('ui'); Paint.draw(); Paint.autosave();
+    return { summary: edStatus() };
   } });
 
 SCREENS.comic = {
