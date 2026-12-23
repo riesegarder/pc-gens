@@ -341,6 +341,20 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sw { width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 0; border-radius: 50%; border: 2px solid #333336; }
 .pt-note { font-size: 12px; color: #9d9d9d; white-space: nowrap; }
 .pt-opts button.on { color: #e7e7e7; border-color: #0078d4; }
+#poser { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #1b1b1c; }
+.po-stage { display: flex; align-items: center; justify-content: center; }
+.po-cv { display: block; touch-action: none; border-radius: 4px; box-shadow: 0 0 0 1px #333336; }
+.po-msg { color: #9d9d9d; font-size: 13px; padding: 20px; text-align: center; } .po-msg.err { color: #f48771; }
+.po-bar { gap: 6px; }
+.po-bar .seg { flex: 1.4; } .po-bar .seg button { flex: 1; min-height: 40px; padding: 0 6px; font-size: 13px; }
+.po-btn { flex: 1; min-height: 48px; padding: 2px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: #cccccc; }
+.po-btn:disabled { opacity: .35; }
+.po-place { flex: 1; min-height: 44px; }
+.po-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.po-grid button { min-height: 40px; font-size: 13px; padding: 0 8px; }
+.po-sl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 8px; }
+.po-sl .pt-rng { width: auto; } .po-sl .pt-rng input { min-height: 30px; }
+.po-top .pt-rng { width: 108px; }
 .pt-keys .label { margin-top: 12px; }
 .pt-krow { display: flex; gap: 12px; align-items: center; min-height: 30px; font-size: 13px; }
 .pt-kk { flex: 0 0 46%; display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
@@ -373,7 +387,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.12.3: hold D (or Alt) to pick colours while painting">
+<meta name="publish-note" content="v0.13.0: 3D pose figure for the image editor">
 </head>
 <body>
 <div id="app">
@@ -395,7 +409,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.12.3';
+const APP_VERSION = '0.13.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -7196,6 +7210,7 @@ SCREENS.paint = {
       { icon: 'open', label: 'Open the linked Tungsten tab', onClick: () => TabLink.ensure() },
       d && { icon: 'mask', label: 'Inpaint mask…', onClick: paintMaskMenu },
       d && { icon: 'sliders', label: 'Adjust colours / match to a reference…', onClick: () => Paint.adjOpen() },
+      { icon: 'user', label: 'Pose a 3D figure…', onClick: () => UI.go({ screen: 'poser' }) },
       d && { icon: 'gallery', label: 'Save to Studio images', onClick: () => Paint.saveToStudio().then(n => toast('Saved to ' + P(n.id)), e => toast(e.message, 'err')) },
       d && { icon: 'download', label: 'Download PNG', onClick: async () => Data.download({ blob: await Paint.pngBlob(), filename: (d.name || 'image').replace(/[^\w\- ]+/g, '_') + ' edit.png' }) },
       d && d.sel && { icon: 'crop', label: 'Crop to the selection', onClick: () => Paint.crop() },
@@ -7282,7 +7297,8 @@ SCREENS.paint = {
       tools.innerHTML = '';
       tools.append(h('button', { class: 'pt-tool pt-mtool' + (Paint.maskMode ? ' on' : ''), 'aria-label': 'Inpaint mask', title: 'Inpaint mask (Q)', 'aria-pressed': String(!!Paint.maskMode), onclick: () => Paint.setMaskMode(!Paint.maskMode) }, icon('mask')), h('span', { class: 'pt-sep' }));
       for (const [k, label, key] of PAINT_TOOLS) tools.append(h('button', { class: 'pt-tool' + (Paint.tool === k ? ' on' : ''), 'aria-label': label, title: `${label} (${key.toUpperCase()})`, 'aria-pressed': String(Paint.tool === k), onclick: () => Paint.setTool(k) }, icon(PAINT_ICON[k])));
-      tools.append(h('span', { class: 'pt-sep' }), h('button', { class: 'pt-tool', 'aria-label': 'Adjust colours', title: 'Adjust colours (U)', onclick: () => Paint.adjOpen() }, icon('sliders')));
+      tools.append(h('span', { class: 'pt-sep' }), h('button', { class: 'pt-tool', 'aria-label': 'Adjust colours', title: 'Adjust colours (U)', onclick: () => Paint.adjOpen() }, icon('sliders')),
+        h('button', { class: 'pt-tool', 'aria-label': 'Pose figure', title: 'Pose a 3D figure', onclick: () => UI.go({ screen: 'poser' }) }, icon('user')));
     };
     const drawActs = () => {
       acts.innerHTML = ''; const d = Paint.doc; if (!d) return;
@@ -7340,7 +7356,8 @@ SCREENS.paint = {
         h('div', { class: 'row', style: { gap: '8px', marginTop: '10px', flexWrap: 'wrap' } },
           h('button', { onclick: () => pickLocalImage(f => paintReceive(f, f.name.replace(/\.\w+$/, ''))) }, icon('upload', { cls: 'sm' }), 'Device'),
           h('button', { onclick: () => paintFromStudio(false) }, icon('gallery', { cls: 'sm' }), 'Studio'),
-          h('button', { onclick: paintNewBlank }, icon('plus', { cls: 'sm' }), 'Blank')),
+          h('button', { onclick: paintNewBlank }, icon('plus', { cls: 'sm' }), 'Blank'),
+          h('button', { onclick: () => UI.go({ screen: 'poser' }) }, icon('user', { cls: 'sm' }), 'Pose a figure')),
         h('div', { class: 'hint' }, 'Or skip the clipboard: open Tungsten as a linked tab, then use "→ Studio" on the paste-helper bar there.'),
         h('button', { style: { width: '100%' }, onclick: () => TabLink.ensure() }, icon('open', { cls: 'sm' }), 'Open the linked Tungsten tab')));
     };
@@ -7464,6 +7481,442 @@ SCREENS.paint = {
     })(UI.cleanup);
     layout();
     if (!Paint.doc && !Paint.restored) Paint.load().then(ok => { if (ok) toast('Reopened the picture you were editing'); });
+  },
+};
+const POSE_THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+let poseThreeP = null;
+const loadThree = () => poseThreeP || (poseThreeP = import(POSE_THREE_URL).catch(e => { poseThreeP = null; throw new Error('Could not load the 3D engine: ' + (e.message || e)); }));
+const POSE_BODY = { sex: 'f', height: 165, heads: 7.5, build: 1, shoulders: 1, chest: 1, waist: 1, hips: 1, legs: 1, arms: 1, head: 1 };
+const POSE_SLIDERS = [['height', 'Height', 120, 210, 1, v => v + ' cm'], ['heads', 'Heads tall', 5, 9, 0.25, v => v.toFixed(2).replace(/0$/, '')], ['build', 'Build', 0.7, 1.5, 0.05], ['shoulders', 'Shoulders', 0.75, 1.3, 0.05],
+  ['chest', 'Chest', 0.6, 1.6, 0.05], ['waist', 'Waist', 0.7, 1.4, 0.05], ['hips', 'Hips', 0.75, 1.4, 0.05], ['legs', 'Leg length', 0.85, 1.2, 0.01], ['arms', 'Arm length', 0.85, 1.15, 0.01], ['head', 'Head size', 0.8, 1.25, 0.01]];
+const POSE_JOINTS = { root: 'Hips (whole body)', spine: 'Waist', chest: 'Chest', neck: 'Neck', head: 'Head', shoulderL: 'Left upper arm', elbowL: 'Left forearm', handL: 'Left hand', shoulderR: 'Right upper arm', elbowR: 'Right forearm', handR: 'Right hand',
+  hipL: 'Left thigh', kneeL: 'Left shin', footL: 'Left foot', hipR: 'Right thigh', kneeR: 'Right shin', footR: 'Right foot' };
+const POSE_HINGE = { elbowL: [-155, 0], elbowR: [-155, 0], kneeL: [0, 155], kneeR: [0, 155] };
+const POSE_PRESETS = [
+  ['Standing', { shoulderL: [0, 0, 8], shoulderR: [0, 0, -8], elbowL: [-8, 0, 0], elbowR: [-8, 0, 0] }],
+  ['Relaxed', { root: [0, 0, 4], spine: [0, 0, -3], chest: [0, 0, -3], head: [0, 0, 4], shoulderL: [4, 0, 10], shoulderR: [0, 0, -7], elbowL: [-18, 0, 0], elbowR: [-10, 0, 0], hipL: [-8, 0, 5], kneeL: [14, 0, 0], footL: [-6, 0, 0], hipR: [0, 0, -2] }],
+  ['Walking', { root: [0, 6, 0], chest: [0, -8, 0], shoulderL: [22, 0, 6], elbowL: [-12, 0, 0], shoulderR: [-24, 0, -6], elbowR: [-28, 0, 0], hipL: [-24, 0, 0], kneeL: [8, 0, 0], footL: [10, 0, 0], hipR: [18, 0, 0], kneeR: [28, 0, 0], footR: [-14, 0, 0] }],
+  ['Running', { spine: [10, 0, 0], chest: [8, -12, 0], head: [-14, 0, 0], shoulderL: [50, 0, 10], elbowL: [-95, 0, 0], shoulderR: [-60, 0, -10], elbowR: [-95, 0, 0], hipL: [-65, 0, 0], kneeL: [80, 0, 0], footL: [10, 0, 0], hipR: [28, 0, 0], kneeR: [95, 0, 0], footR: [-25, 0, 0] }],
+  ['Sitting (chair)', { spine: [-4, 0, 0], shoulderL: [-12, 0, 10], elbowL: [-55, 0, 0], shoulderR: [-12, 0, -10], elbowR: [-55, 0, 0], hipL: [-88, 0, 6], kneeL: [88, 0, 0], hipR: [-88, 0, -6], kneeR: [88, 0, 0] }],
+  ['Sitting (floor)', { spine: [6, 0, 0], shoulderL: [10, 0, 18], elbowL: [-10, 0, 0], shoulderR: [10, 0, -18], elbowR: [-10, 0, 0], hipL: [-85, 0, 8], kneeL: [10, 0, 0], hipR: [-85, 0, -8], kneeR: [10, 0, 0] }],
+  ['Kneeling', { shoulderL: [0, 0, 10], shoulderR: [0, 0, -10], elbowL: [-15, 0, 0], elbowR: [-15, 0, 0], hipL: [-80, 0, 4], kneeL: [85, 0, 0], footL: [-5, 0, 0], hipR: [2, 0, -4], kneeR: [92, 0, 0], footR: [40, 0, 0] }],
+  ['Crouching', { spine: [22, 0, 0], chest: [12, 0, 0], head: [-20, 0, 0], shoulderL: [-30, 0, 14], elbowL: [-60, 0, 0], shoulderR: [-30, 0, -14], elbowR: [-60, 0, 0], hipL: [-115, 0, 12], kneeL: [140, 0, 0], footL: [-25, 0, 0], hipR: [-115, 0, -12], kneeR: [140, 0, 0], footR: [-25, 0, 0] }],
+  ['Arms up', { chest: [-6, 0, 0], head: [-10, 0, 0], shoulderL: [0, 0, 168], elbowL: [-10, 0, 0], shoulderR: [0, 0, -168], elbowR: [-10, 0, 0] }],
+  ['Hands on hips', { shoulderL: [0, 0, 45], elbowL: [-60, 0, 0], hipL: [0, 0, 4], _ik: { handL: 'hip' } }],
+  ['Reaching forward', { spine: [8, 0, 0], chest: [6, 0, 0], shoulderL: [-85, 0, 4], elbowL: [-6, 0, 0], shoulderR: [-10, 0, -8], elbowR: [-20, 0, 0], hipR: [10, 0, 0] }],
+  ['Jumping', { chest: [-8, 0, 0], head: [-10, 0, 0], shoulderL: [0, 0, 150], elbowL: [-20, 0, 0], shoulderR: [0, 0, -150], elbowR: [-20, 0, 0], hipL: [-50, 0, 6], kneeL: [95, 0, 0], footL: [30, 0, 0], hipR: [-20, 0, -6], kneeR: [70, 0, 0], footR: [30, 0, 0] }],
+  ['Fighting stance', { root: [0, 25, 0], chest: [6, -20, 0], head: [0, -10, 0], shoulderL: [-60, 0, 18], elbowL: [-120, 0, 0], shoulderR: [-45, 0, -25], elbowR: [-130, 0, 0], hipL: [-25, 0, 10], kneeL: [25, 0, 0], hipR: [18, 0, -10], kneeR: [22, 0, 0], footR: [-6, 0, 0] }],
+  ['Lying on the back', { root: [-90, 0, 0], shoulderL: [0, 0, 12], shoulderR: [0, 0, -12], elbowL: [-10, 0, 0], elbowR: [-10, 0, 0], footL: [30, 0, 0], footR: [30, 0, 0] }],
+];
+const POSE_CAMS = [['Front', 0, 6], ['¾ left', 35, 8], ['Side', 90, 6], ['¾ back', 145, 8], ['Back', 180, 6], ['Low angle', 20, -22], ['High angle', 20, 38], ['Top down', 0, 80]];
+
+const Poser = {
+  T: null, st: null, listeners: new Set(),
+  emit(k) { for (const f of [...this.listeners]) { try { f(k); } catch (e) { console.error(e); } } },
+  async state() {
+    if (this.st) return this.st;
+    const r = await DB.get('kv', 'poser').catch(() => null);
+    this.st = { body: { ...POSE_BODY }, bodyName: '', charId: null, pose: null, cam: { yaw: 0, pitch: 6, zoom: 1, lens: 50, tx: 0, ty: 0 }, look: 'shaded', frame: '832x1216', ...(r && r.v || {}) };
+    this.st.body = { ...POSE_BODY, ...this.st.body };
+    return this.st;
+  },
+  save: debounce(() => { if (Poser.st) DB.put('kv', { k: 'poser', v: Poser.st }).catch(e => console.warn(e)); }, 400),
+  dims(b) {
+    const H = b.height / 100, f = b.sex === 'f', hu = H / b.heads, bw = b.build;
+    const headH = hu * b.head, neck = hu * 0.3 * (f ? 1.05 : 1), chin = H - headH, neckBase = chin - neck;
+    const ankle = H * 0.042, hipY = Math.min(neckBase - H * 0.2, H * (0.475 + (b.heads - 7.5) * 0.014) * b.legs);
+    const T = neckBase - hipY, leg = hipY - ankle;
+    return {
+      H, f, bw, headH, headW: headH * 0.76, headD: headH * 0.88, chin, neckBase, neck, ankle, hipY, T,
+      rootY: hipY + T * 0.1, spineY: hipY + T * 0.34, chestY: hipY + T * 0.56, shoulderY: neckBase - T * 0.06,
+      thigh: leg * 0.53, shin: leg * 0.47, foot: H * 0.15,
+      upper: H * 0.172 * b.arms, fore: H * 0.152 * b.arms, hand: H * 0.105 * b.arms,
+      shHalf: H * (f ? 0.093 : 0.107) * b.shoulders * (0.85 + 0.15 * bw), hipHalf: H * (f ? 0.056 : 0.05) * b.hips,
+    };
+  },
+  build(T, b, mat) {
+    const d = this.dims(b), bw = d.bw, H = d.H, f = d.f;
+    const J = {}; const meshes = [];
+    const joint = (name, parent, x, y, z = 0) => { const g = new T.Group(); g.name = name; g.position.set(x, y, z); if (parent) parent.add(g); J[name] = g; return g; };
+    const add = (j, geo, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.userData.joint = j.name; j.add(m); meshes.push(m); return m; };
+    const sph = new T.SphereGeometry(1, 28, 18);
+    const limb = (j, len, r1, r2, down = true) => { const g = new T.CylinderGeometry(r1, r2, len, 20, 1, true); add(j, g, 0, down ? -len / 2 : len / 2, 0); add(j, sph, 0, 0, 0, r1, r1, r1); add(j, sph, 0, down ? -len : len, 0, r2, r2, r2); };
+    const root = joint('root', null, 0, d.rootY);
+    const pw = d.hipHalf * (f ? 1.85 : 1.75) * (0.9 + 0.1 * bw), pd = H * (f ? 0.064 : 0.06) * (0.85 + 0.15 * bw);
+    add(root, sph, 0, -(d.rootY - d.hipY) * 0.35, -pd * 0.05, pw, (d.rootY - d.hipY) * 1.25 + H * 0.03, pd);
+    const spine = joint('spine', root, 0, d.spineY - d.rootY);
+    add(spine, sph, 0, -(d.spineY - d.rootY) * 0.45, 0, H * (f ? 0.066 : 0.078) * bw * b.waist, (d.spineY - d.rootY) * 0.85, H * 0.054 * (0.8 + 0.2 * bw) * b.waist);
+    const chest = joint('chest', spine, 0, d.chestY - d.spineY);
+    const cw = d.shHalf * 0.9, ch = (d.neckBase - d.chestY) * 0.78, cd = H * (f ? 0.058 : 0.068) * (0.8 + 0.2 * bw) * (f ? 1 : b.chest);
+    add(chest, sph, 0, ch * 0.55, -cd * 0.05, cw, ch * 1.05, cd);
+    add(chest, sph, 0, -ch * 0.05, 0, cw * 0.78, ch * 0.7, cd * 0.92);
+    if (f) { const r = H * 0.036 * b.chest; for (const s of [1, -1]) add(chest, sph, s * cw * 0.42, ch * 0.42, cd * 0.62, r * 1.05, r, r * 0.95); }
+    const neck = joint('neck', chest, 0, d.neckBase - d.chestY);
+    limb(neck, d.neck * 1.1, H * 0.029, H * 0.027, false);
+    const head = joint('head', neck, 0, d.chin - d.neckBase + d.headH * 0.12);
+    add(head, sph, 0, d.headH * 0.38, d.headD * 0.06, d.headW / 2, d.headH / 2, d.headD / 2);
+    for (const [s, L] of [[1, 'L'], [-1, 'R']]) {
+      const sh = joint('shoulder' + L, chest, s * d.shHalf, d.shoulderY - d.chestY);
+      add(sh, sph, 0, 0, 0, H * 0.034 * bw, H * 0.034 * bw, H * 0.034 * bw);
+      limb(sh, d.upper, H * 0.031 * bw, H * 0.023 * bw);
+      const el = joint('elbow' + L, sh, 0, -d.upper);
+      limb(el, d.fore, H * 0.023 * bw, H * 0.017 * bw);
+      const hd = joint('hand' + L, el, 0, -d.fore);
+      add(hd, sph, 0, -d.hand * 0.48, 0, H * 0.026, d.hand * 0.5, H * 0.011);
+      const hp = joint('hip' + L, root, s * d.hipHalf, d.hipY - d.rootY);
+      limb(hp, d.thigh, H * (f ? 0.058 : 0.053) * bw * (f ? b.hips : 1), H * 0.037 * bw);
+      const kn = joint('knee' + L, hp, 0, -d.thigh);
+      limb(kn, d.shin, H * 0.036 * bw, H * 0.023 * bw);
+      const ft = joint('foot' + L, kn, 0, -d.shin);
+      add(ft, sph, 0, -d.ankle * 0.55, d.foot * 0.33, H * 0.03, d.ankle * 0.62, d.foot * 0.55);
+    }
+    return { root, J, meshes, d };
+  },
+  getPose(fig) { const o = {}; for (const [k, j] of Object.entries(fig.J)) o[k] = j.quaternion.toArray(); o._pos = [fig.root.position.x, fig.root.position.y, fig.root.position.z]; return o; },
+  setPose(fig, p) {
+    for (const [k, j] of Object.entries(fig.J)) { if (p && p[k]) j.quaternion.fromArray(p[k]); else j.quaternion.identity(); }
+    const ps = p && p._pos; fig.root.position.set(ps ? ps[0] : 0, ps ? ps[1] : fig.d.rootY, ps ? ps[2] : 0); fig.root.updateMatrixWorld(true);
+  },
+  presetPose(T, def) {
+    const o = {}; const e = new T.Euler(); const q = new T.Quaternion(); const R = Math.PI / 180;
+    const put = (k, v) => { e.set(v[0] * R, v[1] * R, v[2] * R, 'XYZ'); o[k] = q.setFromEuler(e).toArray(); };
+    for (const [k, v] of Object.entries(def)) { if (k[0] === '_') continue; put(k, v); if (/L$/.test(k) && !def[k.slice(0, -1) + 'R']) put(k.slice(0, -1) + 'R', [v[0], -v[1], -v[2]]); }
+    return o;
+  },
+  applyPreset(T, fig, def) {
+    this.setPose(fig, this.presetPose(T, def)); fig.root.updateMatrixWorld(true);
+    const d = fig.d;
+    for (const [eff, spot] of Object.entries(def._ik || {})) for (const [L, s] of [['L', 1], ['R', -1]]) {
+      const name = eff.slice(0, -1) + L, arm = name.startsWith('hand');
+      const local = spot === 'hip' ? new T.Vector3(s * (d.hipHalf * 2.05 + d.H * 0.01), d.hipY - d.rootY + d.H * 0.075, d.H * 0.005) : new T.Vector3();
+      const target = fig.root.localToWorld(local), pole = spot === 'hip' ? fig.root.localToWorld(new T.Vector3(s * d.H, d.hipY - d.rootY + d.H * 0.2, -d.H * 0.25)) : null;
+      poseIK(T, fig, fig.J[(arm ? 'shoulder' : 'hip') + L], fig.J[(arm ? 'elbow' : 'knee') + L], fig.J[name], target, pole);
+    }
+  },
+  mirrorQ(a) { return [a[0], -a[1], -a[2], a[3]]; },
+};
+
+function poseIK(T, fig, ball, hinge, eff, target, pole) {
+  const V = () => new T.Vector3();
+  fig.root.updateMatrixWorld(true);
+  const S = ball.getWorldPosition(V()), E0 = hinge.getWorldPosition(V()), P0 = eff.getWorldPosition(V());
+  const a = hinge.position.length(), b = eff.position.length(), knee = hinge.name.startsWith('knee');
+  const rq = fig.root.getWorldQuaternion(new T.Quaternion()), side = ball.name.endsWith('L') ? 1 : -1;
+  const P = target.clone(); let d = P.clone().sub(S).length();
+  const dmax = (a + b) * 0.9995, dmin = Math.abs(a - b) + 1e-4;
+  const dir = d > 1e-6 ? P.clone().sub(S).normalize() : new T.Vector3(0, -1, 0); d = clamp(d, dmin, dmax); P.copy(S).addScaledVector(dir, d);
+  let u = null;
+  const perp = v => { const w = v.clone().addScaledVector(dir, -v.dot(dir)); return w.lengthSq() > 1e-8 ? w.normalize() : null; };
+  if (pole) u = perp(pole.clone().sub(S));
+  if (!u) { const cur = E0.clone().sub(S); const l = P0.clone().sub(S); const bend = cur.clone().addScaledVector(l.lengthSq() > 1e-10 ? l.clone().normalize() : dir, -cur.dot(l.lengthSq() > 1e-10 ? l.clone().normalize() : dir)); if (bend.length() > a * 0.03) u = perp(bend); }
+  if (!u) u = perp((knee ? new T.Vector3(0, 0, 1) : new T.Vector3(side * 0.35, 0, -1)).applyQuaternion(rq)) || perp(new T.Vector3(0, 0, 1)) || perp(new T.Vector3(1, 0, 0));
+  const cosA = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), sinA = Math.sqrt(1 - cosA * cosA);
+  const E = S.clone().addScaledVector(dir, a * cosA).addScaledVector(u, a * sinA);
+  const bdir = E.clone().sub(S).normalize(), fdir = P.clone().sub(E).normalize();
+  let z = fdir.clone().addScaledVector(bdir, -fdir.dot(bdir)); if (z.lengthSq() < 1e-8) z = u.clone().negate(); z.normalize(); if (knee) z.negate();
+  const y = bdir.clone().negate(), x = new T.Vector3().crossVectors(y, z).normalize(); z.crossVectors(x, y).normalize();
+  const qw = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z));
+  const pq = ball.parent.getWorldQuaternion(new T.Quaternion());
+  ball.quaternion.copy(pq.invert().multiply(qw));
+  const ang = Math.acos(clamp(bdir.dot(fdir), -1, 1)), [lo, hi] = POSE_HINGE[hinge.name].map(v => v * Math.PI / 180);
+  hinge.rotation.set(clamp(knee ? ang : -ang, lo, hi), 0, 0);
+  fig.root.updateMatrixWorld(true);
+}
+
+function poseBend(T, fig, chain, effObj, effLocal, target) {
+  const v = new T.Vector3(), e = new T.Vector3(), id = new T.Quaternion(), pq = new T.Quaternion(), eu = new T.Euler(), R = Math.PI / 180;
+  const lim = { neck: 28, head: 40, chest: 40, spine: 45, root: 180 };
+  for (let it = 0; it < 10; it++) for (const j of chain) {
+    j.getWorldPosition(v); e.copy(effLocal); effObj.localToWorld(e);
+    const a = e.sub(v), b = target.clone().sub(v); if (a.lengthSq() < 1e-10 || b.lengthSq() < 1e-10) continue;
+    const q = id.clone().slerp(new T.Quaternion().setFromUnitVectors(a.normalize(), b.normalize()), 0.35);
+    j.parent.getWorldQuaternion(pq); j.quaternion.premultiply(pq.clone().invert().multiply(q).multiply(pq));
+    const L = (lim[j.name] || 60) * R; eu.setFromQuaternion(j.quaternion, 'XYZ'); eu.set(clamp(eu.x, -L, L), clamp(eu.y, -L, L), clamp(eu.z, -L, L), 'XYZ'); j.quaternion.setFromEuler(eu);
+    fig.root.updateMatrixWorld(true);
+  }
+}
+
+SCREENS.poser = {
+  title() { const s = Poser.st; return { t1: 'Pose figure', t2: s ? (s.bodyName || (s.body.sex === 'f' ? 'Female' : 'Male')) + ` · ${s.body.height} cm` : 'Loading…' }; },
+  context() { return 'Pose figure (3D mannequin for the image editor)'; },
+  more() {
+    return [
+      { icon: 'brush', label: 'Back to the image editor', onClick: () => UI.go({ screen: 'paint' }) },
+      { icon: 'retry', label: 'Reset the pose', onClick: () => SCREENS.poser._api?.preset(0) },
+    ];
+  },
+  render(v, main) {
+    const wrap = h('div', { id: 'poser' }); main.append(wrap);
+    const top = h('div', { class: 'pt-opts po-top' });
+    const stage = h('div', { class: 'pt-stage po-stage' });
+    const bar1 = h('div', { class: 'pt-acts po-bar' }), bar2 = h('div', { class: 'pt-acts po-bar' });
+    const msg = h('div', { class: 'po-msg' }, 'Loading the 3D engine…');
+    stage.append(msg); wrap.append(top, stage, bar1, bar2);
+    let alive = true, T = null, R = null, scene, cam, fig = null, mats, grid, sel = null, hist = [], raf = 0;
+    const st0 = Poser.st;
+    const frameSize = () => { const d = Paint.doc; if (d) return [d.w, d.h]; const [w, hh] = (Poser.st?.frame || '832x1216').split('x').map(Number); return [w, hh]; };
+    const draw = () => { if (!raf && alive) raf = requestAnimationFrame(() => { raf = 0; if (alive && R) R.render(scene, cam); }); };
+    const placeCam = () => {
+      const s = Poser.st, c = s.cam, d = fig.d, Rd = Math.PI / 180;
+      cam.fov = 2 * Math.atan(12 / c.lens) / Rd;
+      const [w, hh] = frameSize(); cam.aspect = w / hh;
+      const fitH = d.H * 1.12, fitW = d.H * 0.7 / cam.aspect;
+      const dist = Math.max(fitH, fitW) / 2 / Math.tan(cam.fov * Rd / 2) / c.zoom;
+      const tgt = new T.Vector3(c.tx, (fig.cy || d.H * 0.52) + c.ty, 0);
+      const yaw = c.yaw * Rd, pit = clamp(c.pitch, -85, 89) * Rd;
+      cam.position.set(tgt.x + dist * Math.sin(yaw) * Math.cos(pit), tgt.y + dist * Math.sin(pit), tgt.z + dist * Math.cos(yaw) * Math.cos(pit));
+      if (cam.position.y < 0.03) cam.position.y = 0.03;
+      cam.near = Math.max(0.01, dist / 100); cam.far = dist * 20; cam.lookAt(tgt); cam.updateProjectionMatrix(); draw();
+    };
+    const fitCanvas = () => {
+      if (!R) return; const [w, hh] = frameSize(); const W = stage.clientWidth, Hh = stage.clientHeight; if (!W || !Hh) return;
+      const s = Math.min((W - 12) / w, (Hh - 12) / hh); const cw = Math.max(1, Math.floor(w * s)), ch = Math.max(1, Math.floor(hh * s));
+      R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); R.setSize(cw, ch); placeCam();
+    };
+    const ground = () => {
+      fig.root.updateMatrixWorld(true);
+      const box = new T.Box3(); for (const m of fig.meshes) box.expandByObject(m);
+      fig.root.position.y -= box.min.y; fig.root.updateMatrixWorld(true);
+      fig.cy = (box.max.y - box.min.y) / 2; if (cam) placeCam();
+    };
+    const looks = { shaded: () => new T.MeshStandardMaterial({ color: 0xb9b9bd, roughness: 0.75, metalness: 0 }), skin: () => new T.MeshStandardMaterial({ color: 0xe6b89a, roughness: 0.7, metalness: 0 }), silhouette: () => new T.MeshBasicMaterial({ color: 0x202024 }) };
+    const rebuild = keepPose => {
+      const s = Poser.st; const pose = keepPose && fig ? Poser.getPose(fig) : s.pose;
+      if (fig) scene.remove(fig.root);
+      fig = Poser.build(T, s.body, mats[s.look]);
+      scene.add(fig.root); if (pose) Poser.setPose(fig, pose); else Poser.applyPreset(T, fig, POSE_PRESETS[0][1]); ground(); highlight(); placeCam();
+    };
+    const commit = () => { const s = Poser.st; s.pose = Poser.getPose(fig); Poser.save(); };
+    const snapshot = () => { hist.push(JSON.stringify(Poser.getPose(fig))); if (hist.length > 60) hist.shift(); drawBars(); };
+    const undo = () => { const p = hist.pop(); if (!p) return toast('Nothing to undo'); Poser.setPose(fig, JSON.parse(p)); ground(); commit(); drawTop(); drawBars(); draw(); };
+    const highlight = () => {
+      if (!fig) return;
+      const hl = mats.hl; for (const m of fig.meshes) m.material = sel && m.userData.joint === sel ? hl[Poser.st.look] : mats[Poser.st.look];
+      draw();
+    };
+    const select = j => { sel = j; highlight(); drawTop(); };
+    const drawTop = () => {
+      top.innerHTML = ''; if (!fig) return;
+      if (!sel) { top.append(h('span', { class: 'pt-note' }, 'Drag hands / feet to move limbs, elbows / knees to swing them, hips to move the body (feet stay), head / chest to bend · tap a part for sliders · drag empty space to orbit')); return; }
+      const j = fig.J[sel]; const e = new T.Euler().setFromQuaternion(j.quaternion, 'XYZ'); const D = 180 / Math.PI;
+      const hinge = POSE_HINGE[sel];
+      const sl = (label, i, lo, hi) => {
+        const val = Math.round([e.x, e.y, e.z][i] * D); const out = h('span', null, val + '°');
+        let snapped = false;
+        const inp = h('input', { type: 'range', min: lo, max: hi, step: 1, value: val, oninput: () => {
+          if (!snapped) { snapshot(); snapped = true; }
+          const v3 = [e.x, e.y, e.z]; v3[i] = Number(inp.value) / D; e.set(v3[0], v3[1], v3[2], 'XYZ'); j.quaternion.setFromEuler(e); out.textContent = inp.value + '°';
+          fig.root.updateMatrixWorld(true); draw();
+        }, onchange: () => { ground(); commit(); draw(); snapped = false; } });
+        return h('label', { class: 'pt-rng' }, h('span', { class: 'pt-rl' }, label, ' ', out), inp);
+      };
+      top.append(h('button', { class: 'small tonal', onclick: () => select(null) }, icon('x', { cls: 'sm' }), POSE_JOINTS[sel]));
+      if (hinge) top.append(sl('Bend', 0, hinge[0], hinge[1]));
+      else top.append(sl('Bend', 0, -180, 180), sl('Twist', 1, -180, 180), sl('Tilt', 2, -180, 180));
+      top.append(h('button', { class: 'small', onclick: () => { snapshot(); j.quaternion.identity(); fig.root.updateMatrixWorld(true); ground(); commit(); drawTop(); draw(); } }, 'Straighten'));
+    };
+    const drawBars = () => {
+      bar1.innerHTML = ''; bar2.innerHTML = ''; if (!Poser.st || !fig) return;
+      const b = (ic, label, fn, extra = {}) => h('button', { class: 'po-btn', 'aria-label': label, title: label, onclick: fn, ...extra }, icon(ic, { cls: 'sm' }), h('span', null, label));
+      bar1.append(b('user', 'Poses', posesSheet), b('users', 'Body', bodySheet), b('image', 'Camera', camSheet), b('flip', 'Mirror', mirrorMenu), b('undo', 'Undo', undo, { disabled: !hist.length }));
+      bar2.append(seg([['shaded', 'Shaded'], ['silhouette', 'Silhouette'], ['skin', 'Skin']], Poser.st.look, val => { Poser.st.look = val; Poser.save(); highlight(); }),
+        h('button', { class: 'primary po-place', onclick: e => busy(e.currentTarget, '…', place) }, icon('check', { cls: 'sm' }), Paint.doc ? 'Place in picture' : 'New picture'));
+    };
+    const posesSheet = async () => {
+      const saved = (await DB.get('kv', 'poserposes').catch(() => null))?.v || [];
+      let m;
+      const apply = (pose, cam) => { hist.push(JSON.stringify(Poser.st.pose || pose)); Poser.setPose(fig, pose); ground(); if (cam) { Poser.st.cam = { ...Poser.st.cam, ...cam }; placeCam(); } commit(); select(null); drawBars(); m.close(); };
+      const body = h('div', null,
+        h('div', { class: 'label' }, 'Presets'),
+        h('div', { class: 'po-grid' }, POSE_PRESETS.map(([name, def]) => h('button', { onclick: () => { Poser.applyPreset(T, fig, def); apply(Poser.getPose(fig)); } }, name))),
+        h('div', { class: 'label' }, 'Saved poses'),
+        saved.length ? h('div', null, saved.map((p, i) => h('div', { class: 'row', style: { gap: '6px', marginBottom: '6px' } },
+          h('button', { class: 'grow', style: { justifyContent: 'flex-start' }, onclick: () => apply(p.pose, p.cam) }, p.name, p.cam ? h('span', { class: 'dim', style: { marginLeft: '6px' } }, '+ camera') : null),
+          ib('trash', 'Delete ' + p.name, async () => { saved.splice(i, 1); await DB.put('kv', { k: 'poserposes', v: saved }); m.close(); posesSheet(); })))) : h('div', { class: 'hint', style: { marginTop: 0 } }, 'None yet.'),
+        h('button', { style: { width: '100%', marginTop: '8px' }, onclick: async () => {
+          const name = await Modal.prompt({ title: 'Save this pose', label: 'Name (the camera angle and lens are saved with it)', value: 'Pose ' + (saved.length + 1) }); if (!name || !name.trim()) return;
+          saved.push({ name: name.trim(), pose: Poser.getPose(fig), cam: { ...Poser.st.cam } }); await DB.put('kv', { k: 'poserposes', v: saved }); toast('Saved'); m.close();
+        } }, icon('plus', { cls: 'sm' }), 'Save this pose + camera'));
+      m = Modal.open({ title: 'Poses', body });
+    };
+    const bodySheet = () => {
+      const s = Poser.st; let m;
+      const chars = Bible.entries(curProjectId(), 'character');
+      const set = (k, val, live) => { s.body[k] = val; if (!live) { rebuild(true); Poser.save(); UI.refreshChrome(); } };
+      const sliders = h('div', { class: 'po-sl' });
+      const drawSl = () => { sliders.innerHTML = ''; for (const [k, label, lo, hi, step, fmt] of POSE_SLIDERS) {
+        const f2 = fmt || (x => Math.round(x * 100) + '%'); const out = h('span', null, f2(s.body[k]));
+        const inp = h('input', { type: 'range', min: lo, max: hi, step, value: s.body[k], oninput: () => { out.textContent = f2(Number(inp.value)); set(k, Number(inp.value), true); clearTimeout(inp._t); inp._t = setTimeout(() => set(k, Number(inp.value), false), 120); }, onchange: () => set(k, Number(inp.value), false) });
+        sliders.append(h('label', { class: 'pt-rng' }, h('span', { class: 'pt-rl' }, label, ' ', out), inp)); } };
+      drawSl();
+      const loadBody = (bd, name, charId) => { s.body = { ...POSE_BODY, ...bd }; s.bodyName = name; s.charId = charId || null; rebuild(true); Poser.save(); UI.refreshChrome(); m.close(); toast('Body: ' + name); };
+      const body = h('div', null,
+        chars.length ? h('div', null, h('div', { class: 'label' }, 'Cast'), h('div', { class: 'po-grid' }, chars.map(n => h('button', {
+          class: n.data?.body ? '' : 'ghost', onclick: () => n.data?.body ? loadBody(n.data.body, n.name, n.id) : toast(`${n.name} has no body type yet: set the sliders, then "Save to a character"`)
+        }, n.name, n.data?.body ? null : h('span', { class: 'dim' }, ' (none)'))))) : null,
+        h('div', { class: 'label' }, 'Body'),
+        seg([['f', 'Female'], ['m', 'Male']], s.body.sex, val => { s.body.sex = val; rebuild(true); Poser.save(); UI.refreshChrome(); }),
+        sliders,
+        h('div', { class: 'row', style: { gap: '8px', marginTop: '10px', flexWrap: 'wrap' } },
+          h('button', { onclick: () => {
+            if (!chars.length) return toast('No characters in the cast yet: add one in the Bible first', 'err');
+            Modal.menu('Save this body to…', chars.map(n => ({ icon: 'user', label: n.name + (n.data?.body ? ' (replace)' : ''), onClick: async () => { await FS.update(n.id, { data: { body: { ...s.body } } }); s.bodyName = n.name; s.charId = n.id; Poser.save(); UI.refreshChrome(); toast('Saved to ' + n.name); m.close(); } })));
+          } }, icon('user', { cls: 'sm' }), 'Save to a character'),
+          h('button', { onclick: () => { s.body = { ...POSE_BODY, sex: s.body.sex, height: s.body.sex === 'm' ? 178 : 165 }; s.bodyName = ''; s.charId = null; drawSl(); rebuild(true); Poser.save(); UI.refreshChrome(); } }, 'Reset')),
+        h('div', { class: 'hint' }, 'A character\'s body type is stored on their cast entry, so it is in your backups and the same every time you pose them.'));
+      m = Modal.open({ title: 'Body type' + (s.bodyName ? ': ' + s.bodyName : ''), body });
+    };
+    const camSheet = () => {
+      const s = Poser.st; let m;
+      const set = patch => { Object.assign(s.cam, patch); placeCam(); Poser.save(); };
+      const rng2 = (label, k, lo, hi, step, fmt) => { const out = h('span', null, fmt(s.cam[k])); const inp = h('input', { type: 'range', min: lo, max: hi, step, value: s.cam[k], oninput: () => { out.textContent = fmt(Number(inp.value)); set({ [k]: Number(inp.value) }); } }); return h('label', { class: 'pt-rng' }, h('span', { class: 'pt-rl' }, label, ' ', out), inp); };
+      const body = h('div', null,
+        h('div', { class: 'po-grid' }, POSE_CAMS.map(([name, yaw, pitch]) => h('button', { onclick: () => { set({ yaw, pitch, tx: 0, ty: 0, zoom: name === 'Low angle' ? Math.min(Poser.st.cam.zoom, 0.9) : Poser.st.cam.zoom }); m.close(); } }, name))),
+        h('div', { class: 'po-sl', style: { marginTop: '10px' } },
+          rng2('Lens', 'lens', 14, 135, 1, x => x + ' mm' + (x < 28 ? ' (wide, dramatic)' : x > 70 ? ' (long, flat)' : '')),
+          rng2('Zoom', 'zoom', 0.4, 4, 0.05, x => Math.round(x * 100) + '%'),
+          rng2('Turn', 'yaw', -180, 180, 1, x => x + '°'), rng2('Camera height', 'pitch', -60, 89, 1, x => x + '°')),
+        h('button', { style: { width: '100%', marginTop: '10px' }, onclick: () => { set({ yaw: 0, pitch: 6, zoom: 1, lens: 50, tx: 0, ty: 0 }); m.close(); } }, 'Reset the camera'),
+        h('div', { class: 'hint' }, 'A wide lens close up gives strong perspective (foreshortening); a long lens keeps proportions even.'));
+      m = Modal.open({ title: 'Camera', body });
+    };
+    const mirrorMenu = () => Modal.menu('Mirror', [
+      { icon: 'flip', label: 'Copy the left side to the right', onClick: () => mirror('L') },
+      { icon: 'flip', label: 'Copy the right side to the left', onClick: () => mirror('R') },
+      { icon: 'flip', label: 'Flip the whole pose', onClick: () => mirror('flip') }]);
+    const mirror = how => {
+      snapshot(); const p = Poser.getPose(fig), o = { ...p };
+      for (const k of Object.keys(p)) {
+        if (k === '_pos') { if (how === 'flip') o._pos = [-p._pos[0], p._pos[1], p._pos[2]]; continue; }
+        const side = k.slice(-1), base = k.slice(0, -1);
+        if (how === 'flip') { if (side === 'L' || side === 'R') o[k] = Poser.mirrorQ(p[base + (side === 'L' ? 'R' : 'L')]); else o[k] = Poser.mirrorQ(p[k]); }
+        else if (side === (how === 'L' ? 'R' : 'L')) o[k] = Poser.mirrorQ(p[base + how]);
+      }
+      Poser.setPose(fig, o); ground(); commit(); drawTop(); draw();
+    };
+    const place = async () => {
+      const [w, hh] = frameSize(); const keep = new T.Vector2(); R.getSize(keep); const pr = R.getPixelRatio();
+      const s = Poser.st; const was = sel; sel = null; highlight(); grid.visible = false;
+      R.setPixelRatio(1); R.setSize(w, hh, false); cam.aspect = w / hh; cam.updateProjectionMatrix();
+      R.setClearColor(0x000000, 0); R.render(scene, cam);
+      const c = mkCanvas(w, hh); c.getContext('2d').drawImage(R.domElement, 0, 0);
+      R.setClearColor(0x1b1b1c, 1); grid.visible = true; R.setPixelRatio(pr); R.setSize(keep.x, keep.y); sel = was; highlight(); placeCam();
+      const blob = await canvasBlob(c);
+      if (!Paint.doc) Paint.newDoc(w, hh, null, 'Canvas');
+      await Paint.addBlob(blob, 'Pose ' + (s.bodyName || 'figure'));
+      UI.go({ screen: 'paint' }); toast('Figure placed on a new layer: lower its opacity in Layers to paint over it');
+    };
+    const pts = new Map(); let mode = null, start = null, moved = false, drag = null;
+    const pick = (x, y) => {
+      const r = R.domElement.getBoundingClientRect(); const nd = new T.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+      const rc = new T.Raycaster(); rc.setFromCamera(nd, cam); const hit = rc.intersectObjects(fig.meshes, false)[0]; return { hit, rc };
+    };
+    const onDown = e => {
+      if (!fig) return; try { R.domElement.setPointerCapture(e.pointerId); } catch (er) { }
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; mode = 'pinch'; drag = { d: Math.hypot(a.x - b.x, a.y - b.y), m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, cam: { ...Poser.st.cam } }; return; }
+      if (pts.size > 2) return;
+      start = { x: e.clientX, y: e.clientY }; moved = false;
+      const { hit } = pick(e.clientX, e.clientY);
+      if (!hit) { mode = 'orbit'; drag = { cam: { ...Poser.st.cam } }; return; }
+      const j = hit.object.userData.joint;
+      const n = new T.Vector3(); cam.getWorldDirection(n);
+      const planeAt = obj => { const p = new T.Vector3(); obj.getWorldPosition(p); return new T.Plane().setFromNormalAndCoplanarPoint(n, p); };
+      const limb = side => ({ arm: { ball: fig.J['shoulder' + side], hinge: fig.J['elbow' + side], eff: fig.J['hand' + side] }, leg: { ball: fig.J['hip' + side], hinge: fig.J['knee' + side], eff: fig.J['foot' + side] } });
+      if (/^(hand|foot)[LR]$/.test(j)) {
+        const side = j.slice(-1), L = limb(side)[j.startsWith('hand') ? 'arm' : 'leg'];
+        mode = 'ik'; drag = { j, ...L, plane: planeAt(L.eff), snap: false };
+      } else if (/^(shoulder|elbow|hip|knee)[LR]$/.test(j)) {
+        const side = j.slice(-1), L = limb(side)[/^(shoulder|elbow)/.test(j) ? 'arm' : 'leg'];
+        mode = 'pole'; drag = { j, ...L, pin: L.eff.getWorldPosition(new T.Vector3()), plane: planeAt(L.hinge), snap: false };
+      } else if (j === 'root') {
+        const feet = ['L', 'R'].map(sd => ({ L: limb(sd).leg, p: fig.J['foot' + sd].getWorldPosition(new T.Vector3()), q: fig.J['foot' + sd].getWorldQuaternion(new T.Quaternion()) }));
+        const start = new T.Vector3(); const { rc } = pick(e.clientX, e.clientY); const pl = planeAt(fig.root); rc.ray.intersectPlane(pl, start);
+        mode = 'hips'; drag = { j, plane: pl, start, root0: fig.root.position.clone(), feet, snap: false };
+      } else if (['head', 'neck', 'chest', 'spine'].includes(j)) {
+        const chain = j === 'spine' ? [fig.J.spine] : j === 'chest' ? [fig.J.spine, fig.J.chest] : [fig.J.spine, fig.J.chest, fig.J.neck];
+        const effObj = j === 'spine' ? fig.J.chest : j === 'chest' ? fig.J.neck : fig.J.head, effLocal = new T.Vector3(0, j === 'head' || j === 'neck' ? fig.d.headH * 0.5 : 0, 0);
+        mode = 'bend'; drag = { j, chain, effObj, effLocal, plane: planeAt(effObj), snap: false };
+      } else { mode = 'turn'; drag = { j, snap: false }; }
+    };
+    const onMove = e => {
+      if (!pts.has(e.pointerId) || !fig) return; const prev = pts.get(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (mode === 'pinch' && pts.size === 2) {
+        const [a, b] = [...pts.values()]; const d2 = Math.hypot(a.x - b.x, a.y - b.y), m2 = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        const c = Poser.st.cam; c.zoom = clamp(drag.cam.zoom * d2 / drag.d, 0.3, 6);
+        const k = fig.d.H * 1.1 / (R.domElement.clientHeight * c.zoom);
+        const Rd = Math.PI / 180; const dx = (m2.x - drag.m.x) * k, dy = (m2.y - drag.m.y) * k;
+        c.tx = drag.cam.tx - dx * Math.cos(c.yaw * Rd); c.ty = drag.cam.ty + dy; placeCam(); return;
+      }
+      if (!start) return;
+      if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 5) return;
+      moved = true; const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+      if (mode === 'orbit') { const c = Poser.st.cam; c.yaw = ((c.yaw - dx * 0.4 + 540) % 360) - 180; c.pitch = clamp(c.pitch + dy * 0.3, -60, 89); placeCam(); return; }
+      if (mode === 'ik') {
+        if (!drag.snap) { snapshot(); drag.snap = true; }
+        const { rc } = pick(e.clientX, e.clientY); const p = new T.Vector3(); if (!rc.ray.intersectPlane(drag.plane, p)) return;
+        poseIK(T, fig, drag.ball, drag.hinge, drag.eff, p); draw(); return;
+      }
+      if (mode === 'pole' || mode === 'hips' || mode === 'bend') {
+        if (!drag.snap) { snapshot(); drag.snap = true; }
+        const { rc } = pick(e.clientX, e.clientY); const p = new T.Vector3(); if (!rc.ray.intersectPlane(drag.plane, p)) return;
+        if (mode === 'pole') poseIK(T, fig, drag.ball, drag.hinge, drag.eff, drag.pin, p);
+        else if (mode === 'bend') poseBend(T, fig, drag.chain, drag.effObj, drag.effLocal, p);
+        else {
+          fig.root.position.copy(drag.root0).add(p.sub(drag.start)); fig.root.updateMatrixWorld(true);
+          for (const f of drag.feet) {
+            poseIK(T, fig, f.L.ball, f.L.hinge, f.L.eff, f.p);
+            const pq = f.L.eff.parent.getWorldQuaternion(new T.Quaternion()); f.L.eff.quaternion.copy(pq.invert().multiply(f.q)); fig.root.updateMatrixWorld(true);
+          }
+        }
+        draw(); return;
+      }
+      if (mode === 'turn') {
+        if (!drag.snap) { snapshot(); drag.snap = true; select(drag.j); }
+        const j = fig.J[drag.j]; const hinge = POSE_HINGE[drag.j];
+        if (hinge) { const lo = hinge[0] * Math.PI / 180, hi = hinge[1] * Math.PI / 180; j.rotation.set(clamp(j.rotation.x + (drag.j.startsWith('knee') ? 1 : -1) * dy * 0.012, lo, hi), 0, 0); }
+        else {
+          const up = new T.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), right = new T.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
+          const q = new T.Quaternion().setFromAxisAngle(up, dx * 0.012).multiply(new T.Quaternion().setFromAxisAngle(right, dy * 0.012));
+          const pq = new T.Quaternion(); j.parent ? j.parent.getWorldQuaternion(pq) : pq.identity();
+          j.quaternion.premultiply(pq.clone().invert().multiply(q).multiply(pq));
+        }
+        fig.root.updateMatrixWorld(true); draw();
+      }
+    };
+    const onUp = e => {
+      if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
+      if (mode === 'pinch') { if (pts.size === 0) { mode = null; Poser.save(); } return; }
+      if (!moved && start && fig) { const { hit } = pick(start.x, start.y); select(hit ? hit.object.userData.joint : null); }
+      if (moved && ['ik', 'turn', 'pole', 'hips', 'bend'].includes(mode)) { ground(); commit(); drawTop(); draw(); drawBars(); }
+      if (mode === 'orbit') Poser.save();
+      mode = null; start = null; drag = null;
+    };
+    const onWheel = e => { e.preventDefault(); const c = Poser.st.cam; c.zoom = clamp(c.zoom * Math.exp(-e.deltaY * 0.0015), 0.3, 6); placeCam(); Poser.save(); };
+    const ro = new ResizeObserver(() => fitCanvas()); ro.observe(stage);
+    SCREENS.poser._api = { preset: i => { snapshot(); Poser.applyPreset(T, fig, POSE_PRESETS[i][1]); ground(); commit(); select(null); drawBars(); }, fig: () => fig, cam: () => cam, T: () => T };
+    UI.cleanup = (prev => () => {
+      prev && prev(); alive = false; ro.disconnect(); cancelAnimationFrame(raf); SCREENS.poser._api = null;
+      if (fig) commit();
+      if (R) { R.dispose(); try { R.forceContextLoss(); } catch (e) { } R.domElement.remove(); R = null; }
+    })(UI.cleanup);
+    (async () => {
+      try {
+        await Poser.state(); T = await loadThree(); if (!alive) return;
+        R = new T.WebGLRenderer({ antialias: true, alpha: true }); R.setClearColor(0x1b1b1c, 1);
+        R.domElement.className = 'po-cv'; msg.remove(); stage.append(R.domElement);
+        scene = new T.Scene(); cam = new T.PerspectiveCamera(30, 0.7, 0.01, 100);
+        scene.add(new T.HemisphereLight(0xffffff, 0x50505a, 1.6));
+        const key = new T.DirectionalLight(0xffffff, 1.7); key.position.set(-2, 4, 3); scene.add(key);
+        const rim = new T.DirectionalLight(0xffffff, 0.5); rim.position.set(3, 2, -3); scene.add(rim);
+        grid = new T.GridHelper(6, 24, 0x4a4a4e, 0x303034); scene.add(grid);
+        mats = { shaded: looks.shaded(), skin: looks.skin(), silhouette: looks.silhouette(), hl: {} };
+        mats.hl.shaded = new T.MeshStandardMaterial({ color: 0x4daafc, roughness: 0.6 }); mats.hl.skin = mats.hl.shaded; mats.hl.silhouette = new T.MeshBasicMaterial({ color: 0x0078d4 });
+        const cv = R.domElement; cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', onUp); cv.addEventListener('wheel', onWheel, { passive: false });
+        rebuild(false); fitCanvas(); drawTop(); drawBars(); UI.refreshChrome();
+      } catch (e) { console.error(e); msg.textContent = e.message; msg.classList.add('err'); }
+    })();
+    drawBars();
   },
 };
 SCREENS.comic = {
