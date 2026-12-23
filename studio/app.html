@@ -391,7 +391,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.19.0: the assistant can do everything in the editor, pose figure, tag prompts">
+<meta name="publish-note" content="v0.20.0: save a Tungsten style straight from a Workspace generation (bookmarklet">
 </head>
 <body>
 <div id="app">
@@ -413,7 +413,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.19.0';
+const APP_VERSION = '0.20.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -7418,6 +7418,12 @@ const TabLink = {
     if (m.type === 'here') return;
     if (m.type === 'ping') { if (this.pending) this.post(this.pending); else this.post({ type: 'hello' }); return; }
     if (m.type === 'got') { if (this.pending && m.id === this.pending.id) { this.pending = null; clearTimeout(this._t); toast(m.error ? 'Tungsten: ' + m.error : 'In Tungsten\'s Image Source' + (m.mask ? ' with the mask' : ''), m.error ? 'err' : 'ok'); } return; }
+    if (m.type === 'styleMeta') { this.post({ type: 'answer', id: m.id, chars: Bible.entries(curProjectId(), 'character').map(n => ({ id: n.id, name: n.name })), styles: TgStyles.all().map(x => x.name) }); return; }
+    if (m.type === 'saveStyle') {
+      try { const r = await TgStyles.saveFrom(m.style || {}, m); this.post({ type: 'answer', id: m.id, name: r.st.name, group: TgStyles.useLabel(r.st.use), updated: r.updated }); toast(`${r.updated ? 'Updated' : 'Saved'} the Tungsten style "${r.st.name}" from a Workspace picture`); if (UI.view?.screen === 'tgstyles') UI.render(); }
+      catch (er) { this.post({ type: 'answer', id: m.id, error: er.message }); }
+      return;
+    }
     if (m.type === 'image' && m.blob instanceof Blob) {
       if (UI.view.screen !== 'paint') UI.go({ screen: 'paint' });
       await paintReceive(m.blob, m.name || 'From Tungsten');
@@ -7454,6 +7460,18 @@ const TgStyles = {
       this.all().push(st);
     }
     await this.save(); return st;
+  },
+  async saveFrom(r, { name, use = 'general', charId = null, withPrompt = true }) {
+    if (!r || !r.ck || !r.ck.uuid) throw new Error('No model in that generation\'s settings.');
+    const nm = String(name || '').trim(); if (!nm) throw new Error('Give it a name.');
+    if (!TG_USES.some(x => x[0] === use)) use = 'general';
+    const ch = charId && FS.get(charId) && FS.get(charId).type === 'character' ? FS.get(charId) : null;
+    const clean = list => (Array.isArray(list) ? list : []).filter(l => l && l.mv && l.mv.uuid).map(l => ({ mv: l.mv, weight: Number(l.weight) }));
+    const data = this.fromForm({ ...r, loraMv: clean(r.loraMv), embMv: clean(r.embMv), settings: Object.fromEntries(Object.entries(r.settings || {}).filter(([k]) => ['width', 'height', 'steps', 'cfg', 'sampler', 'scheduler', 'clip_skip', 'vae'].includes(k))) });
+    let st = this.all().find(x => normKey(x.name) === normKey(nm)), updated = !!st;
+    if (st) Object.assign(st, data, { use, withPrompt: !!withPrompt, ...(use === 'character' ? { charId: ch ? ch.id : st.charId, charName: ch ? ch.name : st.charName } : { charId: null, charName: null }) });
+    else { st = { id: uid('ts_'), name: nm, use, charId: ch ? ch.id : null, charName: ch ? ch.name : null, withPrompt: !!withPrompt, withSize: false, created: Date.now(), from: 'workspace', ...data }; this.all().push(st); }
+    await this.save(); return { st, updated };
   },
   message(st, { prompt } = {}) {
     const settings = { ...(st.settings || {}) }; if (!st.withSize) { delete settings.width; delete settings.height; }
