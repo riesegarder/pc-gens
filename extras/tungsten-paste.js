@@ -1,5 +1,5 @@
 (() => {
-  const V = 10;
+  const V = 11;
   if (window.__tgPaste) { if (window.__tgPaste.dataset.v === String(V)) { window.__tgPaste.style.display = ''; return; } window.__tgPaste.style.display = 'none'; }
   const LIMIT = 2 * 1024 * 1024 - 20000;
   const say = (t, bad, warn) => {
@@ -111,6 +111,7 @@
   };
   let seen = null;
   const watch = () => {
+    if ((studio || window.opener) && Date.now() - (watch.t || 0) > 5000) { watch.t = Date.now(); toStudioPost({ type: 'here' }); }
     if (bar.style.display === 'none') return;
     const P = srcProps(); const d = P && P.data;
     if (d && d.denoise) try { localStorage.setItem(MK + 'D', String(d.denoise)); } catch (e) { }
@@ -118,13 +119,64 @@
     reuse.style.display = recall() && d && d.imageUri && !d.maskUri ? '' : 'none';
     dot.style.display = studio || window.opener ? '' : 'none'; if (menu.style.display !== 'none') place();
   };
+  const boxUnder = name => {
+    const lab = [...document.querySelectorAll('div,p,span,label')].find(e => e.childElementCount === 0 && e.textContent.trim() === name && shown(e));
+    let ta = lab && lab.parentElement && lab.parentElement.parentElement && (lab.parentElement.querySelector('textarea') || lab.parentElement.parentElement.querySelector('textarea'));
+    if (!ta && name === 'Negative Prompt') ta = document.querySelector('textarea[placeholder^="Enter negative prompt"]');
+    return ta || null;
+  };
+  const modelInfo = () => {
+    const lab = [...document.querySelectorAll('div,p,span,label')].find(e => e.childElementCount === 0 && e.textContent.trim() === 'Model' && shown(e));
+    const el = lab && lab.nextElementSibling; if (!el) return null;
+    const nodes = [el, ...el.querySelectorAll('*')].slice(0, 30);
+    for (const n of nodes) {
+      let f = fiberOf(n);
+      for (let i = 0; f && i < 30; i++, f = f.return) {
+        const pr = f.memoizedProps;
+        if (pr && typeof pr === 'object' && typeof pr.onCheckpointChange === 'function' && Array.isArray(pr.loras)) {
+          const nm = mv => mv ? [mv.model_name, mv.name].filter(Boolean).filter((x, j, a) => a.indexOf(x) === j).join(' · ') : '';
+          return { model: nm(pr.checkpoint), loras: pr.loras.map(l => ({ name: nm(l.mv), weight: l.weight, triggers: (l.mv && l.mv.extra && l.mv.extra.trigger_words) || [] })) };
+        }
+      }
+    }
+    return null;
+  };
+  const readPrompts = () => {
+    const p = boxUnder('Prompt'), n = boxUnder('Negative Prompt');
+    if (!p) throw new Error('No Prompt box on this page (open tungsten.run/generator)');
+    let mi = null; try { mi = modelInfo(); } catch (e) { }
+    return { positive: p.value, negative: n ? n.value : null, max: p.maxLength > 0 ? p.maxLength : null, ...(mi || {}) };
+  };
+  const typeInto = (ta, text) => {
+    if (ta.maxLength > 0 && text.length > ta.maxLength) throw new Error('Too long for Tungsten: ' + text.length + ' characters, the box takes ' + ta.maxLength);
+    const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+    set.call(ta, text); ta.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const writePrompts = async m => {
+    const p = boxUnder('Prompt'), n = boxUnder('Negative Prompt');
+    if (!p) throw new Error('No Prompt box on this page (open tungsten.run/generator)');
+    if (typeof m.negative === 'string' && !n) throw new Error('This model has no Negative Prompt box');
+    if (typeof m.positive === 'string') typeInto(p, m.positive);
+    if (typeof m.negative === 'string') typeInto(n, m.negative);
+    await new Promise(r => setTimeout(r, 120));
+    const now = readPrompts();
+    if ((typeof m.positive === 'string' && now.positive !== m.positive) || (typeof m.negative === 'string' && now.negative !== m.negative)) throw new Error('Tungsten did not take the text (its page changed?)');
+    say((typeof m.positive === 'string' && typeof m.negative === 'string' ? 'Prompt and negative' : typeof m.positive === 'string' ? 'Prompt' : 'Negative') + ' filled in from Studio');
+    return now;
+  };
   const fromStudio = o => /^https:\/\/([a-z0-9-]+\.)*perchance\.org$/.test(o);
   let studio = null, studioOrigin = null;
   const toStudioPost = m => { const w = studio || window.opener; if (!w) return false; try { w.postMessage({ studio: 1, ...m }, studio ? studioOrigin : '*'); return true; } catch (e) { return false; } };
   window.addEventListener('message', async e => {
     if (!fromStudio(e.origin) || !e.data || e.data.studio !== 1) return;
     studio = e.source; studioOrigin = e.origin; toS.style.display = '';
-    const m = e.data; if (m.type !== 'image' || !(m.blob instanceof Blob)) return;
+    const m = e.data;
+    if (m.type === 'getPrompt' || m.type === 'setPrompt') {
+      try { toStudioPost({ type: 'prompt', id: m.id, ...(m.type === 'setPrompt' ? await writePrompts(m) : readPrompts()) }); }
+      catch (er) { if (m.type === 'setPrompt') say(er.message, true); toStudioPost({ type: 'prompt', id: m.id, error: er.message }); }
+      return;
+    }
+    if (m.type !== 'image' || !(m.blob instanceof Blob)) return;
     try {
       if (m.mask instanceof Blob) {
         const bm = await createImageBitmap(m.mask), pb = await createImageBitmap(m.blob);
