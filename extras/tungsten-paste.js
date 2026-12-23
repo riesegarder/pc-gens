@@ -1,5 +1,5 @@
 (() => {
-  const V = 13;
+  const V = 14;
   if (window.__tgPaste) { if (window.__tgPaste.dataset.v === String(V)) { window.__tgPaste.style.display = ''; return; } window.__tgPaste.style.display = 'none'; }
   const LIMIT = 2 * 1024 * 1024 - 20000;
   const say = (t, bad, warn) => {
@@ -210,48 +210,93 @@
     asked.set(id, r => { clearTimeout(t); asked.delete(id); r.error ? no(new Error(r.error)) : ok(r); });
     if (!toStudioPost({ ...m, id })) { clearTimeout(t); asked.delete(id); no(new Error('Not linked to Studio: open Tungsten from Studio (Link the Tungsten tab), then tap the bookmark here')); }
   });
-  const GROUPS = [['character', 'Characters'], ['object', 'Objects'], ['background', 'Backgrounds & places'], ['final', 'Final pass'], ['general', 'General']];
+  const GROUPS = [['character', 'Character'], ['object', 'Object'], ['background', 'Background'], ['final', 'Final pass']];
+  const tagLabel = t => (GROUPS.find(g => g[0] === t) || [0, '#' + t])[1];
+  const normTag = t => String(t || '').trim().toLowerCase().replace(/^#+/, '').replace(/\s+/g, ' ').slice(0, 32);
   let sheet = null;
   const saveGen = async () => {
     if (!studio && !window.opener) return say('Not linked to Studio: open Tungsten from Studio (Link the Tungsten tab), then tap the bookmark here', true);
     const im = openGen(); if (!im) return say('Open a generation first (tap a picture in Workspace or Library), then tap this', true);
     const st = genStyle(im); if (!st.ck) return say('This picture has no model in its settings (an upload?): nothing to save', true);
-    let meta = { chars: [], styles: [] }; try { meta = await askStudio({ type: 'styleMeta' }); } catch (e) { return say(e.message, true); }
+    let meta = { chars: [], styles: [], list: [] }; try { meta = await askStudio({ type: 'styleMeta' }); } catch (e) { return say(e.message, true); }
+    const saved = meta.list || (meta.styles || []).map(n => ({ name: n, use: 'general', pics: 0 }));
+    const shownImg = bigImg(), srcs = [im.original_url, im.url, im.image_url, shownImg && (shownImg.currentSrc || shownImg.src)].filter(x => typeof x === 'string' && x);
+    const picP = (async () => { let last = null; for (const u of srcs) { try { return await picBlob(u); } catch (e) { last = e; } } throw last || new Error('no picture'); })();
+    picP.catch(() => { });
     if (sheet) sheet.remove();
     const css = 'box-sizing:border-box;width:100%;min-height:38px;padding:7px 10px;border-radius:10px;border:1px solid #3c3c3c;background:#1b1b1c;color:#e7e7e7;font:14px Inter,system-ui,sans-serif';
     sheet = document.createElement('div');
     sheet.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:12px;width:min(360px,calc(100vw - 20px));max-height:calc(100vh - 24px);overflow:auto;box-sizing:border-box;padding:14px;border-radius:14px;background:#252526;border:1px solid #333336;box-shadow:0 8px 30px #000c;display:flex;flex-direction:column;gap:9px;color:#cccccc;font:13px Inter,system-ui,sans-serif;pointer-events:auto';
-    const el = (tag, props, ...kids) => { const e = document.createElement(tag); Object.assign(e, props || {}); e.append(...kids); return e; };
+    const el = (tag, props, ...kids) => { const e = document.createElement(tag); Object.assign(e, props || {}); e.append(...kids.filter(k => k != null)); return e; };
     const lab = t => el('div', { textContent: t, style: 'font-size:12px;color:#9d9d9d;margin-bottom:-4px' });
     const lw = st.loraMv.map(l => mvName(l.mv) + ' ' + l.weight).join(', ');
-    const info = el('div', { style: 'font-size:12px;line-height:1.4;color:#9d9d9d' });
+    const thumb = el('img', { alt: '', style: 'width:64px;height:86px;object-fit:cover;border-radius:8px;background:#1b1b1c;flex:none' });
+    if (shownImg) thumb.src = shownImg.currentSrc || shownImg.src;
+    const picNote = el('div', { textContent: 'Picture: reading…', style: 'font-size:11px;color:#9d9d9d' });
+    picP.then(b => { picNote.textContent = 'Picture: ' + Math.round(b.size / 1024) + ' KB, goes along'; picNote.style.color = '#89d185'; }, e => { picNote.textContent = 'Picture: could not read it (' + (e && e.message || e) + '), the style is saved without it'; picNote.style.color = '#e2c08d'; });
+    const info = el('div', { style: 'font-size:12px;line-height:1.4;color:#9d9d9d;min-width:0' });
     info.textContent = mvName(st.ck) + (lw ? ' · ' + lw : '') + (st.settings.steps ? ` · ${st.settings.steps} steps` : '') + (st.settings.cfg != null ? `, CFG ${st.settings.cfg}` : '') + (st.missing ? ` · ${st.missing} LoRA / embedding not found in this picture's record (left out)` : '');
+    let mode = 'new';
+    const tab = (t, v) => el('button', { textContent: t, style: 'flex:1;min-height:36px;border:0;border-radius:0;font:600 13px Inter,system-ui,sans-serif;cursor:pointer' });
+    const tNew = tab('New style'), tAdd = tab('Add to a style');
+    const tabs = el('div', { style: 'display:flex;border:1px solid #4a4a4d;border-radius:10px;overflow:hidden' }, tNew, tAdd);
     const name = el('input', { type: 'text', placeholder: 'e.g. Mira, Painterly bg', style: css });
-    const grp = el('select', { style: css }); for (const [v, t] of GROUPS) grp.append(el('option', { value: v, textContent: t }));
+    const tags = []; const tagBox = el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;align-items:center' });
+    const chipCss = on => 'min-height:34px;padding:0 12px;border-radius:17px;font:13px Inter,system-ui,sans-serif;cursor:pointer;border:1px solid ' + (on ? '#1d4f78;background:#10304a;color:#4daafc' : '#3c3c3c;background:#2d2d30;color:#cccccc');
+    const drawTags = () => {
+      const pool = [...new Set([...GROUPS.map(g => g[0]), ...(meta.tags || []), ...tags])].filter(t => t && t !== 'general');
+      const inp = el('input', { type: 'text', placeholder: '+ tag', style: 'width:96px;min-height:34px;padding:0 12px;border-radius:17px;border:1px solid #3c3c3c;background:#1b1b1c;color:#e7e7e7;font:13px Inter,system-ui,sans-serif;box-sizing:border-box' });
+      const addT = () => { const t = normTag(inp.value); if (t && t !== 'general' && !tags.includes(t)) tags.push(t); inp.value = ''; drawTags(); tagsChanged(); };
+      inp.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter' || ev.key === ',') { ev.preventDefault(); addT(); } });
+      inp.addEventListener('change', addT);
+      tagBox.replaceChildren(...pool.map(t => { const on = tags.includes(t); const b = el('button', { textContent: (on ? '✓ ' : '') + tagLabel(t), style: chipCss(on) }); b.onclick = () => { const i = tags.indexOf(t); if (i >= 0) tags.splice(i, 1); else tags.push(t); drawTags(); tagsChanged(); }; return b; }), inp);
+    };
+    let tagsChanged = () => { };
     const chr = el('select', { style: css }); chr.append(el('option', { value: '', textContent: 'All characters' })); for (const c of meta.chars || []) chr.append(el('option', { value: c.id, textContent: c.name }));
     const chrWrap = el('div', { style: 'display:none;flex-direction:column;gap:9px' }, lab('Character'), chr);
     const withP = el('input', { type: 'checkbox', checked: true, style: 'width:18px;height:18px;margin:0' });
     const note = el('div', { style: 'font-size:12px;color:#e2c08d;display:none' });
-    const check = () => { const k = name.value.trim().toLowerCase(); const hit = k && (meta.styles || []).some(x => x.toLowerCase() === k); note.style.display = hit ? '' : 'none'; note.textContent = hit ? 'A style with this name exists: Save updates it.' : ''; };
+    const check = () => { const k = name.value.trim().toLowerCase(); const hit = k && saved.some(x => x.name.toLowerCase() === k); note.style.display = hit ? '' : 'none'; note.textContent = hit ? 'A style with this name exists: Save updates its settings and adds this picture.' : ''; };
     name.oninput = check;
-    grp.onchange = () => { chrWrap.style.display = grp.value === 'character' ? 'flex' : 'none'; };
+    tagsChanged = () => { chrWrap.style.display = tags.includes('character') ? 'flex' : 'none'; }; drawTags();
     chr.onchange = () => { if (!name.value.trim() && chr.value) { name.value = chr.options[chr.selectedIndex].textContent; check(); } };
+    const newBox = el('div', { style: 'display:flex;flex-direction:column;gap:9px' }, lab('Name'), name, lab('Tags'), tagBox, chrWrap,
+      el('label', { style: 'display:flex;align-items:center;gap:8px;min-height:32px' }, withP, el('span', { textContent: 'Include its prompt and negative' })), note);
+    const pick = el('select', { style: css });
+    for (const x of saved) { const tg = (x.tags || (x.use && x.use !== 'general' ? [x.use] : [])).map(tagLabel).join(', '); pick.append(el('option', { value: x.name, textContent: x.name + (tg ? ' · ' + tg : '') + (x.pics ? ` (${x.pics} pic${x.pics > 1 ? 's' : ''})` : '') })); }
+    const upd = el('input', { type: 'checkbox', checked: false, style: 'width:18px;height:18px;margin:0' });
+    const addBox = el('div', { style: 'display:none;flex-direction:column;gap:9px' }, saved.length ? lab('Style') : null, saved.length ? pick : el('div', { textContent: 'No styles saved in Studio yet: make a new one.', style: 'color:#9d9d9d' }),
+      el('label', { style: 'display:flex;align-items:center;gap:8px;min-height:32px' }, upd, el('span', { textContent: 'Also take this picture\'s settings (model, LoRAs, prompts)' })));
     const bt = (t, main) => el('button', { textContent: t, style: 'min-height:38px;padding:0 16px;border-radius:10px;font:600 14px Inter,system-ui,sans-serif;cursor:pointer;' + (main ? 'background:#0078d4;color:#fff;border:1px solid #0078d4' : 'background:#2d2d30;color:#cccccc;border:1px solid #3c3c3c') });
     const cancel = bt('Cancel'), save = bt('Save to Studio', true);
+    const setMode = m => {
+      mode = m; for (const [b, on] of [[tNew, m === 'new'], [tAdd, m === 'add']]) { b.style.background = on ? '#0078d4' : 'transparent'; b.style.color = on ? '#fff' : '#cccccc'; }
+      newBox.style.display = m === 'new' ? 'flex' : 'none'; addBox.style.display = m === 'add' ? 'flex' : 'none'; save.textContent = m === 'new' ? 'Save to Studio' : 'Add the picture'; save.disabled = m === 'add' && !saved.length;
+    };
+    tNew.onclick = () => setMode('new'); tAdd.onclick = () => setMode('add');
     cancel.onclick = () => { sheet.remove(); sheet = null; };
     save.onclick = async () => {
-      const nm = name.value.trim() || (grp.value === 'character' && chr.value ? chr.options[chr.selectedIndex].textContent : ''); if (!nm) { name.focus(); return say('Give it a name', true); }
-      save.disabled = true; save.textContent = 'Saving…';
+      let msg;
+      if (mode === 'new') {
+        const nm = name.value.trim() || (tags.includes('character') && chr.value ? chr.options[chr.selectedIndex].textContent : ''); if (!nm) { name.focus(); return say('Give it a name', true); }
+        msg = { type: 'saveStyle', name: nm, use: GROUPS.map(g => g[0]).find(t => tags.includes(t)) || 'general', tags: tags.slice(), charId: tags.includes('character') ? chr.value || null : null, withPrompt: withP.checked, style: { ...st, gen: undefined } };
+      } else {
+        const x = saved.find(y => y.name === pick.value); if (!x) return say('Pick a style', true);
+        msg = upd.checked ? { type: 'saveStyle', name: x.name, use: x.use, withPrompt: true, keepMeta: true, style: { ...st, gen: undefined } } : { type: 'saveStyle', name: x.name, picOnly: true };
+      }
+      save.disabled = true; const was = save.textContent; save.textContent = 'Saving…';
+      let pic = null; try { pic = await picP; } catch (e) { if (msg.picOnly) { save.disabled = false; save.textContent = was; return say('Could not read the picture: ' + (e && e.message || e), true); } }
       try {
-        const r = await askStudio({ type: 'saveStyle', name: nm, use: grp.value, charId: grp.value === 'character' ? chr.value || null : null, withPrompt: withP.checked, style: { ...st, gen: undefined } });
-        sheet.remove(); sheet = null; say(`${r.updated ? 'Updated' : 'Saved'} "${r.name}" in Studio (${r.group})`);
-      } catch (e) { save.disabled = false; save.textContent = 'Save to Studio'; say(e.message, true); }
+        const r = await askStudio({ ...msg, pic }, 20000);
+        sheet.remove(); sheet = null;
+        say(r.picOnly ? `Added the picture to "${r.name}" in Studio (${r.pics} now)` : `${r.updated ? 'Updated' : 'Saved'} "${r.name}" in Studio (${r.group})${pic ? ' with the picture' : ''}`);
+      } catch (e) { save.disabled = false; save.textContent = was; say(e.message, true); }
     };
-    for (const e of [name, grp, chr, withP, save, cancel]) e.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter' && e === name) save.click(); if (ev.key === 'Escape') cancel.click(); });
-    sheet.append(el('div', { textContent: 'Save this generation as a Studio style', style: 'font-weight:600;color:#e7e7e7;font-size:14px' }), info,
-      lab('Name'), name, lab('For'), grp, chrWrap,
-      el('label', { style: 'display:flex;align-items:center;gap:8px;min-height:32px' }, withP, el('span', { textContent: 'Include its prompt and negative' })),
-      note, el('div', { style: 'display:flex;gap:8px;justify-content:flex-end' }, cancel, save));
+    for (const e of [name, chr, withP, pick, upd, save, cancel]) e.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter' && e === name) save.click(); if (ev.key === 'Escape') cancel.click(); });
+    sheet.append(el('div', { textContent: 'Save this generation to Studio', style: 'font-weight:600;color:#e7e7e7;font-size:14px' }),
+      el('div', { style: 'display:flex;gap:10px;align-items:flex-start' }, thumb, el('div', { style: 'display:flex;flex-direction:column;gap:4px;min-width:0' }, info, picNote)),
+      tabs, newBox, addBox, el('div', { style: 'display:flex;gap:8px;justify-content:flex-end' }, cancel, save));
+    setMode('new');
     for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click']) sheet.addEventListener(ev, e => e.stopPropagation());
     bar.append(sheet); setTimeout(() => name.focus(), 60);
   };
@@ -309,6 +354,13 @@
       if (a > A) { A = a; best = i; }
     }
     return best;
+  };
+  const picBlob = async src => {
+    let blob = null, gerr = null; try { blob = await getBlob(src); } catch (e) { gerr = e; }
+    if (blob && blob.type.startsWith('image/')) return blob;
+    const i2 = await loadImg(src).catch(e => { throw gerr || e; });
+    const c = document.createElement('canvas'); c.width = i2.naturalWidth; c.height = i2.naturalHeight; c.getContext('2d').drawImage(i2, 0, 0);
+    return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('could not read the picture')), 'image/png'));
   };
   const sendToStudio = async () => {
     if (!studio && !window.opener) return say('Not linked to Studio: open Tungsten from Studio (Image editor → Open the linked Tungsten tab)', true);
@@ -372,7 +424,7 @@
   const menu = document.createElement('div'); menu.style.cssText = 'position:fixed;display:none;flex-direction:column;gap:8px';
   const reuse = btn('Reuse the last mask (Alt+M)', 'mask', () => reuseMask().catch(er => say(er.message, true))); reuse.style.display = 'none';
   const toS = btn('Send the picture on screen to Studio (Ctrl+Q)', 'studio', () => sendToStudio().catch(er => say(er.message, true)));
-  const toStyle = btn('Save the open generation as a Studio style', 'save', () => saveGen().catch(er => say(er.message, true)));
+  const toStyle = btn('Save the open generation to Studio (as a style, or a picture for one)', 'save', () => saveGen().catch(er => say(er.message, true)));
   menu.append(toStyle, toS, reuse, btn('Paste → Image Reference (Ctrl+Shift+V)', 'ref', () => fromClipboard('Image Reference')), btn('Paste → Image Source (Ctrl+V)', 'paste', () => fromClipboard('Image Source'), true),
     btn('Hide (Alt+H, or tap the bookmark, brings it back)', 'hide', () => { bar.style.display = 'none'; }));
   const ver = document.createElement('div'); ver.textContent = 'v' + V; ver.style.cssText = 'align-self:center;font-size:11px;color:#9d9d9d;background:#252526;border:1px solid #333336;border-radius:8px;padding:1px 6px;pointer-events:none';
