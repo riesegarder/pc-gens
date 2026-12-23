@@ -387,7 +387,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.13.1: pan the pose camera in any view, right-drag on a computer">
+<meta name="publish-note" content="v0.14.0: blur and smudge brushes, marching ants for selections">
 </head>
 <body>
 <div id="app">
@@ -409,7 +409,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.13.1';
+const APP_VERSION = '0.14.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -568,6 +568,8 @@ const TYPE_ICON = { root: '◇', folder: '▸', project: '◆', library: '▣', 
 const TYPE_LABEL = { folder: 'folder', project: 'project', library: 'shared folder', trash: 'trash', doc: 'document', session: 'chat session', profile: 'profile', image: 'image', prompt: 'prompt recipe', character: 'character', style: 'style', place: 'place', variable: 'variable', comic: 'comic', tags: 'tag prompt' };
 const ICONS = {
   brush: '<path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/>',
+  droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5S5 13 5 15a7 7 0 0 0 7 7z"/>',
+  smudge: '<path d="M18 11V6a2 2 0 0 0-4 0v1"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
   eraser: '<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>',
   bucket: '<path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z"/><path d="m5 2 5 5"/><path d="M2 13h15"/><path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z"/>',
   pipette: '<path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/>',
@@ -6307,8 +6309,8 @@ function tagsSettings(n, v) {
   m = Modal.open({ title: 'Tag prompt settings', body });
 }
 const PAINT_MAX_SIDE = 4096, PAINT_MAX_LAYERS = 12, PAINT_UNDO_BYTES = 160e6, PAINT_UNDO_STEPS = 40;
-const PAINT_DEFAULTS = { size: 24, hard: 0.85, alpha: 1, color: '#e7e7e7', tol: 32, contig: true, all: false, selMode: 'new', recent: [] };
-const PAINT_TOOLS = [['brush', 'Brush', 'b'], ['eraser', 'Eraser', 'e'], ['fill', 'Fill', 'g'], ['picker', 'Pick colour', 'i'], ['rect', 'Box select', 'm'],
+const PAINT_DEFAULTS = { size: 24, hard: 0.85, alpha: 1, fxStr: 0.5, color: '#e7e7e7', tol: 32, contig: true, all: false, selMode: 'new', recent: [] };
+const PAINT_TOOLS = [['brush', 'Brush', 'b'], ['eraser', 'Eraser', 'e'], ['blur', 'Blur', 'r'], ['smudge', 'Smudge', 's'], ['fill', 'Fill', 'g'], ['picker', 'Pick colour', 'i'], ['rect', 'Box select', 'm'],
   ['lasso', 'Lasso', 'l'], ['poly', 'Polygon select', 'p'], ['wand', 'Magic wand', 'w'], ['move', 'Move & resize', 'v'], ['hand', 'Pan', 'h']];
 function mkCanvas(w, h) {
   const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
@@ -6511,6 +6513,7 @@ const Paint = {
     this.tx(label, () => { this.touch(l, b.x, b.y, b.w, b.h); const lg = l.c.getContext('2d'); lg.save(); lg.globalAlpha = alpha; lg.drawImage(mask, 0, 0); lg.restore(); });
   },
   addRecent(c) { const o = this.opt(); if (o.recent[0] === c) return; o.recent = [c, ...o.recent.filter(x => x !== c)].slice(0, 8); saveSettings(); },
+  brushy(t = this.tool) { return t === 'brush' || t === 'eraser' || t === 'blur' || t === 'smudge'; },
   dab(g, x, y, r, color, hard) {
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
     if (hard >= 0.98 || r < 1.5) g.fillStyle = color;
@@ -6518,13 +6521,14 @@ const Paint = {
     g.fill();
   },
   strokeStart(p, e) {
+    if (this.tool === 'blur' || this.tool === 'smudge') return this.fxStart(p, e);
     const d = this.doc, o = this.opt(); const tmp = this.scratch(0); tmp.getContext('2d').clearRect(0, 0, d.w, d.h);
     const erase = this.tool === 'eraser', mk = !!this.maskMode;
     this.stroke = { l: this.target(), tmp, erase, mk, alpha: mk ? 1 : o.alpha, color: erase ? '#000000' : mk ? PAINT_MASK : o.color, hard: o.hard, size: o.size, last: null, carry: 0, box: [Infinity, Infinity, -Infinity, -Infinity] };
     this.strokeTo(p, e);
   },
   strokeTo(p, e) {
-    const st = this.stroke; if (!st) return;
+    const st = this.stroke; if (!st) return; if (st.fx) return this.fxTo(p, e);
     const pr = e && e.pointerType === 'pen' && e.pressure > 0 ? 0.25 + 0.75 * e.pressure : 1;
     const r = Math.max(0.5, st.size / 2 * pr); const g = st.tmp.getContext('2d');
     const step = Math.max(0.5, r * (st.hard > 0.9 ? 0.2 : 0.12));
@@ -6547,12 +6551,82 @@ const Paint = {
   },
   strokeEnd() {
     const st = this.stroke; this.stroke = null; if (!st || !isFinite(st.box[0])) return this.draw();
+    if (st.fx) return this.fxEnd(st);
     const [x1, y1, x2, y2] = st.box; const m = this.maskedStroke(st);
     this.tx(st.mk ? (st.erase ? 'Erase mask' : 'Paint mask') : st.erase ? 'Eraser' : 'Brush', () => {
       this.touch(st.l, x1, y1, x2 - x1, y2 - y1);
       const g = st.l.c.getContext('2d'); g.save(); g.globalAlpha = st.alpha; g.globalCompositeOperation = st.erase ? 'destination-out' : 'source-over'; g.drawImage(m, 0, 0); g.restore();
     });
     if (!st.erase && !st.mk) this.addRecent(st.color);
+  },
+  fxStart(p, e) {
+    const d = this.doc, o = this.opt(), l = this.target(), W = d.w, H = d.h;
+    const img = l.c.getContext('2d').getImageData(0, 0, W, H);
+    const sel = d.sel ? d.sel.getContext('2d').getImageData(0, 0, W, H).data : null;
+    this.stroke = { fx: this.tool, l, img, orig: new Uint8ClampedArray(img.data), sel, str: clamp(o.fxStr ?? 0.5, 0.05, 1), hard: o.hard, size: o.size, last: null, carry: 0, load: null, dirty: null, box: [Infinity, Infinity, -Infinity, -Infinity] };
+    this.fxTo(p, e);
+  },
+  fxTo(p, e) {
+    const st = this.stroke;
+    const pr = e && e.pointerType === 'pen' && e.pressure > 0 ? 0.25 + 0.75 * e.pressure : 1;
+    const r = Math.max(1, st.size / 2 * pr), step = Math.max(1, r * (st.fx === 'blur' ? 0.25 : 0.12));
+    if (!st.last) this.fxDab(st, p.x, p.y, r);
+    else {
+      const dx = p.x - st.last.x, dy = p.y - st.last.y, dist = Math.hypot(dx, dy);
+      let t = st.carry || step;
+      while (t <= dist) { this.fxDab(st, st.last.x + dx * t / dist, st.last.y + dy * t / dist, r); t += step; }
+      st.carry = t - dist;
+    }
+    st.last = p;
+    const b = st.dirty; if (b) { st.l.c.getContext('2d').putImageData(st.img, 0, 0, b[0], b[1], b[2] - b[0], b[3] - b[1]); st.dirty = null; }
+    this.draw();
+  },
+  fxDab(st, cx, cy, r) {
+    const W = st.img.width, H = st.img.height, D = st.img.data, S = st.sel;
+    const x1 = Math.max(0, Math.floor(cx - r)), y1 = Math.max(0, Math.floor(cy - r)), x2 = Math.min(W, Math.ceil(cx + r)), y2 = Math.min(H, Math.ceil(cy + r));
+    const w = x2 - x1, h = y2 - y1; if (w <= 0 || h <= 0) { st.load = null; return; }
+    const hard = Math.min(st.hard, 0.95), wt = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dd = Math.hypot(x1 + x + 0.5 - cx, y1 + y + 0.5 - cy) / r; let k = dd >= 1 ? 0 : dd <= hard ? 1 : 1 - (dd - hard) / (1 - hard);
+      if (k && S) k *= S[((y1 + y) * W + x1 + x) * 4 + 3] / 255; wt[y * w + x] = k * k * (3 - 2 * k);
+    }
+    const pm = (x0, y0, ww, hh) => { const o = new Float32Array(ww * hh * 4); for (let y = 0; y < hh; y++) for (let x = 0; x < ww; x++) { const i = ((y0 + y) * W + x0 + x) * 4, j = (y * ww + x) * 4, a = D[i + 3] / 255; o[j] = D[i] * a; o[j + 1] = D[i + 1] * a; o[j + 2] = D[i + 2] * a; o[j + 3] = D[i + 3]; } return o; };
+    const put = (src) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = wt[y * w + x]; if (!k) continue; const j = (y * w + x) * 4, i = ((y1 + y) * W + x1 + x) * 4, a = src[j + 3]; D[i + 3] = a; if (a > 0.5) { D[i] = src[j] * 255 / a; D[i + 1] = src[j + 1] * 255 / a; D[i + 2] = src[j + 2] * 255 / a; } } };
+    const cur = pm(x1, y1, w, h);
+    if (st.fx === 'blur') {
+      const kb = Math.max(1, Math.round(r / 5)), mx1 = Math.max(0, x1 - kb * 2), my1 = Math.max(0, y1 - kb * 2), mx2 = Math.min(W, x2 + kb * 2), my2 = Math.min(H, y2 + kb * 2);
+      const ww = mx2 - mx1, hh = my2 - my1; let a = pm(mx1, my1, ww, hh), b = new Float32Array(a.length);
+      const pass = (src, dst, horiz) => {
+        const n = horiz ? ww : hh, m = horiz ? hh : ww;
+        for (let q = 0; q < m; q++) { let s0 = 0, s1 = 0, s2 = 0, s3 = 0, cnt = 0; const at = t => ((horiz ? q * ww + t : t * ww + q) * 4);
+          for (let t = 0; t < Math.min(n, kb); t++) { const i = at(t); s0 += src[i]; s1 += src[i + 1]; s2 += src[i + 2]; s3 += src[i + 3]; cnt++; }
+          for (let t = 0; t < n; t++) {
+            if (t + kb < n) { const i = at(t + kb); s0 += src[i]; s1 += src[i + 1]; s2 += src[i + 2]; s3 += src[i + 3]; cnt++; }
+            if (t - kb - 1 >= 0) { const i = at(t - kb - 1); s0 -= src[i]; s1 -= src[i + 1]; s2 -= src[i + 2]; s3 -= src[i + 3]; cnt--; }
+            const o = at(t); dst[o] = s0 / cnt; dst[o + 1] = s1 / cnt; dst[o + 2] = s2 / cnt; dst[o + 3] = s3 / cnt;
+          } }
+      };
+      pass(a, b, true); pass(b, a, false); pass(a, b, true); pass(b, a, false);
+      const f = st.str * 0.6;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = wt[y * w + x] * f; if (!k) continue; const j = (y * w + x) * 4, i = ((y1 - my1 + y) * ww + x1 - mx1 + x) * 4; for (let c = 0; c < 4; c++) cur[j + c] += (a[i + c] - cur[j + c]) * k; }
+    } else {
+      const L = st.load, keep = Math.pow(0.3 + st.str * 0.68, 0.12), mix = Math.min(1, 0.4 + 0.6 * st.str);
+      if (L && L.w === w && L.h === h) {
+        const pick = new Float32Array(cur);
+        for (let i = 0; i < w * h; i++) { const k = wt[i] * mix; if (!k) continue; const j = i * 4; for (let c = 0; c < 4; c++) cur[j + c] += (L.d[j + c] - cur[j + c]) * k; }
+        for (let i = 0; i < w * h * 4; i++) L.d[i] = L.d[i] * keep + pick[i] * (1 - keep);
+      } else st.load = { w, h, d: new Float32Array(cur) };
+    }
+    put(cur);
+    const B = st.box; B[0] = Math.min(B[0], x1); B[1] = Math.min(B[1], y1); B[2] = Math.max(B[2], x2); B[3] = Math.max(B[3], y2);
+    const dr = st.dirty || [x1, y1, x2, y2]; st.dirty = [Math.min(dr[0], x1), Math.min(dr[1], y1), Math.max(dr[2], x2), Math.max(dr[3], y2)];
+  },
+  fxEnd(st) {
+    const [x1, y1, x2, y2] = st.box, w = x2 - x1, h = y2 - y1, g = st.l.c.getContext('2d');
+    const after = g.getImageData(x1, y1, w, h), before = new ImageData(w, h);
+    for (let y = 0; y < h; y++) before.data.set(st.orig.subarray(((y1 + y) * st.img.width + x1) * 4, ((y1 + y) * st.img.width + x2) * 4), y * w * 4);
+    g.putImageData(before, x1, y1);
+    this.tx(st.fx === 'blur' ? 'Blur' : 'Smudge', () => { this.touch(st.l, x1, y1, w, h); g.putImageData(after, x1, y1); });
   },
   fillAt(p) {
     const d = this.doc, o = this.opt(); const x = Math.floor(p.x), y = Math.floor(p.y);
@@ -6640,10 +6714,18 @@ const Paint = {
     });
     this.afterSize(sz);
   },
-  selOverlay() {
-    const s = this.doc.sel; if (this._ov && this._ov.src === s) return this._ov.c;
-    const c = cloneCanvas(s); const g = c.getContext('2d'); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#4daafc'; g.fillRect(0, 0, c.width, c.height);
-    this._ov = { src: s, c }; return c;
+  selPath() {
+    const s = this.doc.sel; if (this._ov && this._ov.src === s) return this._ov;
+    const w = s.width, h = s.height, a = s.getContext('2d').getImageData(0, 0, w, h).data;
+    const m = new Uint8Array(w * h); for (let i = 0; i < m.length; i++) m[i] = a[i * 4 + 3] > 127 ? 1 : 0;
+    const p = new Path2D(); let n = 0;
+    for (let y = 0; y <= h; y++) { let x0 = -1; for (let x = 0; x <= w; x++) {
+      const e = x < w && (y > 0 ? m[(y - 1) * w + x] : 0) !== (y < h ? m[y * w + x] : 0);
+      if (e && x0 < 0) x0 = x; else if (!e && x0 >= 0) { p.moveTo(x0, y); p.lineTo(x, y); n++; x0 = -1; } } }
+    for (let x = 0; x <= w; x++) { let y0 = -1; for (let y = 0; y <= h; y++) {
+      const e = y < h && (x > 0 ? m[y * w + x - 1] : 0) !== (x < w ? m[y * w + x] : 0);
+      if (e && y0 < 0) y0 = y; else if (!e && y0 >= 0) { p.moveTo(x, y0); p.lineTo(x, y); n++; y0 = -1; } } }
+    this._ov = { src: s, p, n }; return this._ov;
   },
   adj: null,
   async adjOpen() {
@@ -6795,7 +6877,7 @@ const Paint = {
   },
   toolDown(p, e) {
     const t = this.tool;
-    if (t === 'brush' || t === 'eraser') { const l = this.target(); if (l === this.doc.mask) l.vis = true; if (!l.vis) return toast('This layer is hidden: show it first', 'err'); this.strokeStart(p, e); }
+    if (this.brushy(t)) { const l = this.target(); if (l === this.doc.mask) l.vis = true; if (!l.vis) return toast('This layer is hidden: show it first', 'err'); this.strokeStart(p, e); }
     else if (t === 'lasso') this.lasso = [p];
     else if (t === 'rect') this.rsel = { a: p, b: p };
     else if (t === 'move') { if (!this.float && !this.startMove()) return; this.drag = { p, cx: this.float.cx, cy: this.float.cy }; }
@@ -6811,7 +6893,7 @@ const Paint = {
   },
   toolUp(p, e, moved) {
     const t = this.tool, d = this.doc;
-    if (t === 'brush' || t === 'eraser') return this.strokeEnd();
+    if (this.brushy(t)) return this.strokeEnd();
     if (t === 'lasso') { const pts = this.lasso; this.lasso = null; if (pts && pts.length >= 3 && moved) this.applySel(this.pathMask(pts), 'Lasso'); else if (!moved && d.sel && this.opt().selMode === 'new') this.deselect(); else this.draw(); return; }
     if (t === 'rect') {
       const r = this.rsel; this.rsel = null;
@@ -6839,7 +6921,7 @@ const Paint = {
   checker(g) { if (this._chk && this._chk.g === g) return this._chk.p; const c = mkCanvas(16, 16); const x = c.getContext('2d'); x.fillStyle = '#3a3a3d'; x.fillRect(0, 0, 16, 16); x.fillStyle = '#2b2b2e'; x.fillRect(0, 0, 8, 8); x.fillRect(8, 8, 8, 8); const p = g.createPattern(c, 'repeat'); this._chk = { g, p }; return p; },
   layerView(l) {
     const st = this.stroke;
-    if (st && st.l === l) {
+    if (st && st.l === l && !st.fx) {
       const p = this.scratch(1); const g = p.getContext('2d');
       g.globalCompositeOperation = 'copy'; g.globalAlpha = 1; g.drawImage(l.c, 0, 0);
       g.globalCompositeOperation = st.erase ? 'destination-out' : 'source-over'; g.globalAlpha = st.alpha; g.drawImage(this.maskedStroke(st), 0, 0);
@@ -6893,7 +6975,12 @@ const Paint = {
     }
     if (!this.adj && d.mask && (d.mask.vis || this.maskMode)) { g.globalAlpha = 0.5; g.drawImage(this.layerView(d.mask), 0, 0); if (this.float && this.float.l === d.mask) this.drawFloat(g); }
     g.globalAlpha = 1;
-    if (d.sel && !this.adj) { g.globalAlpha = 0.3; g.drawImage(this.selOverlay(), 0, 0); g.globalAlpha = 1; }
+    if (d.sel && !this.adj) {
+      const o = this.selPath(), lw = 1.25 / z, dash = 4 / z, moving = o.n < 40000;
+      g.lineWidth = lw; g.setLineDash([]); g.strokeStyle = 'rgba(255,255,255,.9)'; g.stroke(o.p);
+      g.setLineDash([dash, dash]); g.lineDashOffset = moving ? -((performance.now() / 70) % 8) * dash / 4 : 0; g.strokeStyle = '#000'; g.stroke(o.p); g.setLineDash([]); g.lineDashOffset = 0;
+      if (moving) { clearTimeout(this._antT); this._antT = setTimeout(() => { if (this.doc && this.doc.sel && this.cv && this.cv.isConnected && document.visibilityState === 'visible') this.render(); }, 140); }
+    }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const S = p => [x + p.x * z, y + p.y * z];
     g.lineWidth = 1.5; g.strokeStyle = '#4daafc'; g.fillStyle = '#4daafc';
@@ -6909,12 +6996,12 @@ const Paint = {
       const f = this.float; g.save(); g.translate(x + f.cx * z, y + f.cy * z); g.rotate(f.r * Math.PI / 180);
       const w = f.src.width * f.s * z, h = f.src.height * f.s * z; g.setLineDash([6, 4]); g.strokeRect(-w / 2, -h / 2, w, h); g.setLineDash([]); g.restore();
     }
-    if (this.hover && !this.adj && (this.tool === 'brush' || this.tool === 'eraser')) { g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1; g.beginPath(); g.arc(this.hover.sx, this.hover.sy, Math.max(1, this.opt().size / 2 * z), 0, Math.PI * 2); g.stroke(); }
+    if (this.hover && !this.adj && this.brushy()) { g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1; g.beginPath(); g.arc(this.hover.sx, this.hover.sy, Math.max(1, this.opt().size / 2 * z), 0, Math.PI * 2); g.stroke(); }
     if (this.sizeHold || Date.now() < (this.sizeUntil || 0)) this.drawSize(g, cv.clientWidth / 2, cv.clientHeight / 2, z);
     if (this.pick) this.drawPick(g, x + this.pick.p.x * z, y + this.pick.p.y * z, cv.clientWidth);
   },
   drawSize(g, cx, cy, z) {
-    const o = this.opt(); const r = Math.max(0.5, o.size / 2 * z); const erase = this.tool === 'eraser';
+    const o = this.opt(); const r = Math.max(0.5, o.size / 2 * z); const erase = this.tool !== 'brush';
     const col = erase ? '#ffffff' : o.color;
     g.save(); g.globalAlpha = erase ? 0.35 : Math.max(0.25, o.alpha);
     this.dab(g, cx, cy, r, col, o.hard); g.globalAlpha = 1;
@@ -6959,7 +7046,7 @@ const Paint = {
     });
     cv.addEventListener('pointermove', e => {
       const s = local(e);
-      if (e.pointerType === 'mouse') { this.hover = s; if (!pts.size && (this.tool === 'brush' || this.tool === 'eraser' || this.poly)) this.draw(); }
+      if (e.pointerType === 'mouse') { this.hover = s; if (!pts.size && (this.brushy() || this.poly)) this.draw(); }
       if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, s);
       if (mode === 'pinch') {
         if (pts.size < 2) return;
@@ -7125,7 +7212,7 @@ async function paintCopy(btn, withMask = Paint.maskHas()) {
 }
 const PAINT_KEYS = [
   ['Moving around', [['Space + drag', 'Pan'], ['Middle-drag', 'Pan'], ['Wheel', 'Zoom at the pointer'], ['+  /  −', 'Zoom in / out'], ['0', 'Fit to screen'], ['1', '100% (actual pixels)'], ['Arrows', 'Pan (Shift: further)']]],
-  ['Tools', [['B', 'Brush'], ['E', 'Eraser'], ['G', 'Fill'], ['I', 'Pick colour'], ['Hold D  /  Hold Alt', 'Pick colour while held (click to sample), back to your tool on release'], ['M', 'Box select'], ['L', 'Lasso'], ['P', 'Polygon select'], ['W', 'Magic wand'], ['V', 'Move & resize'], ['H', 'Pan tool']]],
+  ['Tools', [['B', 'Brush'], ['E', 'Eraser'], ['R', 'Blur'], ['S', 'Smudge'], ['G', 'Fill'], ['I', 'Pick colour'], ['Hold D  /  Hold Alt', 'Pick colour while held (click to sample), back to your tool on release'], ['M', 'Box select'], ['L', 'Lasso'], ['P', 'Polygon select'], ['W', 'Magic wand'], ['V', 'Move & resize'], ['H', 'Pan tool']]],
   ['Brush', [['[  /  ]', 'Smaller / bigger'], ['Shift + [  /  ]', 'Softer / harder'], ['Shift + 1…9, 0', 'Opacity 10…90%, 100%']]],
   ['Selection & moving', [['Ctrl + A', 'Select all'], ['Ctrl + D', 'Deselect'], ['Ctrl + Shift + I', 'Invert the selection'], ['Delete', 'Delete what is selected'], ['Arrows', 'Nudge while moving (Shift: 10 px)'], ['Enter', 'Done (move) / close the polygon'], ['Esc', 'Cancel']]],
   ['Mask', [['Q', 'Edit the inpaint mask on / off'], ['Shift + Q', 'Show / hide the mask']]],
@@ -7191,7 +7278,7 @@ const TabLink = {
   },
 };
 window.addEventListener('message', e => { TabLink.onMessage(e).catch(er => toast(er.message, 'err')); });
-const PAINT_ICON = { brush: 'brush', eraser: 'eraser', fill: 'bucket', picker: 'pipette', rect: 'rectsel', lasso: 'lasso', poly: 'polysel', wand: 'wand', move: 'drag', hand: 'hand' };
+const PAINT_ICON = { brush: 'brush', eraser: 'eraser', blur: 'droplet', smudge: 'smudge', fill: 'bucket', picker: 'pipette', rect: 'rectsel', lasso: 'lasso', poly: 'polysel', wand: 'wand', move: 'drag', hand: 'hand' };
 SCREENS.paint = {
   title() { const d = Paint.doc; return { t1: 'Image editor', t2: d ? `${d.name} · ${d.w}×${d.h}` : 'Paste or open a picture' }; },
   context() { const d = Paint.doc; return d ? `Image editor: "${d.name}" ${d.w}×${d.h}, ${d.layers.length} layer(s)` : 'Image editor (nothing open)'; },
@@ -7267,6 +7354,7 @@ SCREENS.paint = {
         opts.append(maskBtn());
         if (d.sel && t !== 'move') opts.append(h('button', { class: 'small primary', onclick: () => Paint.selToMask(true) }, icon('plus', { cls: 'sm' }), 'Add to mask'), h('button', { class: 'small', onclick: () => Paint.selToMask(false) }, 'Remove'), h('button', { class: 'small ghost icon', 'aria-label': 'Deselect', onclick: () => Paint.deselect() }, icon('x', { cls: 'sm' })));
         if (t === 'brush' || t === 'eraser') opts.append(rng('Size', 1, 300, 1, o.size, v => v + 'px', optSet('size'), true), rng('Hardness', 0, 1, 0.05, o.hard, v => Math.round(v * 100) + '%', optSet('hard'), true));
+        else if (t === 'blur' || t === 'smudge') opts.append(rng('Size', 1, 300, 1, o.size, v => v + 'px', optSet('size'), true), rng('Strength', 0.05, 1, 0.05, o.fxStr ?? 0.5, v => Math.round(v * 100) + '%', optSet('fxStr'), true), rng('Hardness', 0, 1, 0.05, o.hard, v => Math.round(v * 100) + '%', optSet('hard'), true));
         else if (t === 'fill') opts.append(rng('Tolerance', 0, 255, 1, o.tol, v => String(v), optSet('tol')), toggle('Connected', 'contig'), note('Fills the mask where the picture has this colour'));
         else if (t === 'move') { if (Paint.float) opts.append(h('button', { class: 'small', onclick: () => Paint.cancelFloat() }, 'Cancel'), h('button', { class: 'small primary', onclick: () => Paint.commitFloat() }, icon('check', { cls: 'sm' }), 'Done')); else opts.append(note('Drag to move the mask')); }
         else if (!d.sel) opts.append(note(t === 'wand' || t === 'rect' || t === 'lasso' || t === 'poly' ? 'Select an area, then Add to mask' : 'Brush paints the mask, eraser removes it'));
@@ -7277,6 +7365,7 @@ SCREENS.paint = {
       if (t === 'brush' || t === 'eraser') opts.append(t === 'brush' ? colorPick() : null,
         rng('Size', 1, 300, 1, o.size, v => v + 'px', optSet('size'), true), rng('Opacity', 0.05, 1, 0.05, o.alpha, v => Math.round(v * 100) + '%', optSet('alpha'), true),
         rng('Hardness', 0, 1, 0.05, o.hard, v => Math.round(v * 100) + '%', optSet('hard'), true));
+      else if (t === 'blur' || t === 'smudge') opts.append(rng('Size', 1, 300, 1, o.size, v => v + 'px', optSet('size'), true), rng('Strength', 0.05, 1, 0.05, o.fxStr ?? 0.5, v => Math.round(v * 100) + '%', optSet('fxStr'), true), rng('Hardness', 0, 1, 0.05, o.hard, v => Math.round(v * 100) + '%', optSet('hard'), true));
       else if (t === 'fill') opts.append(colorPick(), rng('Tolerance', 0, 255, 1, o.tol, v => String(v), optSet('tol')), rng('Opacity', 0.05, 1, 0.05, o.alpha, v => Math.round(v * 100) + '%', optSet('alpha')), toggle('Connected', 'contig'), toggle('All layers', 'all'));
       else if (t === 'wand') opts.append(modeSeg(), rng('Tolerance', 0, 255, 1, o.tol, v => String(v), optSet('tol')), toggle('Connected', 'contig'), toggle('All layers', 'all'));
       else if (t === 'rect' || t === 'lasso') opts.append(modeSeg(), note(t === 'rect' ? 'Drag a box' : 'Draw around the area'));
@@ -7404,7 +7493,7 @@ SCREENS.paint = {
     const back = () => { if (document.visibilityState === 'visible') Paint.heal('visible'); };
     document.addEventListener('visibilitychange', back); window.addEventListener('pageshow', back);
     const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
-    const cursor = () => { const t = Paint.tool; cv.style.cursor = Paint.space || t === 'hand' ? 'grab' : (t === 'brush' || t === 'eraser') && !Paint.adj ? 'none' : 'crosshair'; };
+    const cursor = () => { const t = Paint.tool; cv.style.cursor = Paint.space || t === 'hand' ? 'grab' : Paint.brushy(t) && !Paint.adj ? 'none' : 'crosshair'; };
     const zoomBy = f => { const r = cv.getBoundingClientRect(); Paint.zoomAt(r.width / 2, r.height / 2, f); };
     let holdKey = null;
     const holdStart = (name, e) => { if (holdKey || e.repeat || !['brush', 'fill', 'eraser'].includes(Paint.tool) || Paint.stroke) return false; e.preventDefault(); holdKey = name; Paint.holdPick = true; Paint.setTool('picker'); cursor(); return true; };
