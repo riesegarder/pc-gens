@@ -391,7 +391,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.17.2: the assistant stays in the chat after placing a pose figure">
+<meta name="publish-note" content="v0.18.0: the assistant can paint strokes, shapes and the mask in the image edito">
 </head>
 <body>
 <div id="app">
@@ -413,7 +413,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.17.2';
+const APP_VERSION = '0.18.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -8347,14 +8347,25 @@ defTool({ name: 'editor.open', toolset: 'image', category: 'write', summary: 'Op
   } });
 defTool({ name: 'editor.save', toolset: 'image', category: 'write', summary: 'Save the image editor\'s picture (all visible layers) to Studio images.',
   args: [], describe: () => '', async run() { await edDoc(); const n = await Paint.saveToStudio(); return { summary: 'Saved as ' + P(n.id), open: n.id }; } });
-defTool({ name: 'editor.look', toolset: 'image', category: 'generate', summary: 'Look at the picture in the image editor and answer a question about it (or describe it). with_mask=true shows the inpaint mask in red, to talk about what is being redrawn.',
-  args: [{ n: 'question', t: 'string' }, { n: 'with_mask', t: 'boolean' }], describe: a => trunc(a.question || 'describe', 50),
+defTool({ name: 'editor.look', toolset: 'image', category: 'generate', summary: 'Look at the picture in the image editor and answer a question about it (or describe it). with_mask=true shows the inpaint mask in red, to talk about what is being redrawn. grid=true draws a labelled grid every 10% of the width / height: ask where things are, then paint or select with units="%".',
+  args: [{ n: 'question', t: 'string' }, { n: 'with_mask', t: 'boolean' }, { n: 'grid', t: 'boolean' }], describe: a => trunc(a.question || 'describe', 50),
   async run(a) {
     const d = await edDoc(); Paint.commitFloat();
     const c = Paint.flatten();
     if (a.with_mask && Paint.maskHas()) { const t = mkCanvas(d.w, d.h); const g = t.getContext('2d'); g.drawImage(d.mask.c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#ff2020'; g.fillRect(0, 0, d.w, d.h); const cg = c.getContext('2d'); cg.globalAlpha = 0.55; cg.drawImage(t, 0, 0); cg.globalAlpha = 1; }
+    if (a.grid) {
+      const g = c.getContext('2d'), fs = Math.max(11, Math.round(Math.min(d.w, d.h) / 45));
+      g.save(); g.lineWidth = Math.max(1, Math.round(fs / 10)); g.font = `bold ${fs}px sans-serif`; g.textBaseline = 'top';
+      for (let i = 1; i < 10; i++) {
+        const x = Math.round(d.w * i / 10), y = Math.round(d.h * i / 10);
+        g.strokeStyle = 'rgba(0,0,0,0.55)'; g.beginPath(); g.moveTo(x + 1, 0); g.lineTo(x + 1, d.h); g.moveTo(0, y + 1); g.lineTo(d.w, y + 1); g.stroke();
+        g.strokeStyle = 'rgba(0,255,255,0.8)'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, d.h); g.moveTo(0, y); g.lineTo(d.w, y); g.stroke();
+        for (const [t, tx, ty] of [[String(i * 10), x + 3, 3], [String(i * 10), 3, y + 3]]) { g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(tx - 2, ty - 1, g.measureText(t).width + 4, fs + 2); g.fillStyle = '#0ff'; g.fillText(t, tx, ty); }
+      }
+      g.restore();
+    }
     const blob = await reencode(await canvasBlob(c), 1536);
-    const r = await LLM.run({ instruction: ['Here is the picture the user is working on' + (a.with_mask && Paint.maskHas() ? ' (the red area is the inpaint mask: the part that will be redrawn)' : '') + ':\n', blob, `\n\n${a.question ? 'Answer this about it: ' + a.question : 'Describe it: subject, composition, colours, lighting, style, and what looks unfinished.'}\nAnswer plainly.`] });
+    const r = await LLM.run({ instruction: ['Here is the picture the user is working on' + (a.with_mask && Paint.maskHas() ? ' (the red area is the inpaint mask: the part that will be redrawn)' : '') + (a.grid ? '. Cyan grid lines are drawn every 10% of the width and height, labelled 10..90 along the top (x %) and the left (y %); give positions as x %, y % from the top-left' : '') + ':\n', blob, `\n\n${a.question ? 'Answer this about it: ' + a.question : 'Describe it: subject, composition, colours, lighting, style, and what looks unfinished.'}\nAnswer plainly.`] });
     if (r.stopReason === 'error' || !String(r.text || '').trim()) throw new Error('The AI could not read the picture. Try again.');
     return { summary: String(r.text).trim() };
   } });
@@ -8466,6 +8477,126 @@ defTool({ name: 'editor.layer', toolset: 'image', category: 'write', summary: 'C
     }
     Paint.emit('ui'); Paint.draw(); Paint.autosave();
     return { summary: edStatus() };
+  } });
+
+Paint.group = async function (label, fn) {
+  const before = new Set(this.undoStack);
+  try { return await fn(); } finally {
+    const fresh = this.undoStack.filter(e => !before.has(e));
+    if (fresh.length > 1) {
+      this.undoStack = this.undoStack.filter(e => before.has(e));
+      const sel0 = fresh.find(e => e.sel), sel1 = [...fresh].reverse().find(e => e.sel);
+      this.undoStack.push({ label, s0: fresh[0].s0, s1: fresh[fresh.length - 1].s1, pix: fresh.flatMap(e => e.pix), sel: sel0 ? { before: sel0.sel.before, after: sel1.sel.after } : null, bytes: fresh.reduce((t, e) => t + e.bytes, 0) });
+      this.emit('change');
+    } else if (fresh.length === 1) fresh[0].label = label;
+  }
+};
+function edShapes(raw, units) {
+  let list = raw; if (typeof list === 'string') { try { list = JSON.parse(list); } catch (e) { throw new Error('strokes must be JSON, e.g. [[[100,200],[160,240],[220,230]], {"rect":[50,50,200,120],"fill":true}]'); } }
+  if (!Array.isArray(list)) list = [list];
+  if (list.length && typeof list[0][0] === 'number' && Array.isArray(list[0]) && list[0].length <= 3 && list.every(p => Array.isArray(p) && typeof p[0] === 'number')) list = [list];
+  const d = Paint.doc, pc = units === '%', X = v => pc ? v * d.w / 100 : v, Y = v => pc ? v * d.h / 100 : v;
+  const num = (v, what) => { const x = Number(v); if (!isFinite(x)) throw new Error(`${what}: numbers expected.`); return x; };
+  const pt = (p, what) => { if (!Array.isArray(p) || p.length < 2) throw new Error(`${what}: a point is [x, y] or [x, y, pressure].`); return { x: X(num(p[0], what)), y: Y(num(p[1], what)), p: p[2] == null ? null : clamp(num(p[2], what), 0, 1) }; };
+  const ring = (cx, cy, rx, ry) => Array.from({ length: 73 }, (_, i) => ({ x: cx + rx * Math.cos(i / 72 * 2 * Math.PI), y: cy + ry * Math.sin(i / 72 * 2 * Math.PI), p: null }));
+  if (list.length > 200) throw new Error('Up to 200 strokes / shapes per call.');
+  return list.map((s, i) => {
+    const what = `stroke ${i + 1}`;
+    if (Array.isArray(s)) { if (!s.length) throw new Error(`${what} is empty.`); if (s.length > 2000) throw new Error(`${what}: up to 2000 points.`); return { kind: 'path', pts: s.map(p => pt(p, what)), smooth: true }; }
+    if (!s || typeof s !== 'object') throw new Error(`${what}: a list of points or a shape object.`);
+    const o = { fill: !!s.fill, smooth: s.smooth !== false, color: s.color, size: s.size, opacity: s.opacity };
+    if (s.points) return { ...o, kind: 'path', pts: s.points.map(p => pt(p, what)), smooth: s.smooth !== false };
+    if (s.dot) return { ...o, kind: 'path', pts: [pt(s.dot, what)] };
+    if (s.line) { const a = s.line.map(Number); return { ...o, kind: 'path', pts: [pt([a[0], a[1]], what), pt([a[2], a[3]], what)], smooth: false }; }
+    if (s.rect) { const [x, y, w, hh] = s.rect.map(v => num(v, what)); const q = [[x, y], [x + w, y], [x + w, y + hh], [x, y + hh], [x, y]].map(p => pt(p, what)); return { ...o, kind: 'path', pts: q, closed: true, smooth: false }; }
+    if (s.ellipse) { const [cx, cy, rx, ry = rx] = s.ellipse.map(v => num(v, what)); return { ...o, kind: 'path', pts: ring(X(cx), Y(cy), X(rx), Y(ry)), closed: true, smooth: false }; }
+    if (s.polygon) { const q = s.polygon.map(p => pt(p, what)); if (q.length < 3) throw new Error(`${what}: a polygon needs 3+ points.`); return { ...o, kind: 'path', pts: [...q, q[0]], closed: true, smooth: false }; }
+    throw new Error(`${what}: use a list of points, or {"line"}, {"rect"}, {"ellipse"}, {"polygon"}, {"dot"}, {"points"}.`);
+  });
+}
+function edSmooth(pts) {
+  if (pts.length < 3) return pts; const out = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    const n = Math.max(2, Math.ceil(Math.hypot(p2.x - p1.x, p2.y - p1.y) / 4));
+    for (let k = 0; k < n; k++) {
+      const t = k / n, t2 = t * t, t3 = t2 * t, f = (a, b, c, e) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - e) * t2 + (-a + 3 * b - 3 * c + e) * t3);
+      out.push({ x: f(p0.x, p1.x, p2.x, p3.x), y: f(p0.y, p1.y, p2.y, p3.y), p: p1.p == null ? null : p1.p + ((p2.p ?? p1.p) - p1.p) * t });
+    }
+  }
+  out.push(pts[pts.length - 1]); return out;
+}
+defTool({ name: 'editor.paint', toolset: 'image', category: 'write', summary: 'Paint on the picture in the image editor with its own brushes: tool = brush | eraser | blur | smudge. strokes = JSON list; each item is a freehand stroke (a list of points [x, y] or [x, y, pressure 0..1], drawn as a smooth curve), or a shape: {"line":[x1,y1,x2,y2]}, {"rect":[x,y,w,h]}, {"ellipse":[cx,cy,rx,ry]}, {"polygon":[[x,y],...]}, {"dot":[x,y]}; shapes take "fill": true (brush / eraser) and their own "color", "size", "opacity". Coordinates in pixels (editor.status gives the size) or units="%" (0-100 of width / height). on = the active layer (default) | a layer name / number | "mask" (paints the inpaint mask: eraser takes it away) | "new" (a new layer, name = its name). color #hex, size px, opacity / hardness / strength 0..100. Stays inside the selection if there is one. The whole call is one undo step. Use editor.look with grid=true first to find where things are.',
+  args: [{ n: 'strokes', t: 'json', req: true }, { n: 'tool', t: 'string' }, { n: 'color', t: 'string' }, { n: 'size', t: 'number' }, { n: 'opacity', t: 'number' }, { n: 'hardness', t: 'number' }, { n: 'strength', t: 'number' }, { n: 'on', t: 'string' }, { n: 'name', t: 'string' }, { n: 'units', t: 'string' }],
+  describe: a => [a.tool || 'brush', a.color, a.size && a.size + 'px', a.on && 'on ' + a.on].filter(Boolean).join(' '),
+  async run(a) {
+    const d = await edDoc(); if (Paint.adj) throw new Error('The user has the Adjust colours panel open: they apply or cancel it first.');
+    if (Paint.stroke) throw new Error('The user is drawing right now: try again in a moment.');
+    const tool = String(a.tool || 'brush').toLowerCase(); if (!Paint.brushy(tool)) throw new Error('tool = brush, eraser, blur or smudge.');
+    const units = /%|percent/i.test(a.units || '') ? '%' : 'px';
+    const shapes = edShapes(a.strokes, units);
+    let color = null; if (a.color) { color = String(a.color).trim(); if (/^#?[0-9a-f]{3}$/i.test(color)) color = '#' + color.replace('#', '').split('').map(c => c + c).join(''); if (!/^#?[0-9a-f]{6}$/i.test(color)) throw new Error('color = #rrggbb'); if (color[0] !== '#') color = '#' + color; color = color.toLowerCase(); }
+    for (const s of shapes) if (s.color && !/^#[0-9a-f]{6}$/i.test(s.color)) throw new Error('A shape color must be #rrggbb.');
+    const on = String(a.on || '').trim(); const mask = /^(mask|inpaint( mask)?)$/i.test(on);
+    if (!mask && on && !/^new( layer)?$/i.test(on)) edLayerIndex(on);
+    Paint.commitFloat(); Paint.poly = null;
+    const o = Paint.opt(), saved = { ...o }, was = { tool: Paint.tool, mk: Paint.maskMode, active: d.active };
+    let n = 0, filled = 0;
+    await Paint.group(`Assistant: ${tool}`, async () => {
+      try {
+        if (/^new( layer)?$/i.test(on)) { if (d.layers.length >= PAINT_MAX_LAYERS) throw new Error(`Up to ${PAINT_MAX_LAYERS} layers: merge some first.`); Paint.addLayer(); if (a.name) Paint.layer().name = a.name.trim(); was.active = d.active; }
+        else if (on && !mask) { Paint.setActive(edLayerIndex(on)); was.active = d.active; }
+        Paint.maskMode = mask; Paint.tool = tool;
+        const l = Paint.target(); if (l === d.mask) l.vis = true; if (!l.vis) throw new Error(`The layer "${l.name}" is hidden: show it first (editor.layer).`);
+        Object.assign(o, { penSize: true, penAlpha: false, penMin: 0.15, penTilt: false });
+        if (color) o.color = color; if (a.size != null) o.size = clamp(a.size, 1, 1000);
+        if (a.opacity != null) o.alpha = clamp(a.opacity, 1, 100) / 100; if (a.hardness != null) o.hard = clamp(a.hardness, 0, 100) / 100; if (a.strength != null) o.fxStr = clamp(a.strength, 5, 100) / 100;
+        const base = { color: o.color, size: o.size, alpha: o.alpha };
+        for (const s of shapes) {
+          o.color = s.color ? s.color.toLowerCase() : base.color; o.size = s.size != null ? clamp(s.size, 1, 1000) : base.size; o.alpha = s.opacity != null ? clamp(s.opacity, 1, 100) / 100 : base.alpha;
+          if (s.fill) {
+            if (tool !== 'brush' && tool !== 'eraser') throw new Error('fill works with the brush or the eraser.');
+            const m = Paint.pathMask(s.pts); if (d.sel) { const g = m.getContext('2d'); g.globalCompositeOperation = 'destination-in'; g.drawImage(d.sel, 0, 0); }
+            const b = Paint.bounds(m); if (!b) continue;
+            const erase = tool === 'eraser', col = mask ? PAINT_MASK : o.color, al = mask ? 1 : o.alpha;
+            const g = m.getContext('2d'); g.globalCompositeOperation = 'source-in'; g.fillStyle = erase ? '#000' : col; g.fillRect(0, 0, d.w, d.h);
+            Paint.tx('Fill', () => { Paint.touch(l, b.x, b.y, b.w, b.h); const lg = l.c.getContext('2d'); lg.save(); lg.globalAlpha = erase ? 1 : al; lg.globalCompositeOperation = erase ? 'destination-out' : 'source-over'; lg.drawImage(m, 0, 0); lg.restore(); });
+            filled++; continue;
+          }
+          const pts = s.smooth ? edSmooth(s.pts) : s.pts;
+          const ev = p => p.p == null ? null : { pointerType: 'pen', pressure: Math.max(0.01, p.p), tiltX: 0, tiltY: 0 };
+          Paint.strokeStart({ x: pts[0].x, y: pts[0].y }, ev(pts[0]));
+          for (const p of pts.slice(1)) Paint.strokeTo({ x: p.x, y: p.y }, ev(p));
+          Paint.strokeEnd(); n++;
+        }
+      } finally {
+        Paint.stroke = null; const keepColor = o.color;
+        Object.assign(o, saved); if (!mask && tool === 'brush' && keepColor !== saved.color) o.recent = [keepColor, ...o.recent.filter(c => c !== keepColor)].slice(0, 12);
+        Paint.tool = was.tool; Paint.maskMode = was.mk; saveSettings(); Paint.emit('tool'); Paint.emit('opt'); Paint.emit('ui'); Paint.draw();
+      }
+    });
+    const where = mask ? 'the inpaint mask' : `layer "${Paint.layer().name}"`;
+    return { summary: `${tool[0].toUpperCase() + tool.slice(1)}: ${n} stroke(s)${filled ? `, ${filled} filled shape(s)` : ''} on ${where}${d.sel ? ' (inside the selection)' : ''}. One undo step.\n${edStatus()}` };
+  } });
+defTool({ name: 'editor.select', toolset: 'image', category: 'write', summary: 'Select part of the image editor\'s picture (limits painting, colour changes and "layer from_selection"): shape = {"rect":[x,y,w,h]} | {"ellipse":[cx,cy,rx,ry]} | {"polygon":[[x,y],...]} | "all" | "none" | "invert"; mode = new (default) | add | subtract | intersect; units = px | "%". to_mask=true also adds the selection to the inpaint mask.',
+  args: [{ n: 'shape', t: 'json', req: true }, { n: 'mode', t: 'string' }, { n: 'units', t: 'string' }, { n: 'to_mask', t: 'boolean' }],
+  describe: a => (typeof a.shape === 'string' ? a.shape : Object.keys(a.shape || {})[0] || '') + (a.mode ? ' ' + a.mode : ''),
+  async run(a) {
+    const d = await edDoc(); Paint.commitFloat(); let sh = a.shape;
+    if (typeof sh === 'string' && /^\s*[[{]/.test(sh)) { try { sh = JSON.parse(sh); } catch (e) { throw new Error('shape must be JSON or all / none / invert.'); } }
+    if (typeof sh === 'string') {
+      const k = sh.trim().toLowerCase();
+      if (k === 'all') Paint.selectAll(); else if (k === 'none') Paint.deselect();
+      else if (k === 'invert') { if (!d.sel) throw new Error('Nothing selected to invert.'); const m = mkCanvas(d.w, d.h); const g = m.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, d.w, d.h); g.globalCompositeOperation = 'destination-out'; g.drawImage(d.sel, 0, 0); Paint.applySel(m, 'Invert selection', 'new'); }
+      else throw new Error('shape = {"rect"}, {"ellipse"}, {"polygon"}, all, none or invert.');
+    } else {
+      const s = edShapes([sh], /%|percent/i.test(a.units || '') ? '%' : 'px')[0];
+      const mode = { new: 'new', add: 'add', subtract: 'sub', sub: 'sub', intersect: 'and', and: 'and' }[String(a.mode || 'new').toLowerCase()]; if (!mode) throw new Error('mode = new, add, subtract or intersect.');
+      if (s.pts.length < 3) throw new Error('Select with a rect, ellipse or polygon.');
+      Paint.applySel(Paint.pathMask(s.pts), 'Select', mode);
+    }
+    if (a.to_mask) { if (!d.sel) throw new Error('Nothing selected.'); Paint.selToMask(true); }
+    Paint.emit('ui'); Paint.draw(); return { summary: edStatus() };
   } });
 
 SCREENS.comic = {
