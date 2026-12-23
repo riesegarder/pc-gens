@@ -391,7 +391,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.18.0: the assistant can paint strokes, shapes and the mask in the image edito">
+<meta name="publish-note" content="v0.19.0: the assistant can do everything in the editor, pose figure, tag prompts">
 </head>
 <body>
 <div id="app">
@@ -413,7 +413,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.18.0';
+const APP_VERSION = '0.19.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1035,6 +1035,11 @@ const Jobs = {
 const TOOLS = new Map();
 const defTool = t => TOOLS.set(t.name, t);
 function toolSig(t) { return `${t.name}(${t.args.map(a => a.req ? a.n : a.n + '?').join(', ')}) — ${t.summary}`; }
+const TOOL_BRIEF_MAX = 200;
+function toolBriefSig(t) {
+  const b = t.brief || (t.summary.length > TOOL_BRIEF_MAX ? (t.summary.match(/^.*?[.!?](\s|$)/) || [t.summary.slice(0, 200)])[0].trim() : null);
+  return b ? `${t.name}(${t.args.map(a => a.req ? a.n : a.n + '?').join(', ')}) — ${b} [more]` : toolSig(t);
+}
 const TOOL_ALIAS = { 'bible.list': 'library.list', 'bible.save': 'library.save', 'bible.expand': 'library.expand' };
 function findTool(name) {
   if (!name) return null;
@@ -1256,6 +1261,9 @@ function scopeTarget(scope, target, ctx) {
   throw new Error('scope must be "session", "project" or "profile".');
 }
 const instrKey = n => n.type === 'profile' || n.type === 'project' || n.type === 'session' ? 'instructions' : null;
+defTool({ name: 'tools.help', toolset: 'workspace', category: 'read', summary: 'The full instructions of one or more tools (names, comma-separated).',
+  args: [{ n: 'name', t: 'string', req: true }], describe: a => a.name,
+  run(a) { const out = String(a.name).split(/[\s,]+/).filter(Boolean).map(nm => { const t = findTool(nm); if (!t) throw new Error(`No tool "${nm}".`); return toolSig(t); }); return { summary: out.join('\n\n') }; } });
 defTool({ name: 'project.list', toolset: 'workspace', category: 'read', summary: 'List all projects.', args: [], describe: () => '',
   run() {
     const ps = FS.projects(); if (!ps.length) return { summary: 'No projects yet.' };
@@ -2711,6 +2719,13 @@ defTool({ name: 'image.update', toolset: 'image', category: 'write', summary: 'T
     return { summary: `Updated ${ns.length} image${ns.length === 1 ? '' : 's'}.`, data: { images: ns.map(n => n.id) } };
   } });
 
+defTool({ name: 'image.download', toolset: 'gallery', category: 'write', summary: 'Download Studio images to the user\'s device (up to 10).',
+  args: [{ n: 'images', t: 'array', req: true }], describe: a => (a.images || []).join(', '),
+  async run(a, ctx) {
+    const ns = a.images.map(r => resolveCtx(r, ctx, { type: 'image' })); if (ns.length > 10) throw new Error('Up to 10 at a time.');
+    for (const n of ns) { if (n.type !== 'image') throw new Error(`${P(n.id)} is not an image.`); await Images.download(n); await sleep(300); }
+    return { summary: 'Downloaded: ' + ns.map(n => P(n.id)).join(', ') };
+  } });
 defTool({ name: 'gallery.list', toolset: 'gallery', category: 'read', summary: 'List images in a folder or project (with tags, rating, prompt). Generation batches are skipped unless the folder is inside generations/ or "last".',
   args: [{ n: 'folder', t: 'string' }, { n: 'tag', t: 'string' }, { n: 'min_rating', t: 'number' }],
   describe: a => [a.folder || 'current project', a.tag && '#' + a.tag, a.min_rating && a.min_rating + '★+'].filter(Boolean).join(' '),
@@ -3572,11 +3587,12 @@ defTool({ name: 'tungsten.save_style', toolset: 'prompt', category: 'write', sum
     const st = await TgStyles.capture({ name: a.name, use, charId: ch ? ch.id : null });
     return { summary: 'Saved:\n' + TgStyles.describe(st) };
   } });
-defTool({ name: 'tungsten.edit_style', toolset: 'prompt', category: 'write', summary: 'Change a saved style: lora + weight (a LoRA already in the style; weight 0 keeps it at 0, remove_lora=true takes it out), steps, cfg, clip_skip, prompt, negative, prompts (true = plug the prompts in too), rename, use. To add a LoRA the user picks it in Tungsten and the style is updated from there.',
-  args: [{ n: 'style', t: 'string', req: true }, { n: 'lora', t: 'string' }, { n: 'weight', t: 'number' }, { n: 'remove_lora', t: 'boolean' }, { n: 'steps', t: 'number' }, { n: 'cfg', t: 'number' }, { n: 'clip_skip', t: 'number' }, { n: 'prompt', t: 'string' }, { n: 'negative', t: 'string' }, { n: 'prompts', t: 'boolean' }, { n: 'rename', t: 'string' }, { n: 'use', t: 'string' }],
+defTool({ name: 'tungsten.edit_style', toolset: 'prompt', category: 'write', summary: 'Change a saved style (delete=true removes it): lora + weight (a LoRA already in the style; weight 0 keeps it at 0, remove_lora=true takes it out), steps, cfg, clip_skip, prompt, negative, prompts (true = plug the prompts in too), rename, use. To add a LoRA the user picks it in Tungsten and the style is updated from there.',
+  args: [{ n: 'style', t: 'string', req: true }, { n: 'lora', t: 'string' }, { n: 'weight', t: 'number' }, { n: 'remove_lora', t: 'boolean' }, { n: 'steps', t: 'number' }, { n: 'cfg', t: 'number' }, { n: 'clip_skip', t: 'number' }, { n: 'prompt', t: 'string' }, { n: 'negative', t: 'string' }, { n: 'prompts', t: 'boolean' }, { n: 'rename', t: 'string' }, { n: 'use', t: 'string' }, { n: 'delete', t: 'boolean' }],
   describe: a => a.style + (a.lora ? ' ' + a.lora + (a.weight != null ? ' ' + a.weight : '') : ''),
   async run(a) {
     const st = TgStyles.must(a.style); const done = [];
+    if (a.delete) { const all = TgStyles.all(); all.splice(all.indexOf(st), 1); await TgStyles.save(); if (UI.view?.screen === 'tgstyles') UI.render(); return { summary: `Deleted the style "${st.name}".` }; }
     if (a.lora) {
       const k = normKey(a.lora); const i = (st.loras || []).findIndex(l => normKey(TgStyles.mvName(l.mv)).includes(k));
       if (i < 0) throw new Error(`"${st.name}" has no LoRA like "${a.lora}". It has: ${(st.loras || []).map(l => TgStyles.mvName(l.mv)).join(', ') || 'none'}.`);
@@ -3607,8 +3623,8 @@ defTool({ name: 'comic.plan', toolset: 'comic', category: 'generate', summary: '
     const n = Comics.must(a.comic, ctx); const r = await Comics.plan(n, a.story, { pages: a.pages, replace: a.replace });
     return { summary: `${r.replaced ? 'Planned' : 'Added'} ${r.added} page(s).\n${Comics.describe(FS.get(n.id))}`, open: n.id };
   } });
-defTool({ name: 'comic.edit', toolset: 'comic', category: 'write', summary: 'Change a comic. With page+panel: set scene, characters, caption, dialogue ("Name: text" per line). With page: set layout. page = pages+1 adds a page. remove_page=true deletes that page. style changes the comic style. character+look sets how that character looks in every panel (cast sheet; empty look removes it). With page+panel: framing (face|upper|knees|full|auto) sets the shot, and character + show/hide (parts: body, face, eyes, hair, top, bottom, footwear, accessories) shows or hides parts of that character in that panel.',
-  args: [...comicArgs, { n: 'page', t: 'number' }, { n: 'panel', t: 'number' }, { n: 'scene', t: 'string' }, { n: 'characters', t: 'array' }, { n: 'caption', t: 'string' }, { n: 'dialogue', t: 'string' }, { n: 'layout', t: 'string' }, { n: 'style', t: 'string' }, { n: 'remove_page', t: 'boolean' }, { n: 'framing', t: 'string' }, { n: 'show', t: 'array' }, { n: 'hide', t: 'array' }, { n: 'character', t: 'string' }, { n: 'look', t: 'string' }],
+defTool({ name: 'comic.edit', brief: 'Change a comic: panels (scene, characters, caption, dialogue, framing, shown parts), page layout, add / remove / copy / move pages, style, cast looks.', toolset: 'comic', category: 'write', summary: 'Change a comic. With page+panel: set scene, characters, caption, dialogue ("Name: text" per line). With page: set layout. page = pages+1 adds a page. remove_page=true deletes that page, duplicate_page=true copies it after itself, move_page_to = a new position for it. style changes the comic style. character+look sets how that character looks in every panel (cast sheet; empty look removes it). With page+panel: framing (face|upper|knees|full|auto) sets the shot, and character + show/hide (parts: body, face, eyes, hair, top, bottom, footwear, accessories) shows or hides parts of that character in that panel.',
+  args: [...comicArgs, { n: 'page', t: 'number' }, { n: 'panel', t: 'number' }, { n: 'scene', t: 'string' }, { n: 'characters', t: 'array' }, { n: 'caption', t: 'string' }, { n: 'dialogue', t: 'string' }, { n: 'layout', t: 'string' }, { n: 'style', t: 'string' }, { n: 'remove_page', t: 'boolean' }, { n: 'duplicate_page', t: 'boolean' }, { n: 'move_page_to', t: 'number' }, { n: 'framing', t: 'string' }, { n: 'show', t: 'array' }, { n: 'hide', t: 'array' }, { n: 'character', t: 'string' }, { n: 'look', t: 'string' }],
   describe: a => `${a.comic}${a.page ? ' p' + a.page : ''}${a.panel ? '.' + a.panel : ''}`,
   async run(a, ctx) {
     const n = Comics.must(a.comic, ctx); const done = [];
@@ -3625,6 +3641,8 @@ defTool({ name: 'comic.edit', toolset: 'comic', category: 'write', summary: 'Cha
       if (a.page === n.data.pages.length + 1) { n.data.pages.push(Comics.newPage(LAYOUTS[a.layout] ? a.layout : '4')); done.push(`added page ${a.page}`); }
       const pg = Comics.page(n, a.page);
       if (a.remove_page) { n.data.pages.splice(a.page - 1, 1); done.push(`removed page ${a.page}`); }
+      else if (a.duplicate_page) { const c = JSON.parse(JSON.stringify(pg)); c.id = uid('pg_'); c.panels.forEach(x => x.id = uid('pn_')); n.data.pages.splice(a.page, 0, c); done.push(`copied page ${a.page} to page ${a.page + 1}`); }
+      else if (a.move_page_to != null) { const to = clamp(Math.round(a.move_page_to), 1, n.data.pages.length); n.data.pages.splice(to - 1, 0, n.data.pages.splice(a.page - 1, 1)[0]); done.push(`moved page ${a.page} to ${to}`); }
       else {
         if (a.layout != null) { if (!LAYOUTS[a.layout]) throw new Error(`Unknown layout "${a.layout}". Layouts: ${Object.keys(LAYOUTS).join(', ')}.`); pg.layout = a.layout; Comics.fit(pg); done.push('layout ' + a.layout); }
         if (a.panel) {
@@ -3811,7 +3829,7 @@ async function buildContext(session, amsg, { onActivity } = {}) {
   const tools = enabledTools(session);
   const parts = {};
   parts.rules = RULES;
-  parts.tools = '# Available tools\n' + tools.map(toolSig).join('\n');
+  parts.tools = '# Available tools\nA tool marked [more] has details you need: call tools.help {"name": "…"} before you first use it.\n' + tools.map(toolBriefSig).join('\n');
   const layers = [];
   if (prof?.data?.instructions) layers.push(`## Profile: ${prof.name}\n${prof.data.instructions}`);
   if (proj?.data?.instructions) layers.push(`## Project: ${proj.name}\n${proj.data.instructions}`);
@@ -8291,7 +8309,16 @@ SCREENS.poser = {
     document.addEventListener('keydown', onKeyD); document.addEventListener('keyup', onKeyU);
     const onWheel = e => { e.preventDefault(); const c = Poser.st.cam; c.zoom = clamp(c.zoom * Math.exp(-e.deltaY * 0.0015), 0.3, 6); placeCam(); Poser.save(); };
     const ro = new ResizeObserver(() => fitCanvas()); ro.observe(stage);
-    SCREENS.poser._api = { place: () => place(), preset: i => { snapshot(); Poser.applyPreset(T, fig, POSE_PRESETS[i][1]); ground(); commit(); select(null); drawBars(); }, fig: () => fig, cam: () => cam, T: () => T };
+    SCREENS.poser._api = {
+      setPose: p => { snapshot(); Poser.setPose(fig, p); ground(); commit(); select(null); drawTop(); drawBars(); draw(); },
+      snapshot: () => snapshot(), refresh: () => { fig.root.updateMatrixWorld(true); ground(); commit(); drawTop(); drawBars(); draw(); },
+      undo: () => { if (!hist.length) return false; undo(); return true; }, mirror: how => mirror(how), rebuild: () => rebuild(true), placeCam: () => { placeCam(); draw(); },
+      shot: () => {
+        const c0 = R.domElement, hh = 768, w = Math.round(hh * c0.clientWidth / Math.max(1, c0.clientHeight)); const keep = new T.Vector2(); R.getSize(keep); const pr = R.getPixelRatio();
+        const was = sel; sel = null; highlight(); R.setPixelRatio(1); R.setSize(w, hh, false); cam.aspect = w / hh; cam.updateProjectionMatrix(); R.render(scene, cam);
+        const c = mkCanvas(w, hh); c.getContext('2d').drawImage(R.domElement, 0, 0); R.setPixelRatio(pr); R.setSize(keep.x, keep.y); sel = was; highlight(); placeCam(); draw(); return c;
+      },
+      place: () => place(), preset: i => { snapshot(); Poser.applyPreset(T, fig, POSE_PRESETS[i][1]); ground(); commit(); select(null); drawBars(); }, fig: () => fig, cam: () => cam, T: () => T };
     UI.cleanup = (prev => () => {
       prev && prev(); alive = false; ro.disconnect(); cancelAnimationFrame(raf); SCREENS.poser._api = null; document.removeEventListener('keydown', onKeyD); document.removeEventListener('keyup', onKeyU);
       if (fig) commit();
@@ -8381,29 +8408,269 @@ defTool({ name: 'editor.mask', toolset: 'image', category: 'write', summary: 'Ch
 defTool({ name: 'editor.send_to_tungsten', toolset: 'image', category: 'write', summary: 'Send the image editor\'s picture (with its inpaint mask, if any) into the linked Tungsten tab\'s Image Source. Pair with tungsten.apply_style for the look. The user presses Generate.',
   args: [], describe: () => '',
   async run() { await edDoc(); if (!TabLink.alive()) throw new Error(TabLink.NOT_LINKED); await TabLink.send(); return { summary: `Sent "${Paint.doc.name}"${Paint.maskHas() ? ' with its mask' : ''} to Tungsten's Image Source.` }; } });
-defTool({ name: 'poser.pose', toolset: 'image', category: 'write', summary: `Set up the 3D pose figure (opens its screen): preset = ${POSE_PRESETS.map(p => p[0]).join(' | ')}; character = a cast character whose body type is saved; camera = ${POSE_CAMS.map(c => c[0]).join(' | ')}; look = shaded | silhouette | skin; place=true puts the figure on a new layer in the image editor.`,
-  args: [{ n: 'preset', t: 'string' }, { n: 'character', t: 'string' }, { n: 'camera', t: 'string' }, { n: 'look', t: 'string' }, { n: 'place', t: 'boolean' }],
-  describe: a => [a.preset, a.character, a.camera].filter(Boolean).join(', '),
+const POSE_JOINT_ALIAS = (() => {
+  const m = {}; const add = (k, ...names) => { m[normKey(k)] = k; for (const x of names) m[normKey(x)] = k; };
+  for (const [k, label] of Object.entries(POSE_JOINTS)) add(k, label);
+  add('root', 'hips', 'pelvis', 'body', 'whole body'); add('spine', 'waist', 'lower back'); add('chest', 'upper body', 'torso');
+  for (const [s, w] of [['L', 'left'], ['R', 'right']]) {
+    add('shoulder' + s, `${w} shoulder`, `${w} arm`); add('elbow' + s, `${w} elbow`); add('hand' + s, `${w} wrist`);
+    add('hip' + s, `${w} hip`, `${w} leg`, `${w} upper leg`); add('knee' + s, `${w} knee`, `${w} lower leg`); add('foot' + s, `${w} ankle`);
+  }
+  return m;
+})();
+const poseJoint = name => { const k = POSE_JOINT_ALIAS[normKey(name)]; if (!k) throw new Error(`No joint "${name}". Joints: ${Object.keys(POSE_JOINTS).join(', ')}.`); return k; };
+const poseNear = (list, q) => { const k = normKey(q); let i = list.findIndex(x => normKey(x[0]) === k); if (i < 0) i = list.findIndex(x => normKey(x[0]).includes(k) || k.includes(normKey(x[0]))); return i; };
+const poseDeg = (T, qa) => { const e = new T.Euler().setFromQuaternion(new T.Quaternion().fromArray(qa), 'XYZ'); return [e.x, e.y, e.z].map(v => Math.round(v * 180 / Math.PI)); };
+async function poserOpen() {
+  if (UI.view?.screen !== 'poser') UI.go({ screen: 'poser' });
+  const t0 = Date.now(); while (!(SCREENS.poser._api && SCREENS.poser._api.fig()) && Date.now() - t0 < 20000) await sleep(150);
+  const api = SCREENS.poser._api; if (!api || !api.fig()) throw new Error('The pose screen did not open (the 3D engine may not have loaded).');
+  return api;
+}
+function poserText(api) {
+  const s = Poser.st, T = api.T(), p = Poser.getPose(api.fig());
+  const joints = Object.keys(POSE_JOINTS).map(k => [k, p[k] ? poseDeg(T, p[k]) : [0, 0, 0]]).filter(([, v]) => v.some(x => x));
+  const b = s.body;
+  return [`Body: ${s.bodyName || 'unnamed'} (${b.sex === 'm' ? 'male' : 'female'}, ${b.height} cm, ${b.heads} heads tall${POSE_SLIDERS.slice(2).filter(([k]) => b[k] !== 1).map(([k, l]) => `, ${l.toLowerCase()} ${Math.round(b[k] * 100)}%`).join('')}).`,
+    `Camera: turn ${Math.round(s.cam.yaw)}°, height ${Math.round(s.cam.pitch)}°, zoom ${Math.round(s.cam.zoom * 100)}%, lens ${s.cam.lens} mm. Look: ${s.look}.`,
+    'Joint angles [x, y, z] in degrees (others 0): ' + (joints.length ? joints.map(([k, v]) => `${k} [${v.join(', ')}]`).join(', ') : 'all straight'),
+    `Picture size: ${Paint.doc ? Paint.doc.w + '×' + Paint.doc.h + ' (the open picture)' : s.frame}.`].join('\n');
+}
+const POSE_GUIDE = 'Joints: root (whole body), spine (waist), chest, neck, head, shoulderL/R (upper arm), elbowL/R, handL/R, hipL/R (thigh), kneeL/R, footL/R (L = the figure\'s left, as the screen names them). Angles [x, y, z] degrees from standing straight, arms hanging. x: spine/chest/head + = bend or nod forward, - = back / look up; shoulder - = arm forward, + = back; elbow 0 to -155 = bend; hip - = thigh forward / up (sitting -90), + = back; knee 0 to 155 = bend; foot + = point down; root -90 = lying on the back. y = twist / turn (root y turns the body, head y turns the head). z: shoulderL + = arm out to the side (90 level, 170 overhead), shoulderR the same with -; hipL + = leg out, hipR -; spine / chest / head + = lean / tilt sideways.';
+defTool({ name: 'poser.pose', brief: 'Pose the 3D figure: presets, exact joint angles, mirror, undo, body type (and save it to a character), camera, look, saved poses, place it in the image editor.', toolset: 'image', category: 'write', summary: `Pose the 3D figure (opens its screen; the user can fine-tune by dragging). preset = ${POSE_PRESETS.map(p => p[0]).join(' | ')}, or reset=true. joints = JSON {joint: [x, y, z]} sets those joints (adjust=true adds to how they are now). ${POSE_GUIDE} mirror = left_to_right | right_to_left | flip. undo=true undoes the last pose change. Body: character = use a cast character's saved body type; body = JSON {sex: "f"|"m", height: cm 120-210, heads: 5-9, build, shoulders, chest, waist, hips, legs, arms, head: 0.6-1.6 (1 = average)}; save_body_to = a cast character (stores the body type on them). Camera: camera = ${POSE_CAMS.map(c => c[0]).join(' | ')}, or turn (-180..180°), height (-60..89°), zoom (0.4-4), lens (14-135 mm; wide = dramatic perspective). look = shaded | silhouette | skin. save_pose / load_pose / delete_pose = a saved pose name (saved with the camera). place=true puts the figure on a new layer in the image editor. Use poser.status to see it.`,
+  args: [{ n: 'preset', t: 'string' }, { n: 'reset', t: 'boolean' }, { n: 'joints', t: 'json' }, { n: 'adjust', t: 'boolean' }, { n: 'mirror', t: 'string' }, { n: 'undo', t: 'boolean' },
+    { n: 'character', t: 'string' }, { n: 'body', t: 'json' }, { n: 'save_body_to', t: 'string' },
+    { n: 'camera', t: 'string' }, { n: 'turn', t: 'number' }, { n: 'height', t: 'number' }, { n: 'zoom', t: 'number' }, { n: 'lens', t: 'number' }, { n: 'look', t: 'string' },
+    { n: 'save_pose', t: 'string' }, { n: 'load_pose', t: 'string' }, { n: 'delete_pose', t: 'string' }, { n: 'place', t: 'boolean' }],
+  describe: a => [a.preset, a.reset && 'reset', a.joints && 'joints', a.mirror && 'mirror ' + a.mirror, a.undo && 'undo', a.character, a.body && 'body', a.camera, a.load_pose, a.save_pose && 'save ' + a.save_pose, a.place && 'place'].filter(Boolean).join(', '),
   async run(a, ctx) {
-    const st = await Poser.state(); const done = [];
-    const near = (list, q) => { const k = normKey(q); return list.findIndex(x => normKey(x[0]) === k) >= 0 ? list.findIndex(x => normKey(x[0]) === k) : list.findIndex(x => normKey(x[0]).includes(k) || k.includes(normKey(x[0]))); };
-    if (a.character) {
-      const n = Bible.find(a.character, ctx.projectId || curProjectId());
-      if (!n || n.type !== 'character') throw new Error(`No character "${a.character}" in the cast.`);
-      if (!n.data.body) throw new Error(`${n.name} has no body type saved yet: the user sets one in the pose screen (Body → Save to a character).`);
-      st.body = { ...POSE_BODY, ...n.data.body }; st.bodyName = n.name; st.charId = n.id; done.push(n.name + '\'s body');
+    const st = await Poser.state(); const done = []; const pid = ctx.projectId || curProjectId();
+    const json = (v, what) => { if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch (e) { throw new Error(`${what} must be JSON.`); } };
+    const charOf = name => { const n = Bible.find(name, pid); if (!n || n.type !== 'character') throw new Error(`No character "${name}" in the cast.`); return n; };
+    let rebuild = false;
+    if (a.character) { const n = charOf(a.character); if (!n.data.body) throw new Error(`${n.name} has no body type saved yet: set one with body=…, then save_body_to="${n.name}".`); st.body = { ...POSE_BODY, ...n.data.body }; st.bodyName = n.name; st.charId = n.id; rebuild = true; done.push(n.name + '\'s body'); }
+    if (a.body) {
+      const b = json(a.body, 'body'); if (!b || typeof b !== 'object') throw new Error('body = JSON, e.g. {"sex": "m", "height": 185, "build": 1.2}');
+      for (const [k0, v] of Object.entries(b)) {
+        const k = k0.toLowerCase();
+        if (k === 'sex' || k === 'gender') { st.body.sex = /^(m|male|man)$/i.test(String(v)) ? 'm' : 'f'; continue; }
+        const sl = POSE_SLIDERS.find(x => x[0] === k); if (!sl) throw new Error(`body: no "${k0}". Use sex, ${POSE_SLIDERS.map(x => x[0]).join(', ')}.`);
+        st.body[k] = clamp(Number(v), k === 'chest' ? 0.6 : sl[2], k === 'chest' ? 1.6 : sl[3]);
+      }
+      st.bodyName = st.bodyName && !a.character ? st.bodyName + ' (changed)' : st.bodyName || ''; if (!a.character) st.charId = null; rebuild = true; done.push('body type');
     }
-    if (a.camera) { const i = near(POSE_CAMS, a.camera); if (i < 0) throw new Error('camera = ' + POSE_CAMS.map(c => c[0]).join(', ')); const [nm, yaw, pitch] = POSE_CAMS[i]; Object.assign(st.cam, { yaw, pitch, tx: 0, ty: 0, tz: 0 }); done.push(nm + ' camera'); }
+    if (a.camera) { const i = poseNear(POSE_CAMS, a.camera); if (i < 0) throw new Error('camera = ' + POSE_CAMS.map(c => c[0]).join(', ')); const [nm, yaw, pitch] = POSE_CAMS[i]; Object.assign(st.cam, { yaw, pitch, tx: 0, ty: 0, tz: 0 }); done.push(nm + ' camera'); }
+    if (a.turn != null) st.cam.yaw = clamp(a.turn, -180, 180); if (a.height != null) st.cam.pitch = clamp(a.height, -60, 89);
+    if (a.zoom != null) st.cam.zoom = clamp(a.zoom, 0.4, 4); if (a.lens != null) st.cam.lens = clamp(Math.round(a.lens), 14, 135);
+    if (a.turn != null || a.height != null || a.zoom != null || a.lens != null) done.push('camera');
     if (a.look) { const l = String(a.look).toLowerCase(); if (!['shaded', 'silhouette', 'skin'].includes(l)) throw new Error('look = shaded, silhouette or skin'); st.look = l; done.push(l); }
-    let pi = -1; if (a.preset) { pi = near(POSE_PRESETS, a.preset); if (pi < 0) throw new Error('preset = ' + POSE_PRESETS.map(p => p[0]).join(', ')); }
+    let pi = -1; if (a.preset) { pi = poseNear(POSE_PRESETS, a.preset); if (pi < 0) throw new Error('preset = ' + POSE_PRESETS.map(p => p[0]).join(', ')); }
+    const saved = (await DB.get('kv', 'poserposes').catch(() => null))?.v || [];
+    const savedIdx = name => { const k = normKey(name); let i = saved.findIndex(p => normKey(p.name) === k); if (i < 0) i = saved.findIndex(p => normKey(p.name).includes(k)); if (i < 0) throw new Error(`No saved pose "${name}". Saved: ${saved.map(p => p.name).join(', ') || '(none)'}.`); return i; };
+    if (a.load_pose) { const p = saved[savedIdx(a.load_pose)]; if (p.cam) st.cam = { ...st.cam, ...p.cam }; }
+    if (a.mirror && !['left_to_right', 'right_to_left', 'flip'].includes(String(a.mirror).toLowerCase().replace(/[\s-]+/g, '_'))) throw new Error('mirror = left_to_right, right_to_left or flip');
+    const joints = a.joints ? json(a.joints, 'joints') : null; if (joints && (typeof joints !== 'object' || Array.isArray(joints))) throw new Error('joints = JSON like {"shoulderL": [0, 0, 90], "head": [10, 30, 0]}');
+    const jset = joints ? Object.entries(joints).map(([k, v]) => { const j = poseJoint(k); if (!Array.isArray(v) || v.length !== 3 || v.some(x => !isFinite(Number(x)))) throw new Error(`${k}: [x, y, z] degrees.`); return [j, v.map(Number)]; }) : [];
     Poser.save(); if (Poser.save.flush) Poser.save.flush();
     const back = UI.view && UI.view.screen === 'chat' ? { ...UI.view } : null;
-    if (UI.view?.screen === 'poser') UI.render(); else UI.go({ screen: 'poser' });
-    const t0 = Date.now(); while (!(SCREENS.poser._api && SCREENS.poser._api.fig()) && Date.now() - t0 < 20000) await sleep(150);
-    const api = SCREENS.poser._api; if (!api || !api.fig()) throw new Error('The pose screen did not open (the 3D engine may not have loaded).');
+    const api = await poserOpen(); if (rebuild) api.rebuild(); api.placeCam();
+    if (a.undo) { if (!api.undo()) throw new Error('No pose change to undo.'); done.push('undone'); }
+    if (a.reset) { api.preset(0); done.push('reset'); }
     if (pi >= 0) { api.preset(pi); done.push(POSE_PRESETS[pi][0]); }
-    if (a.place) { await api.place(); done.push('placed in the image editor'); if (back) UI.go(back); }
-    return { summary: `Pose figure: ${done.join(', ') || 'opened'}.${a.place ? '\n' + edStatus() : ' The user can fine-tune it by dragging, then Place in picture.'}` };
+    if (a.load_pose) { const p = saved[savedIdx(a.load_pose)]; api.setPose(p.pose); done.push('pose "' + p.name + '"'); }
+    if (jset.length) {
+      const T = api.T(), fig = api.fig(), R = Math.PI / 180; api.snapshot();
+      for (const [k, v] of jset) {
+        const q = fig.J[k].quaternion, e = new T.Euler(v[0] * R, v[1] * R, v[2] * R, 'XYZ'), dq = new T.Quaternion().setFromEuler(e);
+        if (a.adjust) q.multiply(dq); else q.copy(dq);
+        if (POSE_HINGE[k]) { const de = new T.Euler().setFromQuaternion(q, 'XYZ'); const [lo, hi] = POSE_HINGE[k]; q.setFromEuler(new T.Euler(clamp(de.x / R, lo, hi) * R, 0, 0, 'XYZ')); }
+      }
+      api.refresh(); done.push((a.adjust ? 'adjusted ' : 'set ') + jset.map(x => x[0]).join(', '));
+    }
+    if (a.mirror) { api.mirror({ left_to_right: 'L', right_to_left: 'R', flip: 'flip' }[String(a.mirror).toLowerCase().replace(/[\s-]+/g, '_')]); done.push('mirrored'); }
+    if (a.save_body_to) { const n = charOf(a.save_body_to); await FS.update(n.id, { data: { body: { ...st.body } } }); st.bodyName = n.name; st.charId = n.id; Poser.save(); done.push(`body saved to ${n.name}`); }
+    if (a.save_pose) { const nm = a.save_pose.trim(); const i = saved.findIndex(p => normKey(p.name) === normKey(nm)); const item = { name: nm, pose: Poser.getPose(api.fig()), cam: { ...st.cam } }; if (i >= 0) saved[i] = item; else saved.push(item); await DB.put('kv', { k: 'poserposes', v: saved }); done.push(`saved as "${nm}"`); }
+    if (a.delete_pose) { const i = savedIdx(a.delete_pose); const nm = saved[i].name; saved.splice(i, 1); await DB.put('kv', { k: 'poserposes', v: saved }); done.push(`deleted "${nm}"`); }
+    UI.refreshChrome && UI.refreshChrome();
+    const text = poserText(api);
+    if (a.place) { await api.place(); done.push('placed in the image editor'); }
+    if (back) UI.go(back);
+    return { summary: `Pose figure: ${done.join(', ') || 'opened'}.\n${text}${a.place ? '\n' + edStatus() : ''}` };
+  } });
+defTool({ name: 'poser.status', toolset: 'image', category: 'read', summary: 'The 3D pose figure now: body type, camera, joint angles, saved poses and presets. question = also look at a picture of it and answer (e.g. "does the left hand touch the hip?").',
+  args: [{ n: 'question', t: 'string' }], describe: a => a.question ? trunc(a.question, 50) : '',
+  async run(a) {
+    await Poser.state(); const back = UI.view && UI.view.screen === 'chat' ? { ...UI.view } : null;
+    const api = await poserOpen(); const text = poserText(api);
+    const saved = (await DB.get('kv', 'poserposes').catch(() => null))?.v || [];
+    let seen = '';
+    if (a.question) {
+      const blob = await canvasBlob(api.shot());
+      const r = await LLM.run({ instruction: ['Here is a 3D pose figure (a mannequin the user poses as a drawing guide):\n', blob, `\n\nAnswer this about it: ${a.question}\nAnswer plainly.`] });
+      if (r.stopReason === 'error' || !String(r.text || '').trim()) throw new Error('The AI could not read the picture. Try again.'); seen = '\n\nLooking at it: ' + String(r.text).trim();
+    }
+    if (back) UI.go(back);
+    return { summary: `${text}\nSaved poses: ${saved.map(p => p.name).join(', ') || 'none'}.\nPresets: ${POSE_PRESETS.map(p => p[0]).join(', ')}.${seen}` };
+  } });
+defTool({ name: 'editor.edit', brief: 'More image editor actions: undo / redo, crop, selection grow / shrink / feather / invert / delete / fill, mask grow / shrink / feather, move / scale / rotate / flip, magic wand, paint bucket, pick a colour, download, close.', toolset: 'image', category: 'write', summary: 'More image editor actions. action = undo | redo | crop (to the selection, or rect=[x,y,w,h]) | grow_selection / shrink_selection / feather_selection (px) | invert_selection | delete_selection (clears it on the active layer) | fill_selection (color) | mask_to_selection | grow_mask / shrink_mask / feather_mask (px) | show_mask / hide_mask | transform (moves / resizes / turns the active layer, or what is selected on it: dx, dy px, scale 0.05-10, rotate degrees, flip=true; on="mask" for the mask) | wand (selects similar colour at x, y: tolerance 0-255, contiguous, all_layers, mode new/add/subtract/intersect) | bucket (fills similar colour at x, y with color, tolerance) | pick_color (the colour at x, y) | download (saves a PNG to the device; with_mask=true = picture + mask for Tungsten) | close (discard=true if it has unsaved edits). units="%" for x, y, dx, dy, rect.',
+  args: [{ n: 'action', t: 'string', req: true }, { n: 'px', t: 'number' }, { n: 'x', t: 'number' }, { n: 'y', t: 'number' }, { n: 'rect', t: 'json' }, { n: 'color', t: 'string' }, { n: 'tolerance', t: 'number' }, { n: 'contiguous', t: 'boolean' }, { n: 'all_layers', t: 'boolean' }, { n: 'mode', t: 'string' },
+    { n: 'dx', t: 'number' }, { n: 'dy', t: 'number' }, { n: 'scale', t: 'number' }, { n: 'rotate', t: 'number' }, { n: 'flip', t: 'boolean' }, { n: 'on', t: 'string' }, { n: 'units', t: 'string' }, { n: 'with_mask', t: 'boolean' }, { n: 'discard', t: 'boolean' }],
+  describe: a => a.action + (a.x != null ? ` ${a.x},${a.y}` : '') + (a.px ? ' ' + a.px + 'px' : ''),
+  async run(a) {
+    const d = await edDoc(); if (Paint.adj) throw new Error('The user has the Adjust colours panel open: they apply or cancel it first.');
+    if (Paint.stroke) throw new Error('The user is drawing right now: try again in a moment.');
+    const act = String(a.action).toLowerCase().replace(/[\s-]+/g, '_'), pc = /%|percent/i.test(a.units || '');
+    const X = v => pc ? v * d.w / 100 : v, Y = v => pc ? v * d.h / 100 : v;
+    const at = () => { if (a.x == null || a.y == null) throw new Error('Give x and y.'); const p = { x: X(a.x), y: Y(a.y) }; if (p.x < 0 || p.y < 0 || p.x >= d.w || p.y >= d.h) throw new Error(`x, y must be inside the picture (${d.w}×${d.h}).`); return p; };
+    const hex = c => { let s = String(c || '').trim(); if (/^#?[0-9a-f]{3}$/i.test(s)) s = '#' + s.replace('#', '').split('').map(x => x + x).join(''); if (!/^#?[0-9a-f]{6}$/i.test(s)) throw new Error('color = #rrggbb'); return (s[0] === '#' ? s : '#' + s).toLowerCase(); };
+    const needSel = () => { if (!d.sel) throw new Error('Nothing selected (editor.select or wand first).'); };
+    const needMask = () => { if (!Paint.maskHas()) throw new Error('The inpaint mask is empty.'); };
+    const px = () => { const v = Math.abs(Number(a.px)); if (!v) throw new Error('Give px.'); return clamp(v, 1, 200); };
+    const withOpt = (patch, fn) => { const o = Paint.opt(), keep = {}; for (const k of Object.keys(patch)) keep[k] = o[k]; Object.assign(o, patch); try { return fn(); } finally { Object.assign(o, keep); saveSettings(); Paint.emit('opt'); } };
+    Paint.poly = null; let extra = '';
+    switch (act) {
+      case 'undo': if (!Paint.undoStack.length && !Paint.float) throw new Error('Nothing to undo.'); extra = 'Undid: ' + (Paint.undoStack[Paint.undoStack.length - 1]?.label || 'move') + '. '; Paint.undo(); break;
+      case 'redo': if (!Paint.redoStack.length) throw new Error('Nothing to redo.'); extra = 'Redid: ' + Paint.redoStack[Paint.redoStack.length - 1].label + '. '; Paint.redo(); break;
+      case 'crop': {
+        Paint.commitFloat();
+        if (a.rect) { let r = a.rect; if (typeof r === 'string') r = JSON.parse(r); const [x, y, w, hh] = r.map(Number); const m = mkCanvas(d.w, d.h); const g = m.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(X(x), Y(y), X(w), Y(hh)); if (!Paint.bounds(m)) throw new Error('The rect is outside the picture.'); Paint.applySel(m, 'Select', 'new'); }
+        needSel(); Paint.crop(); break;
+      }
+      case 'grow_selection': needSel(); Paint.growSel(px()); break;
+      case 'shrink_selection': needSel(); Paint.growSel(-px()); break;
+      case 'feather_selection': needSel(); Paint.featherSel(px()); break;
+      case 'invert_selection': Paint.invertSel(); break;
+      case 'delete_selection': needSel(); Paint.eraseSel(); break;
+      case 'fill_selection': needSel(); withOpt({ color: a.color ? hex(a.color) : Paint.opt().color }, () => { const was = Paint.maskMode; Paint.maskMode = false; try { Paint.fillSel(); } finally { Paint.maskMode = was; } }); break;
+      case 'mask_to_selection': needMask(); Paint.maskToSel(); break;
+      case 'grow_mask': needMask(); Paint.growMask(px()); break;
+      case 'shrink_mask': needMask(); Paint.growMask(-px()); break;
+      case 'feather_mask': needMask(); Paint.featherMask(px()); break;
+      case 'show_mask': case 'hide_mask': if (d.mask && d.mask.vis !== (act === 'show_mask')) Paint.toggleMaskVis(); break;
+      case 'transform': case 'move': {
+        if (a.dx == null && a.dy == null && a.scale == null && a.rotate == null && !a.flip) throw new Error('Give dx, dy, scale, rotate or flip.');
+        Paint.commitFloat(); const mk = /^mask$/i.test(a.on || ''), was = Paint.maskMode; Paint.maskMode = mk;
+        try {
+          if (!mk && !Paint.layer().vis) throw new Error('The active layer is hidden.');
+          if (!Paint.startMove()) throw new Error(mk ? 'The mask is empty there.' : 'Nothing on the active layer there.');
+          const f = Paint.float; Paint.setFloat({ cx: f.cx + X(a.dx || 0), cy: f.cy + Y(a.dy || 0), s: a.scale != null ? clamp(a.scale, 0.05, 10) : 1, r: a.rotate || 0, flip: !!a.flip });
+          Paint.commitFloat();
+        } finally { Paint.maskMode = was; }
+        break;
+      }
+      case 'wand': case 'select_color': {
+        const p = at(); const mode = { new: 'new', add: 'add', subtract: 'sub', sub: 'sub', intersect: 'and', and: 'and' }[String(a.mode || 'new').toLowerCase()]; if (!mode) throw new Error('mode = new, add, subtract or intersect.');
+        withOpt({ tol: a.tolerance != null ? clamp(a.tolerance, 0, 255) : Paint.opt().tol, contig: a.contiguous !== false, all: !!a.all_layers, selMode: mode }, () => Paint.wandAt(p)); break;
+      }
+      case 'bucket': case 'fill': {
+        const p = at(); if (!Paint.layer().vis) throw new Error('The active layer is hidden.'); const before = Paint.undoStack.length;
+        withOpt({ color: a.color ? hex(a.color) : Paint.opt().color, tol: a.tolerance != null ? clamp(a.tolerance, 0, 255) : Paint.opt().tol, contig: a.contiguous !== false, all: !!a.all_layers }, () => { const was = Paint.maskMode; Paint.maskMode = /^mask$/i.test(a.on || ''); try { Paint.fillAt(p); } finally { Paint.maskMode = was; } });
+        if (Paint.undoStack.length === before) throw new Error('Nothing filled there' + (d.sel ? ' inside the selection.' : '.')); break;
+      }
+      case 'pick_color': case 'color_at': { const p = at(); const c = Paint.sample(p); return { summary: `The colour at ${Math.round(p.x)}, ${Math.round(p.y)} is ${c || 'transparent'}.` }; }
+      case 'download': { const blob = await Paint.pngBlob(!!a.with_mask); const url = URL.createObjectURL(blob); const el = h('a', { href: url, download: (d.name || 'image').replace(/[^\w\- ]+/g, '') + '.png' }); document.body.append(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000); return { summary: `Downloaded "${d.name}" as a PNG${a.with_mask ? ' (picture + mask, for Tungsten)' : ''}.` }; }
+      case 'close': if (Paint.undoStack.length && !a.discard) throw new Error(`"${d.name}" has edits that are only in the editor. Save it first (editor.save), or ask the user and use discard=true.`); await Paint.close(); return { summary: 'Closed the picture. The image editor is empty.' };
+      default: throw new Error('Unknown action. See the tool description.');
+    }
+    Paint.emit('ui'); Paint.draw();
+    return { summary: extra + edStatus() };
+  } });
+defTool({ name: 'tags.edit', brief: 'Edit a tag prompt exactly: add / remove / move tags, weights, BREAK, scenes (new, delete, name, same as before, done), show / hide things, model and output settings.', toolset: 'prompt', category: 'write', summary: 'Edit a tag prompt exactly (tags.change does it from plain words). scene = number (default the last). add = comma tags (sorted into groups, or group=…); remove = comma tags; weights = JSON {"tag": 1.2} (1 = normal); move = comma tags to group; break_in = a group to end with BREAK. Scenes: new_scene=true (after scene, same as it to start), delete_scene=true, scene_name, same_as_before=true (drops this scene\'s own changes), done=true/false. Things in the prompt: show / hide = comma names of characters or objects tied to tags. Settings: model = wai | illustrious | none, choices = keep | expand ({a|b}), escape (true/false: \\( \\) in tags), auto_hide (true/false: leave out what the shot hides). Groups: ' + TG_KEYS.join(', ') + '.',
+  args: [{ n: 'file', t: 'string', req: true }, { n: 'scene', t: 'number' }, { n: 'add', t: 'string' }, { n: 'group', t: 'string' }, { n: 'remove', t: 'string' }, { n: 'weights', t: 'json' }, { n: 'move', t: 'string' }, { n: 'break_in', t: 'string' },
+    { n: 'new_scene', t: 'boolean' }, { n: 'delete_scene', t: 'boolean' }, { n: 'scene_name', t: 'string' }, { n: 'same_as_before', t: 'boolean' }, { n: 'done', t: 'boolean' }, { n: 'show', t: 'string' }, { n: 'hide', t: 'string' },
+    { n: 'model', t: 'string' }, { n: 'choices', t: 'string' }, { n: 'escape', t: 'boolean' }, { n: 'auto_hide', t: 'boolean' }],
+  describe: a => [a.add && '+' + trunc(a.add, 30), a.remove && '−' + trunc(a.remove, 30), a.new_scene && 'new scene', a.delete_scene && 'delete scene', a.model].filter(Boolean).join(' '),
+  async run(a, ctx) {
+    const n = tagsMust(a.file, ctx); const d = n.data; const did = [];
+    let k = clamp(a.scene ? a.scene - 1 : d.scenes.length - 1, 0, d.scenes.length - 1);
+    const grp = s => { const g = TG_ALIAS[normKey(s)] || TG_ALIAS[String(s).toLowerCase()]; if (!g) throw new Error(`No group "${s}". Groups: ${TG_KEYS.join(', ')}.`); return g; };
+    const list = s => TagKit.parse(String(s || '')).map(x => x.t);
+    if (a.new_scene) { d.scenes.splice(k + 1, 0, { id: uid('sc_'), name: '', over: {}, vis: {}, done: false }); k++; did.push(`new scene ${k + 1}`); }
+    if (a.delete_scene) {
+      if (d.scenes.length < 2) throw new Error('It is the only scene.');
+      const next = d.scenes[k + 1];
+      if (next) { if (k === 0) { const r = TagKit.resolve(d, 1); next.over = { ...r.groups }; next.vis = { ...r.vis }; } else { next.over = { ...(d.scenes[k].over || {}), ...(next.over || {}) }; next.vis = { ...(d.scenes[k].vis || {}), ...(next.vis || {}) }; } }
+      d.scenes.splice(k, 1); did.push(`deleted scene ${k + 1}`); k = clamp(k - (next ? 0 : 1), 0, d.scenes.length - 1);
+    }
+    const sc = d.scenes[k]; sc.over = sc.over || {};
+    const cur = g => [...TagKit.resolve(d, k).groups[g]];
+    const setG = (g, arr) => { sc.over[g] = arr; };
+    if (a.same_as_before) { if (k === 0) throw new Error('Scene 1 has no scene before it.'); sc.over = {}; sc.vis = {}; did.push('same as the scene before'); }
+    if (a.scene_name != null) { sc.name = a.scene_name.trim(); did.push('named'); }
+    if (a.done != null) { sc.done = !!a.done; did.push(a.done ? 'marked done' : 'marked not done'); }
+    if (a.remove) {
+      const rm = new Set(list(a.remove)); let c = 0;
+      for (const g of TG_KEYS) { const arr = cur(g); const keep = arr.filter(x => !rm.has(x.t)); if (keep.length !== arr.length) { c += arr.length - keep.length; setG(g, keep); } }
+      did.push(`removed ${c} tag(s)`);
+    }
+    if (a.add) {
+      const tags = TagKit.parse(a.add); if (!tags.length) throw new Error('add: no tags.');
+      const by = a.group ? { [grp(a.group)]: tags } : await TagKit.sort(tags); let c = 0;
+      for (const [g, arr] of Object.entries(by)) { const have = new Set(cur(g).map(x => x.t)); const add = arr.filter(x => x.t === 'BREAK' || !have.has(x.t)); if (add.length) { setG(g, [...cur(g), ...add]); c += add.length; } }
+      did.push(`added ${c} tag(s)`);
+    }
+    if (a.move) {
+      if (!a.group) throw new Error('move needs group = where to.'); const to = grp(a.group), mv = new Set(list(a.move)); const moved = [];
+      for (const g of TG_KEYS) { if (g === to) continue; const arr = cur(g); const out = arr.filter(x => mv.has(x.t)); if (out.length) { setG(g, arr.filter(x => !mv.has(x.t))); moved.push(...out); } }
+      if (!moved.length) throw new Error('None of those tags are in this scene.'); setG(to, [...cur(to), ...moved]); did.push(`moved ${moved.length} to ${TG_LABEL[to]}`);
+    }
+    if (a.weights) {
+      let w = a.weights; if (typeof w === 'string') { try { w = JSON.parse(w); } catch (e) { throw new Error('weights = JSON like {"red eyes": 1.3}'); } }
+      for (const [t0, v] of Object.entries(w)) {
+        const t = TagKit.clean ? TagKit.clean(t0) : t0; let hit = false;
+        for (const g of TG_KEYS) { const arr = cur(g); const i = arr.findIndex(x => x.t === t || x.t === t0); if (i >= 0) { const x = { ...arr[i] }; const nv = clamp(Number(v), 0.1, 2); if (nv === 1) delete x.w; else x.w = nv; arr[i] = x; setG(g, arr); hit = true; } }
+        if (!hit) throw new Error(`"${t0}" is not in scene ${k + 1}.`);
+      }
+      did.push('weights');
+    }
+    if (a.break_in) { const g = grp(a.break_in); setG(g, [...cur(g), { t: 'BREAK' }]); did.push('BREAK in ' + TG_LABEL[g]); }
+    for (const [key, val] of [['show', true], ['hide', false]]) if (a[key]) for (const nm of String(a[key]).split(',').map(s => s.trim()).filter(Boolean)) {
+      const t = d.things.find(x => normKey(x.name) === normKey(nm)) || d.things.find(x => normKey(x.name).includes(normKey(nm)));
+      if (!t) throw new Error(`Nothing called "${nm}" is tied to tags here. Things: ${d.things.map(x => x.name).join(', ') || '(none)'}.`);
+      sc.vis = { ...(sc.vis || {}), [t.id]: val }; did.push(`${key} ${t.name}`);
+    }
+    if (a.model) {
+      const m = String(a.model).toLowerCase(); if (!TAG_MODELS[m]) throw new Error('model = ' + Object.keys(TAG_MODELS).join(', '));
+      const old = TAG_MODELS[d.model] || TAG_MODELS.wai, nw = TAG_MODELS[m], s0 = d.scenes[0].over;
+      const same = (arr, l) => JSON.stringify((arr || []).map(x => x.t)) === JSON.stringify(l);
+      if (same(s0.quality, old.quality)) s0.quality = nw.quality.map(t => ({ t })); if (same(s0.negative, old.negative)) s0.negative = nw.negative.map(t => ({ t }));
+      d.model = m; did.push('model ' + nw.name);
+    }
+    if (a.choices) { const m = String(a.choices).toLowerCase(); if (!['keep', 'expand'].includes(m)) throw new Error('choices = keep or expand'); d.mode = m; did.push('choices ' + m); }
+    if (a.escape != null) { d.esc = !!a.escape; did.push('escape ' + (a.escape ? 'on' : 'off')); }
+    if (a.auto_hide != null) { d.autoHide = !!a.auto_hide; did.push('auto-hide ' + (a.auto_hide ? 'on' : 'off')); }
+    if (!did.length) throw new Error('Nothing to change: see the tool description.');
+    await FS.save(n); if (UI.view?.screen === 'tags') UI.render();
+    const p = TagKit.prompt(d, k);
+    return { summary: `${P(n.id)}, scene ${k + 1} of ${d.scenes.length}: ${did.join(', ')}.\nPrompt: ${p.positive}\nNegative: ${p.negative}`, open: n.id };
+  } });
+const SETTING_DEFS = [
+  ['budget', 'budget', 'Context budget (tokens)', v => clamp(Math.round(v), 1000, 200000)],
+  ['images_per_generation', 'imgCount', 'Images per generation (default)', v => clamp(Math.round(v), 1, 8)],
+  ['guidance', 'imgGuidance', 'Guidance (default)', v => clamp(Math.round(v * 2) / 2, 1, 30)],
+  ['resolution', 'imgResolution', 'Resolution (default): ' + RESOLUTIONS.join(', '), v => { if (!RESOLUTIONS.includes(String(v))) throw new Error('resolution = ' + RESOLUTIONS.join(', ')); return String(v); }],
+  ['keep_batches', 'keepBatches', 'Keep generation batches', v => clamp(Math.round(v), 1, 500)],
+  ['parallel_images', 'imgParallel', 'Images generated at the same time', v => clamp(Math.round(v), 1, 4)],
+  ['characters_in_prompts', 'charStyle', 'Characters in prompts: sentences (own sentences) | text (as written)', v => { if (!['sentences', 'text'].includes(String(v))) throw new Error('characters_in_prompts = sentences or text'); return String(v); }],
+  ['check_takes', 'checkTakes', 'Check takes after generating (true / false)', v => v === true || v === 'true' || v === 1 || v === 'on'],
+  ['tag_model', 'tagModel', 'Model preset for new tag prompts: ' + Object.keys(TAG_MODELS).join(', '), v => { if (!TAG_MODELS[String(v)]) throw new Error('tag_model = ' + Object.keys(TAG_MODELS).join(', ')); return String(v); }],
+];
+defTool({ name: 'settings.get', toolset: 'system', category: 'read', summary: 'Show Studio\'s settings (the Settings screen).', args: [], describe: () => '',
+  run() { return { summary: SETTING_DEFS.map(([k, s, label]) => `${k} = ${JSON.stringify(SETTINGS[s])}  (${label})`).join('\n') + `\nPermissions (default ${SETTINGS.defaultPermMode}) are changed by the user only, in Settings.` }; } });
+defTool({ name: 'settings.set', toolset: 'system', category: 'write', summary: 'Change Studio settings: values = JSON {setting: value}. Settings: ' + SETTING_DEFS.map(x => x[0]).join(', ') + '. Permissions are not changeable here.',
+  args: [{ n: 'values', t: 'json', req: true }], describe: a => typeof a.values === 'string' ? trunc(a.values, 60) : trunc(JSON.stringify(a.values), 60),
+  async run(a) {
+    let v = a.values; if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { throw new Error('values = JSON like {"guidance": 7}'); } }
+    const did = [];
+    for (const [k, val] of Object.entries(v || {})) {
+      if (/perm|allow|grant/i.test(k)) throw new Error('Permission settings are changed by the user only.');
+      const def = SETTING_DEFS.find(x => x[0] === normKey(k).replace(/ /g, '_') || x[1] === k); if (!def) throw new Error(`No setting "${k}". Settings: ${SETTING_DEFS.map(x => x[0]).join(', ')}.`);
+      const num = typeof DEFAULT_SETTINGS[def[1]] === 'number', x = num ? Number(val) : val; if (num && !isFinite(x)) throw new Error(`${def[0]} must be a number.`);
+      SETTINGS[def[1]] = def[3](x); did.push(`${def[0]} = ${JSON.stringify(SETTINGS[def[1]])}`);
+    }
+    if (!did.length) throw new Error('No values given.');
+    await saveSettings(); if (UI.view?.screen === 'settings') UI.render();
+    return { summary: 'Settings: ' + did.join(', ') };
   } });
 
 Paint.adjDirect = async function ({ br = 0, ct = 0, sat = 0, vib = 0, refBlob = null, k = 1 }) {
@@ -8526,7 +8793,7 @@ function edSmooth(pts) {
   }
   out.push(pts[pts.length - 1]); return out;
 }
-defTool({ name: 'editor.paint', toolset: 'image', category: 'write', summary: 'Paint on the picture in the image editor with its own brushes: tool = brush | eraser | blur | smudge. strokes = JSON list; each item is a freehand stroke (a list of points [x, y] or [x, y, pressure 0..1], drawn as a smooth curve), or a shape: {"line":[x1,y1,x2,y2]}, {"rect":[x,y,w,h]}, {"ellipse":[cx,cy,rx,ry]}, {"polygon":[[x,y],...]}, {"dot":[x,y]}; shapes take "fill": true (brush / eraser) and their own "color", "size", "opacity". Coordinates in pixels (editor.status gives the size) or units="%" (0-100 of width / height). on = the active layer (default) | a layer name / number | "mask" (paints the inpaint mask: eraser takes it away) | "new" (a new layer, name = its name). color #hex, size px, opacity / hardness / strength 0..100. Stays inside the selection if there is one. The whole call is one undo step. Use editor.look with grid=true first to find where things are.',
+defTool({ name: 'editor.paint', brief: "Paint on the image editor's picture: freehand strokes and shapes (line, rect, ellipse, polygon, dot; filled or not) with the brush, eraser, blur or smudge, on a layer, a new layer or the inpaint mask.", toolset: 'image', category: 'write', summary: 'Paint on the picture in the image editor with its own brushes: tool = brush | eraser | blur | smudge. strokes = JSON list; each item is a freehand stroke (a list of points [x, y] or [x, y, pressure 0..1], drawn as a smooth curve), or a shape: {"line":[x1,y1,x2,y2]}, {"rect":[x,y,w,h]}, {"ellipse":[cx,cy,rx,ry]}, {"polygon":[[x,y],...]}, {"dot":[x,y]}; shapes take "fill": true (brush / eraser) and their own "color", "size", "opacity". Coordinates in pixels (editor.status gives the size) or units="%" (0-100 of width / height). on = the active layer (default) | a layer name / number | "mask" (paints the inpaint mask: eraser takes it away) | "new" (a new layer, name = its name). color #hex, size px, opacity / hardness / strength 0..100. Stays inside the selection if there is one. The whole call is one undo step. Use editor.look with grid=true first to find where things are.',
   args: [{ n: 'strokes', t: 'json', req: true }, { n: 'tool', t: 'string' }, { n: 'color', t: 'string' }, { n: 'size', t: 'number' }, { n: 'opacity', t: 'number' }, { n: 'hardness', t: 'number' }, { n: 'strength', t: 'number' }, { n: 'on', t: 'string' }, { n: 'name', t: 'string' }, { n: 'units', t: 'string' }],
   describe: a => [a.tool || 'brush', a.color, a.size && a.size + 'px', a.on && 'on ' + a.on].filter(Boolean).join(' '),
   async run(a) {
