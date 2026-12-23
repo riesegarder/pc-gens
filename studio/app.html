@@ -387,7 +387,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.13.0: 3D pose figure for the image editor">
+<meta name="publish-note" content="v0.13.1: pan the pose camera in any view, right-drag on a computer">
 </head>
 <body>
 <div id="app">
@@ -409,7 +409,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.13.0';
+const APP_VERSION = '0.13.1';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -7662,7 +7662,7 @@ SCREENS.poser = {
       const [w, hh] = frameSize(); cam.aspect = w / hh;
       const fitH = d.H * 1.12, fitW = d.H * 0.7 / cam.aspect;
       const dist = Math.max(fitH, fitW) / 2 / Math.tan(cam.fov * Rd / 2) / c.zoom;
-      const tgt = new T.Vector3(c.tx, (fig.cy || d.H * 0.52) + c.ty, 0);
+      const tgt = new T.Vector3(c.tx, (fig.cy || d.H * 0.52) + c.ty, c.tz || 0);
       const yaw = c.yaw * Rd, pit = clamp(c.pitch, -85, 89) * Rd;
       cam.position.set(tgt.x + dist * Math.sin(yaw) * Math.cos(pit), tgt.y + dist * Math.sin(pit), tgt.z + dist * Math.cos(yaw) * Math.cos(pit));
       if (cam.position.y < 0.03) cam.position.y = 0.03;
@@ -7697,7 +7697,7 @@ SCREENS.poser = {
     const select = j => { sel = j; highlight(); drawTop(); };
     const drawTop = () => {
       top.innerHTML = ''; if (!fig) return;
-      if (!sel) { top.append(h('span', { class: 'pt-note' }, 'Drag hands / feet to move limbs, elbows / knees to swing them, hips to move the body (feet stay), head / chest to bend · tap a part for sliders · drag empty space to orbit')); return; }
+      if (!sel) { top.append(h('span', { class: 'pt-note' }, 'Drag hands / feet to move limbs, elbows / knees to swing them, hips to move the body (feet stay), head / chest to bend · tap a part for sliders · drag empty space to orbit · two fingers (or right-drag) to pan')); return; }
       const j = fig.J[sel]; const e = new T.Euler().setFromQuaternion(j.quaternion, 'XYZ'); const D = 180 / Math.PI;
       const hinge = POSE_HINGE[sel];
       const sl = (label, i, lo, hi) => {
@@ -7771,12 +7771,12 @@ SCREENS.poser = {
       const set = patch => { Object.assign(s.cam, patch); placeCam(); Poser.save(); };
       const rng2 = (label, k, lo, hi, step, fmt) => { const out = h('span', null, fmt(s.cam[k])); const inp = h('input', { type: 'range', min: lo, max: hi, step, value: s.cam[k], oninput: () => { out.textContent = fmt(Number(inp.value)); set({ [k]: Number(inp.value) }); } }); return h('label', { class: 'pt-rng' }, h('span', { class: 'pt-rl' }, label, ' ', out), inp); };
       const body = h('div', null,
-        h('div', { class: 'po-grid' }, POSE_CAMS.map(([name, yaw, pitch]) => h('button', { onclick: () => { set({ yaw, pitch, tx: 0, ty: 0, zoom: name === 'Low angle' ? Math.min(Poser.st.cam.zoom, 0.9) : Poser.st.cam.zoom }); m.close(); } }, name))),
+        h('div', { class: 'po-grid' }, POSE_CAMS.map(([name, yaw, pitch]) => h('button', { onclick: () => { set({ yaw, pitch, tx: 0, ty: 0, tz: 0, zoom: name === 'Low angle' ? Math.min(Poser.st.cam.zoom, 0.9) : Poser.st.cam.zoom }); m.close(); } }, name))),
         h('div', { class: 'po-sl', style: { marginTop: '10px' } },
           rng2('Lens', 'lens', 14, 135, 1, x => x + ' mm' + (x < 28 ? ' (wide, dramatic)' : x > 70 ? ' (long, flat)' : '')),
           rng2('Zoom', 'zoom', 0.4, 4, 0.05, x => Math.round(x * 100) + '%'),
           rng2('Turn', 'yaw', -180, 180, 1, x => x + '°'), rng2('Camera height', 'pitch', -60, 89, 1, x => x + '°')),
-        h('button', { style: { width: '100%', marginTop: '10px' }, onclick: () => { set({ yaw: 0, pitch: 6, zoom: 1, lens: 50, tx: 0, ty: 0 }); m.close(); } }, 'Reset the camera'),
+        h('button', { style: { width: '100%', marginTop: '10px' }, onclick: () => { set({ yaw: 0, pitch: 6, zoom: 1, lens: 50, tx: 0, ty: 0, tz: 0 }); m.close(); } }, 'Reset the camera'),
         h('div', { class: 'hint' }, 'A wide lens close up gives strong perspective (foreshortening); a long lens keeps proportions even.'));
       m = Modal.open({ title: 'Camera', body });
     };
@@ -7807,6 +7807,12 @@ SCREENS.poser = {
       UI.go({ screen: 'paint' }); toast('Figure placed on a new layer: lower its opacity in Layers to paint over it');
     };
     const pts = new Map(); let mode = null, start = null, moved = false, drag = null;
+    const panBy = (c0, dx, dy) => {
+      const c = Poser.st.cam; const k = fig.d.H * 1.12 / (R.domElement.clientHeight * c.zoom);
+      const right = new T.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), up = new T.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
+      const m = right.multiplyScalar(-dx * k).add(up.multiplyScalar(dy * k));
+      c.tx = (c0.tx || 0) + m.x; c.ty = (c0.ty || 0) + m.y; c.tz = (c0.tz || 0) + m.z; placeCam();
+    };
     const pick = (x, y) => {
       const r = R.domElement.getBoundingClientRect(); const nd = new T.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
       const rc = new T.Raycaster(); rc.setFromCamera(nd, cam); const hit = rc.intersectObjects(fig.meshes, false)[0]; return { hit, rc };
@@ -7817,6 +7823,7 @@ SCREENS.poser = {
       if (pts.size === 2) { const [a, b] = [...pts.values()]; mode = 'pinch'; drag = { d: Math.hypot(a.x - b.x, a.y - b.y), m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, cam: { ...Poser.st.cam } }; return; }
       if (pts.size > 2) return;
       start = { x: e.clientX, y: e.clientY }; moved = false;
+      if (e.button === 1 || e.button === 2 || e.shiftKey || spaceDown) { e.preventDefault(); mode = 'pan'; drag = { cam: { ...Poser.st.cam } }; return; }
       const { hit } = pick(e.clientX, e.clientY);
       if (!hit) { mode = 'orbit'; drag = { cam: { ...Poser.st.cam } }; return; }
       const j = hit.object.userData.joint;
@@ -7843,14 +7850,12 @@ SCREENS.poser = {
       if (!pts.has(e.pointerId) || !fig) return; const prev = pts.get(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (mode === 'pinch' && pts.size === 2) {
         const [a, b] = [...pts.values()]; const d2 = Math.hypot(a.x - b.x, a.y - b.y), m2 = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-        const c = Poser.st.cam; c.zoom = clamp(drag.cam.zoom * d2 / drag.d, 0.3, 6);
-        const k = fig.d.H * 1.1 / (R.domElement.clientHeight * c.zoom);
-        const Rd = Math.PI / 180; const dx = (m2.x - drag.m.x) * k, dy = (m2.y - drag.m.y) * k;
-        c.tx = drag.cam.tx - dx * Math.cos(c.yaw * Rd); c.ty = drag.cam.ty + dy; placeCam(); return;
+        Poser.st.cam.zoom = clamp(drag.cam.zoom * d2 / drag.d, 0.3, 6); placeCam(); panBy(drag.cam, m2.x - drag.m.x, m2.y - drag.m.y); return;
       }
       if (!start) return;
       if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 5) return;
       moved = true; const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+      if (mode === 'pan') { panBy(drag.cam, e.clientX - start.x, e.clientY - start.y); return; }
       if (mode === 'orbit') { const c = Poser.st.cam; c.yaw = ((c.yaw - dx * 0.4 + 540) % 360) - 180; c.pitch = clamp(c.pitch + dy * 0.3, -60, 89); placeCam(); return; }
       if (mode === 'ik') {
         if (!drag.snap) { snapshot(); drag.snap = true; }
@@ -7889,14 +7894,18 @@ SCREENS.poser = {
       if (mode === 'pinch') { if (pts.size === 0) { mode = null; Poser.save(); } return; }
       if (!moved && start && fig) { const { hit } = pick(start.x, start.y); select(hit ? hit.object.userData.joint : null); }
       if (moved && ['ik', 'turn', 'pole', 'hips', 'bend'].includes(mode)) { ground(); commit(); drawTop(); draw(); drawBars(); }
-      if (mode === 'orbit') Poser.save();
+      if (mode === 'orbit' || mode === 'pan') Poser.save();
       mode = null; start = null; drag = null;
     };
+    let spaceDown = false;
+    const onKeyD = e => { if (e.key === ' ' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && !$('#modal-root').children.length) { e.preventDefault(); spaceDown = true; if (R) R.domElement.style.cursor = 'grab'; } };
+    const onKeyU = e => { if (e.key === ' ') { spaceDown = false; if (R) R.domElement.style.cursor = ''; } };
+    document.addEventListener('keydown', onKeyD); document.addEventListener('keyup', onKeyU);
     const onWheel = e => { e.preventDefault(); const c = Poser.st.cam; c.zoom = clamp(c.zoom * Math.exp(-e.deltaY * 0.0015), 0.3, 6); placeCam(); Poser.save(); };
     const ro = new ResizeObserver(() => fitCanvas()); ro.observe(stage);
     SCREENS.poser._api = { preset: i => { snapshot(); Poser.applyPreset(T, fig, POSE_PRESETS[i][1]); ground(); commit(); select(null); drawBars(); }, fig: () => fig, cam: () => cam, T: () => T };
     UI.cleanup = (prev => () => {
-      prev && prev(); alive = false; ro.disconnect(); cancelAnimationFrame(raf); SCREENS.poser._api = null;
+      prev && prev(); alive = false; ro.disconnect(); cancelAnimationFrame(raf); SCREENS.poser._api = null; document.removeEventListener('keydown', onKeyD); document.removeEventListener('keyup', onKeyU);
       if (fig) commit();
       if (R) { R.dispose(); try { R.forceContextLoss(); } catch (e) { } R.domElement.remove(); R = null; }
     })(UI.cleanup);
@@ -7912,7 +7921,7 @@ SCREENS.poser = {
         grid = new T.GridHelper(6, 24, 0x4a4a4e, 0x303034); scene.add(grid);
         mats = { shaded: looks.shaded(), skin: looks.skin(), silhouette: looks.silhouette(), hl: {} };
         mats.hl.shaded = new T.MeshStandardMaterial({ color: 0x4daafc, roughness: 0.6 }); mats.hl.skin = mats.hl.shaded; mats.hl.silhouette = new T.MeshBasicMaterial({ color: 0x0078d4 });
-        const cv = R.domElement; cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', onUp); cv.addEventListener('wheel', onWheel, { passive: false });
+        const cv = R.domElement; cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', onUp); cv.addEventListener('wheel', onWheel, { passive: false }); cv.addEventListener('contextmenu', e => e.preventDefault());
         rebuild(false); fitCanvas(); drawTop(); drawBars(); UI.refreshChrome();
       } catch (e) { console.error(e); msg.textContent = e.message; msg.classList.add('err'); }
     })();
