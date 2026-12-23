@@ -391,7 +391,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.17.1: the assistant can adjust colours and change layers in the image editor">
+<meta name="publish-note" content="v0.17.2: the assistant stays in the chat after placing a pose figure">
 </head>
 <body>
 <div id="app">
@@ -413,7 +413,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.17.1';
+const APP_VERSION = '0.17.2';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -8386,11 +8386,12 @@ defTool({ name: 'poser.pose', toolset: 'image', category: 'write', summary: `Set
     if (a.look) { const l = String(a.look).toLowerCase(); if (!['shaded', 'silhouette', 'skin'].includes(l)) throw new Error('look = shaded, silhouette or skin'); st.look = l; done.push(l); }
     let pi = -1; if (a.preset) { pi = near(POSE_PRESETS, a.preset); if (pi < 0) throw new Error('preset = ' + POSE_PRESETS.map(p => p[0]).join(', ')); }
     Poser.save(); if (Poser.save.flush) Poser.save.flush();
+    const back = UI.view && UI.view.screen === 'chat' ? { ...UI.view } : null;
     if (UI.view?.screen === 'poser') UI.render(); else UI.go({ screen: 'poser' });
     const t0 = Date.now(); while (!(SCREENS.poser._api && SCREENS.poser._api.fig()) && Date.now() - t0 < 20000) await sleep(150);
     const api = SCREENS.poser._api; if (!api || !api.fig()) throw new Error('The pose screen did not open (the 3D engine may not have loaded).');
     if (pi >= 0) { api.preset(pi); done.push(POSE_PRESETS[pi][0]); }
-    if (a.place) { await api.place(); done.push('placed in the image editor'); }
+    if (a.place) { await api.place(); done.push('placed in the image editor'); if (back) UI.go(back); }
     return { summary: `Pose figure: ${done.join(', ') || 'opened'}.${a.place ? '\n' + edStatus() : ' The user can fine-tune it by dragging, then Place in picture.'}` };
   } });
 
