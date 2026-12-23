@@ -420,7 +420,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.21.0: Tungsten styles as a gallery with pictures and tags (bookmarklet v14)">
+<meta name="publish-note" content="v0.21.1: Tungsten tab links back by itself after a reload (bookmarklet v15)">
 </head>
 <body>
 <div id="app">
@@ -442,7 +442,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.21.0';
+const APP_VERSION = '0.21.1';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -7415,7 +7415,7 @@ const TabLink = {
     if (blank) { try { w.location.href = this.URL; } catch (e) { } }
     this.win = w; if (!blank) this.post({ type: 'hello' }); return w;
   },
-  NOT_LINKED: 'Tungsten is not linked. A refresh of Studio cuts the link to the Tungsten tab it opened: tap "Link the Tungsten tab" (chat\'s attach menu, or ⋮ in the image editor or a tag prompt) to open a new linked one, tap the paste-helper bookmark there, and close the old tab.',
+  NOT_LINKED: 'Tungsten is not linked yet. If Studio just reloaded: switch to the Tungsten tab once and come back, it links back by itself (if the bubble is gone there, tap the bookmark). No Tungsten tab: tap "Link the Tungsten tab" (Tungsten styles screen, chat\'s attach menu, or ⋮ in the image editor or a tag prompt), then tap the bookmark there.',
   waiters: new Map(), pendingPrompt: null,
   ask(msg, ms = 9000) {
     if (!this.alive()) return Promise.reject(new Error(this.NOT_LINKED));
@@ -7447,7 +7447,9 @@ const TabLink = {
   },
   async onMessage(e) {
     if (e.origin !== this.ORIGIN || !e.data || e.data.studio !== 1) return;
-    const m = e.data; if (e.source) this.win = e.source;
+    const was = this.alive(); const m = e.data; if (e.source) this.win = e.source;
+    if (!was && this.alive() && (m.type === 'here' || m.type === 'ping')) { if (this._seen) toast('Tungsten tab linked again', 'ok'); if (/^tgstyles?$/.test(UI.view?.screen || '')) UI.render(); }
+    this._seen = true;
     if (m.type === 'prompt') { const w = this.waiters.get(m.id); if (w) w(m); return; }
     if ((m.type === 'ping' || m.type === 'here') && this.pendingPrompt) { const pp = this.pendingPrompt; this.pendingPrompt = null; this.sendPrompt(pp.positive, pp.negative); }
     if ((m.type === 'ping' || m.type === 'here') && this.pendingStyle) { const ps = this.pendingStyle; this.pendingStyle = null; setTimeout(() => tgPlug(ps.st, ps.opts), 600); }
