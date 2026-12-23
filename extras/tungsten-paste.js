@@ -1,5 +1,5 @@
 (() => {
-  const V = 12;
+  const V = 13;
   if (window.__tgPaste) { if (window.__tgPaste.dataset.v === String(V)) { window.__tgPaste.style.display = ''; return; } window.__tgPaste.style.display = 'none'; }
   const LIMIT = 2 * 1024 * 1024 - 20000;
   const say = (t, bad, warn) => {
@@ -182,6 +182,79 @@
     say(off.length ? 'Style plugged in, but Tungsten changed: ' + off.join(', ') : 'Style plugged in from Studio', false, !!off.length);
     return { ...now, off };
   };
+  const genOf = pr => { if (!pr || typeof pr !== 'object') return null; for (const k of ['image', 'currentImage']) { const im = pr[k]; if (im && typeof im === 'object' && im.generation && typeof im.generation === 'object' && (im.generation.data || im.generation.origin_data)) return im; } return null; };
+  const openGen = () => {
+    const starts = [];
+    for (const d of document.querySelectorAll('[role="dialog"], .mantine-Modal-content, section')) if (shown(d)) { const t = [...d.querySelectorAll('button')].find(b => /^\s*Tweak\s*$/.test(b.textContent) && shown(b)); if (t) starts.push(t); }
+    const big = bigImg(); if (big) starts.push(big);
+    for (const el of starts) {
+      let f = fiberOf(el);
+      for (let i = 0; f && i < 60; i++, f = f.return) { const im = genOf(f.memoizedProps); if (im) return im; }
+    }
+    return null;
+  };
+  const genStyle = im => {
+    const g = im.generation, d = g.origin_data || g.data || {};
+    const mvs = [...(g.model_versions || []), ...(g.stashes || [])], byId = id => mvs.find(m => m && m.uuid === id) || null;
+    const ck = byId(d.model_version_uuid) || mvs.find(m => /checkpoint/i.test(String(m && m.model_type))) || null;
+    const pick = list => (list || []).map(l => ({ mv: byId(l.model_version_uuid), weight: l.weight })), lo = pick(d.loras), em = pick(d.embeddings);
+    const settings = {}; for (const k of SETS) if (d[k] !== undefined && d[k] !== null) settings[k] = d[k];
+    if (settings.width == null && im.width) { settings.width = im.width; settings.height = im.height; }
+    return { positive: d.prompt || '', negative: d.negative_prompt == null ? null : d.negative_prompt, settings, ck, loraMv: lo.filter(x => x.mv), embMv: em.filter(x => x.mv),
+      missing: lo.filter(x => !x.mv).length + em.filter(x => !x.mv).length, form: true, gen: { uuid: im.uuid || null, type: g.type || null } };
+  };
+  const asked = new Map();
+  const askStudio = (m, ms = 6000) => new Promise((ok, no) => {
+    const id = 'q' + Date.now() + Math.random().toString(36).slice(2, 6);
+    const t = setTimeout(() => { asked.delete(id); no(new Error('Studio did not answer: is its tab still open? (A refresh of Studio cuts the link: link the Tungsten tab again from Studio.)')); }, ms);
+    asked.set(id, r => { clearTimeout(t); asked.delete(id); r.error ? no(new Error(r.error)) : ok(r); });
+    if (!toStudioPost({ ...m, id })) { clearTimeout(t); asked.delete(id); no(new Error('Not linked to Studio: open Tungsten from Studio (Link the Tungsten tab), then tap the bookmark here')); }
+  });
+  const GROUPS = [['character', 'Characters'], ['object', 'Objects'], ['background', 'Backgrounds & places'], ['final', 'Final pass'], ['general', 'General']];
+  let sheet = null;
+  const saveGen = async () => {
+    if (!studio && !window.opener) return say('Not linked to Studio: open Tungsten from Studio (Link the Tungsten tab), then tap the bookmark here', true);
+    const im = openGen(); if (!im) return say('Open a generation first (tap a picture in Workspace or Library), then tap this', true);
+    const st = genStyle(im); if (!st.ck) return say('This picture has no model in its settings (an upload?): nothing to save', true);
+    let meta = { chars: [], styles: [] }; try { meta = await askStudio({ type: 'styleMeta' }); } catch (e) { return say(e.message, true); }
+    if (sheet) sheet.remove();
+    const css = 'box-sizing:border-box;width:100%;min-height:38px;padding:7px 10px;border-radius:10px;border:1px solid #3c3c3c;background:#1b1b1c;color:#e7e7e7;font:14px Inter,system-ui,sans-serif';
+    sheet = document.createElement('div');
+    sheet.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:12px;width:min(360px,calc(100vw - 20px));max-height:calc(100vh - 24px);overflow:auto;box-sizing:border-box;padding:14px;border-radius:14px;background:#252526;border:1px solid #333336;box-shadow:0 8px 30px #000c;display:flex;flex-direction:column;gap:9px;color:#cccccc;font:13px Inter,system-ui,sans-serif;pointer-events:auto';
+    const el = (tag, props, ...kids) => { const e = document.createElement(tag); Object.assign(e, props || {}); e.append(...kids); return e; };
+    const lab = t => el('div', { textContent: t, style: 'font-size:12px;color:#9d9d9d;margin-bottom:-4px' });
+    const lw = st.loraMv.map(l => mvName(l.mv) + ' ' + l.weight).join(', ');
+    const info = el('div', { style: 'font-size:12px;line-height:1.4;color:#9d9d9d' });
+    info.textContent = mvName(st.ck) + (lw ? ' · ' + lw : '') + (st.settings.steps ? ` · ${st.settings.steps} steps` : '') + (st.settings.cfg != null ? `, CFG ${st.settings.cfg}` : '') + (st.missing ? ` · ${st.missing} LoRA / embedding not found in this picture's record (left out)` : '');
+    const name = el('input', { type: 'text', placeholder: 'e.g. Mira, Painterly bg', style: css });
+    const grp = el('select', { style: css }); for (const [v, t] of GROUPS) grp.append(el('option', { value: v, textContent: t }));
+    const chr = el('select', { style: css }); chr.append(el('option', { value: '', textContent: 'All characters' })); for (const c of meta.chars || []) chr.append(el('option', { value: c.id, textContent: c.name }));
+    const chrWrap = el('div', { style: 'display:none;flex-direction:column;gap:9px' }, lab('Character'), chr);
+    const withP = el('input', { type: 'checkbox', checked: true, style: 'width:18px;height:18px;margin:0' });
+    const note = el('div', { style: 'font-size:12px;color:#e2c08d;display:none' });
+    const check = () => { const k = name.value.trim().toLowerCase(); const hit = k && (meta.styles || []).some(x => x.toLowerCase() === k); note.style.display = hit ? '' : 'none'; note.textContent = hit ? 'A style with this name exists: Save updates it.' : ''; };
+    name.oninput = check;
+    grp.onchange = () => { chrWrap.style.display = grp.value === 'character' ? 'flex' : 'none'; };
+    chr.onchange = () => { if (!name.value.trim() && chr.value) { name.value = chr.options[chr.selectedIndex].textContent; check(); } };
+    const bt = (t, main) => el('button', { textContent: t, style: 'min-height:38px;padding:0 16px;border-radius:10px;font:600 14px Inter,system-ui,sans-serif;cursor:pointer;' + (main ? 'background:#0078d4;color:#fff;border:1px solid #0078d4' : 'background:#2d2d30;color:#cccccc;border:1px solid #3c3c3c') });
+    const cancel = bt('Cancel'), save = bt('Save to Studio', true);
+    cancel.onclick = () => { sheet.remove(); sheet = null; };
+    save.onclick = async () => {
+      const nm = name.value.trim() || (grp.value === 'character' && chr.value ? chr.options[chr.selectedIndex].textContent : ''); if (!nm) { name.focus(); return say('Give it a name', true); }
+      save.disabled = true; save.textContent = 'Saving…';
+      try {
+        const r = await askStudio({ type: 'saveStyle', name: nm, use: grp.value, charId: grp.value === 'character' ? chr.value || null : null, withPrompt: withP.checked, style: { ...st, gen: undefined } });
+        sheet.remove(); sheet = null; say(`${r.updated ? 'Updated' : 'Saved'} "${r.name}" in Studio (${r.group})`);
+      } catch (e) { save.disabled = false; save.textContent = 'Save to Studio'; say(e.message, true); }
+    };
+    for (const e of [name, grp, chr, withP, save, cancel]) e.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter' && e === name) save.click(); if (ev.key === 'Escape') cancel.click(); });
+    sheet.append(el('div', { textContent: 'Save this generation as a Studio style', style: 'font-weight:600;color:#e7e7e7;font-size:14px' }), info,
+      lab('Name'), name, lab('For'), grp, chrWrap,
+      el('label', { style: 'display:flex;align-items:center;gap:8px;min-height:32px' }, withP, el('span', { textContent: 'Include its prompt and negative' })),
+      note, el('div', { style: 'display:flex;gap:8px;justify-content:flex-end' }, cancel, save));
+    for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click']) sheet.addEventListener(ev, e => e.stopPropagation());
+    bar.append(sheet); setTimeout(() => name.focus(), 60);
+  };
   const readPrompts = () => {
     const p = boxUnder('Prompt'), n = boxUnder('Negative Prompt');
     if (!p) throw new Error('No Prompt box on this page (open tungsten.run/generator)');
@@ -212,6 +285,7 @@
     if (!fromStudio(e.origin) || !e.data || e.data.studio !== 1) return;
     studio = e.source; studioOrigin = e.origin; toS.style.display = '';
     const m = e.data;
+    if (m.type === 'answer') { const w = asked.get(m.id); if (w) w(m); return; }
     if (m.type === 'getPrompt' || m.type === 'setPrompt' || m.type === 'getAll' || m.type === 'applyStyle') {
       try { toStudioPost({ type: 'prompt', id: m.id, ...(m.type === 'setPrompt' ? await writePrompts(m) : m.type === 'applyStyle' ? await applyStyle(m) : m.type === 'getAll' ? readAll() : readPrompts()) }); }
       catch (er) { if (m.type === 'setPrompt' || m.type === 'applyStyle') say(er.message, true); toStudioPost({ type: 'prompt', id: m.id, error: er.message }); }
@@ -279,6 +353,7 @@
     hide: '<path d="M9.9 4.2A10 10 0 0 1 12 4c7 0 10 8 10 8a13 13 0 0 1-1.7 2.7M6.6 6.6C3.9 8.3 2 12 2 12s3 8 10 8a9.7 9.7 0 0 0 5.4-1.6"/><path d="m2 2 20 20"/>',
     open: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    save: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/><path d="M12 7v6M9 10h6"/>',
   };
   const bar = document.createElement('div'); bar.dataset.v = String(V);
   bar.style.cssText = 'position:fixed;z-index:2147483647;left:0;top:0;width:0;height:0;font:13px Inter,system-ui,sans-serif;color:#cccccc';
@@ -297,7 +372,8 @@
   const menu = document.createElement('div'); menu.style.cssText = 'position:fixed;display:none;flex-direction:column;gap:8px';
   const reuse = btn('Reuse the last mask (Alt+M)', 'mask', () => reuseMask().catch(er => say(er.message, true))); reuse.style.display = 'none';
   const toS = btn('Send the picture on screen to Studio (Ctrl+Q)', 'studio', () => sendToStudio().catch(er => say(er.message, true)));
-  menu.append(toS, reuse, btn('Paste → Image Reference (Ctrl+Shift+V)', 'ref', () => fromClipboard('Image Reference')), btn('Paste → Image Source (Ctrl+V)', 'paste', () => fromClipboard('Image Source'), true),
+  const toStyle = btn('Save the open generation as a Studio style', 'save', () => saveGen().catch(er => say(er.message, true)));
+  menu.append(toStyle, toS, reuse, btn('Paste → Image Reference (Ctrl+Shift+V)', 'ref', () => fromClipboard('Image Reference')), btn('Paste → Image Source (Ctrl+V)', 'paste', () => fromClipboard('Image Source'), true),
     btn('Hide (Alt+H, or tap the bookmark, brings it back)', 'hide', () => { bar.style.display = 'none'; }));
   const ver = document.createElement('div'); ver.textContent = 'v' + V; ver.style.cssText = 'align-self:center;font-size:11px;color:#9d9d9d;background:#252526;border:1px solid #333336;border-radius:8px;padding:1px 6px;pointer-events:none';
   menu.append(ver);
