@@ -1,5 +1,5 @@
 (() => {
-  const V = 14;
+  const V = 15;
   if (window.__tgPaste) { if (window.__tgPaste.dataset.v === String(V)) { window.__tgPaste.style.display = ''; return; } window.__tgPaste.style.display = 'none'; }
   const LIMIT = 2 * 1024 * 1024 - 20000;
   const say = (t, bad, warn) => {
@@ -111,13 +111,13 @@
   };
   let seen = null;
   const watch = () => {
-    if ((studio || window.opener) && Date.now() - (watch.t || 0) > 5000) { watch.t = Date.now(); toStudioPost({ type: 'here' }); }
+    if (linked() && Date.now() - (watch.t || 0) > 5000) { watch.t = Date.now(); toStudioPost({ type: 'here' }); }
     if (bar.style.display === 'none') return;
     const P = srcProps(); const d = P && P.data;
     if (d && d.denoise) try { localStorage.setItem(MK + 'D', String(d.denoise)); } catch (e) { }
     if (d && d.maskUri && d.maskUri !== seen) { seen = d.maskUri; remember({ uri: d.maskUri, uuid: d.maskUUID || null, w: d.width, h: d.height }); }
     reuse.style.display = recall() && d && d.imageUri && !d.maskUri ? '' : 'none';
-    dot.style.display = studio || window.opener ? '' : 'none'; if (menu.style.display !== 'none') place();
+    dot.style.display = linked() ? '' : 'none'; if (menu.style.display !== 'none') place();
   };
   const boxUnder = name => {
     const lab = [...document.querySelectorAll('div,p,span,label')].find(e => e.childElementCount === 0 && e.textContent.trim() === name && shown(e));
@@ -215,7 +215,7 @@
   const normTag = t => String(t || '').trim().toLowerCase().replace(/^#+/, '').replace(/\s+/g, ' ').slice(0, 32);
   let sheet = null;
   const saveGen = async () => {
-    if (!studio && !window.opener) return say('Not linked to Studio: open Tungsten from Studio (Link the Tungsten tab), then tap the bookmark here', true);
+    if (!linked()) return say('Not linked to Studio: open Tungsten from Studio (Link the Tungsten tab), then tap the bookmark here', true);
     const im = openGen(); if (!im) return say('Open a generation first (tap a picture in Workspace or Library), then tap this', true);
     const st = genStyle(im); if (!st.ck) return say('This picture has no model in its settings (an upload?): nothing to save', true);
     let meta = { chars: [], styles: [], list: [] }; try { meta = await askStudio({ type: 'styleMeta' }); } catch (e) { return say(e.message, true); }
@@ -324,11 +324,25 @@
     return now;
   };
   const fromStudio = o => /^https:\/\/([a-z0-9-]+\.)*perchance\.org$/.test(o);
-  let studio = null, studioOrigin = null;
-  const toStudioPost = m => { const w = studio || window.opener; if (!w) return false; try { w.postMessage({ studio: 1, ...m }, studio ? studioOrigin : '*'); return true; } catch (e) { return false; } };
+  let studio = null, studioOrigin = null, studioTop = null;
+  const live = w => { try { return !!w && !w.closed; } catch (e) { return false; } };
+  const grabTop = w => { try { const t = w && w.top; if (t && t !== window.top && live(t)) studioTop = t; } catch (e) { } };
+  grabTop(window.opener);
+  const studioFrames = () => { const out = []; try { if (!live(studioTop)) return out; const walk = (w, d) => { for (let i = 0; i < Math.min(w.length, 12); i++) { const f = w[i]; out.push(f); if (d < 2) walk(f, d + 1); } }; walk(studioTop, 0); } catch (e) { } return out; };
+  const linked = () => live(studio) || live(window.opener) || (!!studioOrigin && live(studioTop));
+  const toStudioPost = m => {
+    const msg = { studio: 1, ...m };
+    const w = live(studio) ? studio : live(window.opener) ? window.opener : null;
+    if (w) { try { w.postMessage(msg, w === studio ? studioOrigin : '*'); return true; } catch (e) { } }
+    if (!studioOrigin) return false; const fs = studioFrames(); if (!fs.length) return false;
+    for (const f of fs) { try { f.postMessage(msg, studioOrigin); } catch (e) { } }
+    return true;
+  };
+  const hello = () => { if (document.visibilityState === 'visible' && linked()) { watch.t = Date.now(); toStudioPost({ type: 'here' }); } };
+  document.addEventListener('visibilitychange', hello); addEventListener('focus', hello); addEventListener('pageshow', hello);
   window.addEventListener('message', async e => {
     if (!fromStudio(e.origin) || !e.data || e.data.studio !== 1) return;
-    studio = e.source; studioOrigin = e.origin; toS.style.display = '';
+    studio = e.source; studioOrigin = e.origin; grabTop(e.source); toS.style.display = '';
     const m = e.data;
     if (m.type === 'answer') { const w = asked.get(m.id); if (w) w(m); return; }
     if (m.type === 'getPrompt' || m.type === 'setPrompt' || m.type === 'getAll' || m.type === 'applyStyle') {
@@ -363,7 +377,7 @@
     return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('could not read the picture')), 'image/png'));
   };
   const sendToStudio = async () => {
-    if (!studio && !window.opener) return say('Not linked to Studio: open Tungsten from Studio (Image editor → Open the linked Tungsten tab)', true);
+    if (!linked()) return say('Not linked to Studio: open Tungsten from Studio (Image editor → Open the linked Tungsten tab)', true);
     const img = bigImg(); if (!img) return say('No picture on screen: open one first', true);
     const src = img.currentSrc || img.src; let blob = null;
     let gerr = null; try { blob = await getBlob(src); } catch (e) { gerr = e; }
@@ -373,7 +387,7 @@
       blob = await new Promise(r => c.toBlob(r, 'image/png'));
     }
     if (!toStudioPost({ type: 'image', id: 't' + Date.now(), blob, name: 'From Tungsten' })) return say('Studio tab is gone: open Tungsten from Studio again', true);
-    try { (studio || window.opener).focus(); } catch (e) { }
+    try { (live(studio) ? studio : live(window.opener) ? window.opener : studioTop).focus(); } catch (e) { }
     say('Sent to Studio (' + Math.round(blob.size / 1024) + ' KB): switch to the Studio tab');
   };
   const take = async (blob, label) => {
