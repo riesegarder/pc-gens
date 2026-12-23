@@ -1,5 +1,5 @@
 (() => {
-  const V = 11;
+  const V = 12;
   if (window.__tgPaste) { if (window.__tgPaste.dataset.v === String(V)) { window.__tgPaste.style.display = ''; return; } window.__tgPaste.style.display = 'none'; }
   const LIMIT = 2 * 1024 * 1024 - 20000;
   const say = (t, bad, warn) => {
@@ -125,7 +125,7 @@
     if (!ta && name === 'Negative Prompt') ta = document.querySelector('textarea[placeholder^="Enter negative prompt"]');
     return ta || null;
   };
-  const modelInfo = () => {
+  const modelProps = () => {
     const lab = [...document.querySelectorAll('div,p,span,label')].find(e => e.childElementCount === 0 && e.textContent.trim() === 'Model' && shown(e));
     const el = lab && lab.nextElementSibling; if (!el) return null;
     const nodes = [el, ...el.querySelectorAll('*')].slice(0, 30);
@@ -133,13 +133,54 @@
       let f = fiberOf(n);
       for (let i = 0; f && i < 30; i++, f = f.return) {
         const pr = f.memoizedProps;
-        if (pr && typeof pr === 'object' && typeof pr.onCheckpointChange === 'function' && Array.isArray(pr.loras)) {
-          const nm = mv => mv ? [mv.model_name, mv.name].filter(Boolean).filter((x, j, a) => a.indexOf(x) === j).join(' · ') : '';
-          return { model: nm(pr.checkpoint), loras: pr.loras.map(l => ({ name: nm(l.mv), weight: l.weight, triggers: (l.mv && l.mv.extra && l.mv.extra.trigger_words) || [] })) };
+        if (pr && typeof pr === 'object' && typeof pr.onCheckpointChange === 'function' && Array.isArray(pr.loras)) return liveOf(f).memoizedProps;
+      }
+    }
+    return null;
+  };
+  const mvName = mv => mv ? [mv.model_name, mv.name].filter(Boolean).filter((x, j, a) => a.indexOf(x) === j).join(' · ') : '';
+  const modelInfo = () => {
+    const pr = modelProps(); if (!pr) return null;
+    return { model: mvName(pr.checkpoint), loras: pr.loras.map(l => ({ name: mvName(l.mv), weight: l.weight, triggers: (l.mv && l.mv.extra && l.mv.extra.trigger_words) || [] })) };
+  };
+  const formState = () => {
+    const ta = boxUnder('Prompt'); let f = ta && fiberOf(ta);
+    for (let i = 0; f && i < 80; i++, f = f.return) {
+      for (const g of [f, f.alternate]) {
+        let hk = g && g.memoizedState;
+        for (let j = 0; hk && typeof hk === 'object' && j < 200; j++, hk = hk.next) {
+          const q = hk.queue, st = q && q.lastRenderedState;
+          if (st && typeof st === 'object' && 'negative_prompt' in st && 'loras' in st && 'model_version_uuid' in st && typeof q.dispatch === 'function') return { values: st, set: q.dispatch };
         }
       }
     }
     return null;
+  };
+  const SETS = ['width', 'height', 'steps', 'cfg', 'sampler', 'scheduler', 'clip_skip', 'vae'];
+  const readAll = () => {
+    const r = readPrompts(), F = formState(), P = modelProps();
+    const settings = {}; if (F) for (const k of SETS) if (F.values[k] !== undefined) settings[k] = F.values[k];
+    const clean = a => (a || []).map(l => ({ mv: l.mv, weight: l.weight }));
+    return { ...r, settings, ck: P ? P.checkpoint || null : null, loraMv: P ? clean(P.loras) : [], embMv: P ? clean(P.embeddings) : [], form: !!F };
+  };
+  const tick = ms => new Promise(r => setTimeout(r, ms));
+  const applyStyle = async m => {
+    let P = modelProps(), F = formState();
+    if (!P || !F) throw new Error('Could not reach Tungsten\'s form (open tungsten.run/generator; its page may have changed)');
+    if (m.ck && m.ck.uuid && F.values.model_version_uuid !== m.ck.uuid) { P.onCheckpointChange(m.ck); await tick(250); P = modelProps(); F = formState(); }
+    if (Array.isArray(m.loras)) { P.onLoraChange(m.loras.filter(l => l && l.mv && l.mv.uuid)); await tick(60); }
+    if (Array.isArray(m.embeddings) && P.onEmbeddingChange) { P.onEmbeddingChange(m.embeddings.filter(l => l && l.mv && l.mv.uuid)); await tick(60); }
+    const patch = {}; for (const k of SETS) if (m.settings && m.settings[k] !== undefined) patch[k] = m.settings[k];
+    if (typeof m.positive === 'string') patch.prompt = m.positive;
+    if (typeof m.negative === 'string') patch.negative_prompt = m.negative;
+    formState().set(cur => ({ ...cur, ...patch }));
+    await tick(350);
+    const now = readAll(), off = [];
+    if (m.ck && m.ck.uuid && formState().values.model_version_uuid !== m.ck.uuid) off.push('model');
+    if (Array.isArray(m.loras)) { const have = new Map((formState().values.loras || []).map(l => [l.model_version_uuid, l.weight])); for (const l of m.loras) if (have.get(l.mv.uuid) !== l.weight) off.push('LoRA ' + mvName(l.mv)); }
+    for (const k of Object.keys(patch)) if (k !== 'prompt' && k !== 'negative_prompt' && formState().values[k] !== patch[k]) off.push(k);
+    say(off.length ? 'Style plugged in, but Tungsten changed: ' + off.join(', ') : 'Style plugged in from Studio', false, !!off.length);
+    return { ...now, off };
   };
   const readPrompts = () => {
     const p = boxUnder('Prompt'), n = boxUnder('Negative Prompt');
@@ -171,9 +212,9 @@
     if (!fromStudio(e.origin) || !e.data || e.data.studio !== 1) return;
     studio = e.source; studioOrigin = e.origin; toS.style.display = '';
     const m = e.data;
-    if (m.type === 'getPrompt' || m.type === 'setPrompt') {
-      try { toStudioPost({ type: 'prompt', id: m.id, ...(m.type === 'setPrompt' ? await writePrompts(m) : readPrompts()) }); }
-      catch (er) { if (m.type === 'setPrompt') say(er.message, true); toStudioPost({ type: 'prompt', id: m.id, error: er.message }); }
+    if (m.type === 'getPrompt' || m.type === 'setPrompt' || m.type === 'getAll' || m.type === 'applyStyle') {
+      try { toStudioPost({ type: 'prompt', id: m.id, ...(m.type === 'setPrompt' ? await writePrompts(m) : m.type === 'applyStyle' ? await applyStyle(m) : m.type === 'getAll' ? readAll() : readPrompts()) }); }
+      catch (er) { if (m.type === 'setPrompt' || m.type === 'applyStyle') say(er.message, true); toStudioPost({ type: 'prompt', id: m.id, error: er.message }); }
       return;
     }
     if (m.type !== 'image' || !(m.blob instanceof Blob)) return;
