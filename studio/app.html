@@ -87,6 +87,25 @@ a { color: var(--accent); }
 #dock iframe { flex: 1; min-height: 0; width: 100%; border: 0; background: #fff; }
 #dock.min iframe { height: 0; flex: 0 0 0; }
 #tb-dock.on { color: var(--accent); }
+#tb-tg { position: relative; }
+#tb-tg .tg-dot { position: absolute; top: 7px; right: 7px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--bg); display: none; }
+#tb-tg.linked .tg-dot { display: block; background: var(--green); } #tb-tg.waiting .tg-dot { display: block; background: var(--yellow); }
+.tgh { display: flex; flex-direction: column; gap: 12px; max-width: 760px; margin: 0 auto; }
+.tgh-status { display: flex; flex-direction: column; gap: 10px; }
+.tgh-state { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--fg2); }
+.tgh-state .dotx { width: 12px; height: 12px; border-radius: 50%; flex: none; background: var(--bg4); }
+.tgh-state.linked .dotx { background: var(--green); } .tgh-state.waiting .dotx { background: var(--yellow); }
+.tgh-now { font-size: 12px; color: var(--dim); line-height: 1.45; }
+.tgh-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tgh-act { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; min-height: 76px; min-width: 0; padding: 10px 12px; border-radius: 12px; text-align: left; background: var(--bg2); white-space: normal; overflow: hidden; }
+.tgh-act b, .tgh-act span { max-width: 100%; overflow-wrap: anywhere; }
+.tgh-go { flex: 1 1 100%; }
+.tgh-act svg { color: var(--accent); } .tgh-act b { color: var(--fg2); font-weight: 600; font-size: 13px; } .tgh-act span { color: var(--dim); font-size: 11.5px; line-height: 1.3; font-weight: 400; }
+.tgh-strip { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.tgh-strip::-webkit-scrollbar { display: none; }
+.tgh-st { flex: 0 0 86px; display: flex; flex-direction: column; gap: 4px; padding: 0; min-height: 0; border: 0; background: transparent; text-align: left; }
+.tgh-st .tgs-pic { border-radius: 10px; overflow: hidden; width: 86px; }
+.tgh-st span { font-size: 11.5px; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 86px; }
 .screen { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; -webkit-overflow-scrolling: touch; }
 .screen-inner { max-width: 760px; margin: 0 auto; padding-bottom: 40px; }
 
@@ -151,6 +170,8 @@ a { color: var(--accent); }
 .tgs-taged { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .tgs-taged .chip { min-height: 36px; cursor: pointer; }
 .tgs-taginp { width: 110px; min-height: 36px; border-radius: 18px; padding: 0 12px; }
+.tgb-n { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--bg4); color: var(--fg2); font-size: 12px; font-weight: 600; display: grid; place-items: center; }
+.tgb-drag { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1px dashed var(--accent); color: var(--accent); text-decoration: none; cursor: grab; }
 .tgs-add { border: 1px dashed var(--border2); color: var(--dim); }
 .chip.on { border-color: #1d4f78; background: #10304a; color: var(--accent); }
 .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--bg3); color: var(--teal); margin: 0 4px 4px 0; }
@@ -420,7 +441,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.21.1: Tungsten tab links back by itself after a reload (bookmarklet v15)">
+<meta name="publish-note" content="v0.22.0: Tungsten hub (link, styles, prompts in one place) and a copy button for">
 </head>
 <body>
 <div id="app">
@@ -430,6 +451,7 @@ details.box > .in { padding: 0 14px 14px; }
     <div id="tb-title"><div id="tb-t1" class="ellipsis">Studio</div><div id="tb-t2" class="ellipsis"></div></div>
     <button id="tb-stop" class="danger" style="display:none" aria-label="Stop everything">Stop</button>
     <button id="tb-perm" style="display:none"></button>
+    <button id="tb-tg" class="ghost icon" aria-label="Tungsten" title="Tungsten"><span class="tg-dot"></span></button>
     <button id="tb-dock" class="ghost icon" aria-label="Side site panel"></button>
     <button id="tb-search" class="ghost icon" aria-label="Search"></button>
     <button id="tb-more" class="ghost icon" aria-label="More"></button>
@@ -442,7 +464,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.21.1';
+const APP_VERSION = '0.22.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -651,6 +673,8 @@ const ICONS = {
   upload: '<path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
   download: '<path d="M12 3v12M7 10l5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  zap: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  bookmark: '<path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
   activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
   library: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
   project: '<path d="m12 2 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/>',
@@ -4623,7 +4647,7 @@ function createTiles(done, extra = []) {
     ['book', '#dcdcaa', 'Library', 'Characters, styles', id => UI.go({ screen: 'biblelist', id })],
     ['hash', '#d7ba7d', 'Tag prompts', 'Danbooru tags, scenes', id => newTagPromptFlow(id)],
     ['brush', '#ce9178', 'Edit image', 'Paste, paint, copy back', () => UI.go({ screen: 'paint' })],
-    ['palette', '#9cdcfe', 'Tungsten styles', 'Model + LoRAs, one tap', () => UI.go({ screen: 'tgstyles' })],
+    ['zap', '#9cdcfe', 'Tungsten', 'Link, styles, prompts', () => UI.go({ screen: 'tungsten' })],
     ...extra].map(tile));
 }
 function createSheet() {
@@ -5371,6 +5395,25 @@ function evaluateChat(s) {
   resultModal('Character check', s, () => TOOLS.get('roleplay.evaluate').run({ session: s.id }, userCtx(FS.projectOf(s.id)?.id)), 'Reading the chat…');
 }
 
+const TG_BOOKMARKLET = `javascript:(()=>{fetch('https://raw.githubusercontent.com/riesegarder/pc-gens/main/extras/tungsten-paste.js?'+Date.now()).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.text()}).then(t=>{const s=document.createElement('script');s.textContent=t;document.body.append(s)}).catch(e=>alert('Paste helper did not load: '+e.message))})()`;
+function tgBookmarkSheet() {
+  const step = (n, ...t) => h('div', { class: 'row', style: { gap: '10px', alignItems: 'flex-start' } }, h('span', { class: 'tgb-n' }, String(n)), h('div', { style: { minWidth: 0 } }, ...t));
+  const fine = matchMedia('(any-pointer: fine)').matches;
+  const drag = h('a', { class: 'tgb-drag', href: TG_BOOKMARKLET, draggable: 'true', title: 'Drag me to the bookmarks bar', onclick: e => { e.preventDefault(); toast('Drag it to the bookmarks bar (tapping it does nothing here)', 'info'); } }, icon('bookmark', { cls: 'sm' }), 'Tungsten helper');
+  const code = h('textarea', { class: 'mono', rows: 4, readonly: true, value: TG_BOOKMARKLET, onfocus: e => e.target.select() });
+  Modal.open({ title: 'Tungsten helper bookmark', wide: true, body: h('div', { class: 'col', style: { gap: '12px' } },
+    h('div', { class: 'hint', style: { margin: 0 } }, 'The paste helper (the bubble on Tungsten) runs from a bookmark. Browsers don\'t let a page create bookmarks, so you paste it in once per browser:'),
+    h('button', { class: 'primary', style: { alignSelf: 'stretch' }, onclick: () => copyText(TG_BOOKMARKLET, 'Bookmark code copied: now make the bookmark (steps below)') }, icon('copy', { cls: 'sm' }), 'Copy the bookmark code'),
+    h('div', { class: 'label', style: { margin: '4px 0 0' } }, 'On the phone (Brave / Chrome)'),
+    step(1, 'Tap ', h('b', null, 'Copy'), ' above.'),
+    step(2, 'Bookmark any page: ', h('b', null, '⋯ → ☆'), ' (the star). Right after, tap ', h('b', null, 'Edit'), ' on the message at the bottom. Missed it: ⋯ → Bookmarks, ⋯ next to the new bookmark → Edit.'),
+    step(3, 'Name: ', h('b', null, 'Tungsten helper'), '. URL: clear it, long-press → ', h('b', null, 'Paste'), '. Save.'),
+    step(4, 'To use it: on tungsten.run, tap the address bar, type ', h('b', null, 'Tungsten helper'), ' and tap the bookmark in the suggestions. The bubble appears.'),
+    h('div', { class: 'label', style: { margin: '4px 0 0' } }, 'On a computer'),
+    h('div', { class: 'row wrap', style: { gap: '10px', alignItems: 'center' } }, drag, h('span', { class: 'hint', style: { margin: 0 } }, fine ? 'Drag this to the bookmarks bar (Ctrl+Shift+B shows it). Done.' : 'Drag this to the bookmarks bar on a computer.')),
+    h('div', { class: 'label', style: { margin: '4px 0 0' } }, 'Or copy it by hand'), code,
+    h('div', { class: 'hint', style: { margin: 0 } }, 'Brave Sync (Settings → Sync) copies every bookmark, this one too, to your other devices. Studio\'s own data does not sync: Settings → Export here, Import on the other device.')) });
+}
 SCREENS.settings = {
   title() { return { t1: 'Settings', t2: 'Studio v' + APP_VERSION }; },
   context() { return 'Settings screen'; },
@@ -5411,6 +5454,9 @@ SCREENS.settings = {
       field('Images generated at the same time', numSet('imgParallel', 1, 4)),
       field('Characters in prompts', seg([['sentences', 'Own sentences'], ['text', 'As written']], SETTINGS.charStyle || 'sentences', async val => { SETTINGS.charStyle = val; await saveSettings(); }), 'Own sentences ties each detail to its character ("The tall elf man has bright blue eyes."), so colours and clothes mix up less.'),
       field('Check takes after generating', seg([[false, 'Off'], [true, 'On']], !!SETTINGS.checkTakes, async val => { SETTINGS.checkTakes = val; await saveSettings(); }), 'After each batch the AI looks at every image, answers yes/no questions from the prompt and marks the best take. One AI call per image.'),
+      h('div', { class: 'label' }, 'Tungsten helper bookmark'),
+      h('div', { class: 'row wrap', style: { gap: '8px' } }, h('button', { class: 'primary', onclick: () => copyText(TG_BOOKMARKLET, 'Bookmark code copied: bookmark any page, Edit, paste it as the URL') }, icon('copy', { cls: 'sm' }), 'Copy the bookmark code'), h('button', { onclick: tgBookmarkSheet }, icon('bookmark', { cls: 'sm' }), 'How to add it…')),
+      h('div', { class: 'hint' }, 'For a new device or browser: the helper bubble on Tungsten runs from this bookmark.'),
       h('div', { class: 'label' }, 'Site panel'),
       field('Site shown in the panel', (() => { const el = h('input', { type: 'url', value: SETTINGS.dockUrl, onchange: async () => { let u = el.value.trim(); if (!u) u = DEFAULT_SETTINGS.dockUrl; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; el.value = u; await Dock.setUrl(u); toast('Panel site changed'); } }); return el; })(), 'The panel button in the top bar opens this site under Studio, so you can copy from Studio and paste there without switching tabs. Studio cannot type into the site or read it. If the site will not let you log in inside the panel, use its Open-in-new-tab button.'),
       h('div', { class: 'label' }, 'Export'), scopeSel, h('label', { class: 'row', style: { marginTop: '6px' } }, withImages, h('span', null, 'Include images (bigger file)')), exportBtns,
@@ -7413,7 +7459,7 @@ const TabLink = {
     if (!w) { toast('The browser did not open the Tungsten tab (pop-ups blocked?)', 'err'); return null; }
     let blank = false; try { blank = !w.location.href || w.location.href === 'about:blank'; } catch (e) { blank = false; }
     if (blank) { try { w.location.href = this.URL; } catch (e) { } }
-    this.win = w; if (!blank) this.post({ type: 'hello' }); return w;
+    this.win = w; if (!blank) this.post({ type: 'hello' }); setTimeout(tgBadge, 50); return w;
   },
   NOT_LINKED: 'Tungsten is not linked yet. If Studio just reloaded: switch to the Tungsten tab once and come back, it links back by itself (if the bubble is gone there, tap the bookmark). No Tungsten tab: tap "Link the Tungsten tab" (Tungsten styles screen, chat\'s attach menu, or ⋮ in the image editor or a tag prompt), then tap the bookmark there.',
   waiters: new Map(), pendingPrompt: null,
@@ -7448,7 +7494,10 @@ const TabLink = {
   async onMessage(e) {
     if (e.origin !== this.ORIGIN || !e.data || e.data.studio !== 1) return;
     const was = this.alive(); const m = e.data; if (e.source) this.win = e.source;
+    const newly = this.heardFor !== this.win; this.heardFor = this.win; this.heard = Date.now();
+    if (newly) { tgBadge(); if (UI.view?.screen === 'tungsten') UI.render(); }
     if (!was && this.alive() && (m.type === 'here' || m.type === 'ping')) { if (this._seen) toast('Tungsten tab linked again', 'ok'); if (/^tgstyles?$/.test(UI.view?.screen || '')) UI.render(); }
+    if (newly && (m.type === 'ping' || m.type === 'here') && !this._seen && UI.view?.screen !== 'tungsten') toast('Tungsten is linked', 'ok');
     this._seen = true;
     if (m.type === 'prompt') { const w = this.waiters.get(m.id); if (w) w(m); return; }
     if ((m.type === 'ping' || m.type === 'here') && this.pendingPrompt) { const pp = this.pendingPrompt; this.pendingPrompt = null; this.sendPrompt(pp.positive, pp.negative); }
@@ -7679,6 +7728,7 @@ SCREENS.tgstyles = {
   more() {
     return [{ icon: 'download', label: 'Save what is on Tungsten as a style…', onClick: () => tgSaveFlow() },
       { icon: 'open', label: TabLink.alive() ? 'Go to the linked Tungsten tab' : 'Link / open the Tungsten tab', onClick: () => TabLink.ensure() },
+      { icon: 'bookmark', label: 'Tungsten helper bookmark (new device)…', onClick: tgBookmarkSheet },
       { icon: '✦', label: 'Ask the assistant about this', onClick: () => askAssistant(curProjectId(), UI.contextFor()) }];
   },
   render(v, main) {
@@ -7748,6 +7798,58 @@ SCREENS.tgstyle = {
   },
 };
 const PAINT_ICON = { brush: 'brush', eraser: 'eraser', blur: 'droplet', smudge: 'smudge', fill: 'bucket', picker: 'pipette', rect: 'rectsel', lasso: 'lasso', poly: 'polysel', wand: 'wand', move: 'drag', hand: 'hand' };
+const tgState = () => !TabLink.alive() ? 'off' : TabLink.heardFor === TabLink.win ? 'linked' : 'waiting';
+function tgBadge() { const b = $('#tb-tg'); if (!b) return; const st = tgState(); b.classList.toggle('linked', st === 'linked'); b.classList.toggle('waiting', st === 'waiting'); b.title = 'Tungsten: ' + (st === 'linked' ? 'linked' : st === 'waiting' ? 'tap the helper bookmark in its tab' : 'not linked'); }
+setInterval(tgBadge, 3000);
+function tgPromptSheet(r) {
+  const box = (label, t) => field(label, h('div', { class: 'col', style: { gap: '6px' } }, h('textarea', { class: 'mono', rows: 4, readonly: true, value: t || '' }), h('button', { class: 'small', style: { alignSelf: 'flex-start' }, onclick: () => copyText(t || '', label + ' copied') }, icon('copy', { cls: 'sm' }), 'Copy')));
+  Modal.open({ title: 'On Tungsten now', wide: true, body: h('div', { class: 'col', style: { gap: '12px' } }, box('Prompt', r.positive), r.negative != null ? box('Negative', r.negative) : null,
+    r.model ? h('div', { class: 'hint', style: { margin: 0 } }, 'Model: ' + r.model + ((r.loras || []).length ? ' · LoRAs: ' + r.loras.map(l => l.name + ' ' + l.weight).join(', ') : '')) : null) });
+}
+function tgFillSheet() {
+  const pos = h('textarea', { class: 'mono', rows: 5, placeholder: 'Prompt (left empty = not changed)' }), neg = h('textarea', { class: 'mono', rows: 3, placeholder: 'Negative (left empty = not changed)' });
+  const m = Modal.open({ title: 'Fill Tungsten\'s prompt', wide: true, body: h('div', { class: 'col', style: { gap: '12px' } },
+    h('div', { class: 'row', style: { gap: '8px' } }, h('button', { class: 'small', onclick: async e => { await busy(e.currentTarget, 'Reading…', async () => { try { const r = await TabLink.getPrompt(); pos.value = r.positive || ''; neg.value = r.negative || ''; } catch (er) { toast(er.message, 'err'); } }); } }, icon('download', { cls: 'sm' }), 'Start from what is there')),
+    field('Prompt', pos), field('Negative', neg)),
+    foot: [h('button', { onclick: () => m.close() }, 'Cancel'), h('button', { class: 'primary', onclick: () => { const p = pos.value.trim() ? pos.value : null, n = neg.value.trim() ? neg.value : null; if (p == null && n == null) return toast('Nothing to fill in', 'err'); m.close(); TabLink.sendPrompt(p, n); } }, icon('send', { cls: 'sm' }), 'Fill in on Tungsten')] });
+  setTimeout(() => pos.focus(), 50);
+}
+function tgNeed(fn) { return async () => { if (tgState() === 'off') { TabLink.ensure(); UI.render(); return toast('Opening Tungsten: tap the helper bookmark there, then try again', 'info'); } try { await fn(); } catch (e) { toast(e.message, 'err'); } }; }
+SCREENS.tungsten = {
+  title() { const st = tgState(); return { t1: 'Tungsten', t2: st === 'linked' ? 'Linked' : st === 'waiting' ? 'Tab open: tap the helper bookmark there' : 'Not linked' }; },
+  context() { return 'Tungsten hub (link: ' + tgState() + '). Styles: ' + (TgStyles.all().map(s => s.name).join(', ') || 'none'); },
+  more() { return [{ icon: 'bookmark', label: 'Helper bookmark (new device)…', onClick: tgBookmarkSheet }, { icon: 'panel', label: Dock.isOpen() ? 'Close the side panel' : 'Tungsten in the side panel', onClick: () => Dock.toggle() }]; },
+  render(v, main) {
+    const st = tgState(), re = () => UI.render();
+    const stateRow = h('div', { class: 'tgh-state ' + st }, h('span', { class: 'dotx' }), st === 'linked' ? 'Linked to the Tungsten tab' : st === 'waiting' ? 'Tungsten tab is open' : 'Not linked');
+    const now = h('div', { class: 'tgh-now' });
+    const status = h('div', { class: 'card tgh-status' }, stateRow,
+      st === 'linked' ? now : h('div', { class: 'hint', style: { margin: 0 } }, st === 'waiting' ? 'Go to it and tap the helper bookmark (once per tab). This turns green by itself.' : 'Opens Tungsten in a new tab. Tap the helper bookmark there once; after that Studio and Tungsten talk directly. If Studio reloads, switching to the Tungsten tab relinks by itself.'),
+      h('div', { class: 'row wrap', style: { gap: '8px' } },
+        st === 'off' ? h('button', { class: 'primary tgh-go', onclick: () => { TabLink.ensure(); setTimeout(re, 300); } }, icon('open', { cls: 'sm' }), 'Open & link Tungsten')
+          : h('button', { class: (st === 'waiting' ? 'primary ' : '') + 'grow', onclick: () => TabLink.ensure() }, icon('open', { cls: 'sm' }), 'Go to the Tungsten tab'),
+        st === 'linked' ? h('button', { onclick: re }, icon('retry', { cls: 'sm' }), 'Refresh') : null,
+        st !== 'linked' ? h('button', { onclick: tgBookmarkSheet }, icon('bookmark', { cls: 'sm' }), 'No bookmark yet?') : null));
+    if (st === 'linked') { now.textContent = 'Reading what is set on Tungsten…'; TabLink.getAll().then(r => { now.textContent = ['Model: ' + (r.model || TgStyles.mvName(r.ck)), (r.loras || []).length ? 'LoRAs: ' + r.loras.map(l => l.name + ' ' + l.weight).join(', ') : 'No LoRAs', ['steps', 'cfg', 'sampler'].filter(k => r.settings?.[k] != null).map(k => k + ' ' + r.settings[k]).join(' · ')].filter(Boolean).join('\n'); now.style.whiteSpace = 'pre-line'; }, e => { now.textContent = e.message; }); }
+    const act = (ic, title, sub, fn) => h('button', { class: 'tgh-act', onclick: fn }, icon(ic), h('b', null, title), h('span', null, sub));
+    const d = Paint.doc;
+    const acts = h('div', { class: 'tgh-acts' },
+      act('send', 'Send picture', d ? (Paint.maskHas() ? 'Editor picture + mask → Image Source' : 'Editor picture → Image Source') : 'Open a picture in the editor first', d ? tgNeed(() => TabLink.send()) : () => UI.go({ screen: 'paint' })),
+      act('palette', 'Plug in a style', TgStyles.all().length ? TgStyles.all().length + ' saved' : 'None saved yet', () => tgStyleMenu()),
+      act('download', 'Save as a style', 'What is set on Tungsten now', tgNeed(() => tgSaveFlow())),
+      act('gallery', 'Styles gallery', 'Pictures, tags, weights', () => UI.go({ screen: 'tgstyles' })),
+      act('clipboard', 'Read the prompt', 'See / copy what is in its boxes', tgNeed(async () => tgPromptSheet(await TabLink.getPrompt()))),
+      act('pen', 'Fill the prompt', 'Type or paste, it goes into its boxes', tgNeed(() => tgFillSheet())),
+      act('panel', Dock.isOpen() ? 'Close side panel' : 'Side panel', 'Tungsten inside Studio (no helper there)', () => { Dock.toggle(); setTimeout(re, 100); }),
+      act('bookmark', 'Helper bookmark', 'Copy it for a new device', tgBookmarkSheet));
+    const styles = TgStyles.all().slice().sort((a, b) => (b.used || b.updated || b.created || 0) - (a.used || a.updated || a.created || 0)).slice(0, 12);
+    const strip = styles.length ? h('div', null, h('div', { class: 'row', style: { alignItems: 'center', margin: '2px 0 6px' } }, h('div', { class: 'label grow', style: { margin: 0 } }, 'Plug in'), h('button', { class: 'ghost small', onclick: () => UI.go({ screen: 'tgstyles' }) }, 'All styles')),
+      h('div', { class: 'tgh-strip' }, styles.map(x => h('button', { class: 'tgh-st', 'aria-label': 'Plug in ' + x.name, onclick: () => tgPlug(x) },
+        h('div', { class: 'tgs-pic' }, x.pics?.length ? tgPicImg(x.pics[0]) : h('div', { class: 'tgs-nopic' }, icon(TG_USE_ICON[x.use || 'general']))), h('span', null, x.name))))) : null;
+    screenWrap(main, h('div', { class: 'tgh' }, status, strip, acts));
+  },
+};
+$('#tb-tg').prepend(icon('zap')); $('#tb-tg').onclick = () => { if (UI.view?.screen !== 'tungsten') UI.go({ screen: 'tungsten' }); };
 SCREENS.paint = {
   title() { const d = Paint.doc; return { t1: 'Image editor', t2: d ? `${d.name} · ${d.w}×${d.h}` : 'Paste or open a picture' }; },
   context() { const d = Paint.doc; return d ? `Image editor: "${d.name}" ${d.w}×${d.h}, ${d.layers.length} layer(s)` : 'Image editor (nothing open)'; },
