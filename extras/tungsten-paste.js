@@ -1,8 +1,34 @@
 (() => {
-  const V = 16;
+  const V = 17;
   const LIGHT = document.contentType === 'text/plain' || /\/robots\.txt$/.test(location.pathname);
   const API = 'https://api.tungsten.run/v1', FPK = '__tgFp';
-  try { const o0 = XMLHttpRequest.prototype.setRequestHeader; if (!o0.__tg) { const w = function (k, v) { if (/^x-fingerprint$/i.test(k) && v) { try { localStorage.setItem(FPK, String(v)); } catch (e) { } } return o0.apply(this, arguments); }; w.__tg = 1; XMLHttpRequest.prototype.setRequestHeader = w; } } catch (e) { }
+  try { const o0 = XMLHttpRequest.prototype.setRequestHeader; if (!o0.__tg) { const w = function (k, v) { if (/^x-fingerprint$/i.test(k) && v) { try { localStorage.setItem(FPK, String(v)); localStorage.setItem(FPK + 'T', String(Date.now())); } catch (e) { } } return o0.apply(this, arguments); }; w.__tg = 1; XMLHttpRequest.prototype.setRequestHeader = w; } } catch (e) { }
+  const wpReq = w => { try { const c = w.webpackChunk_N_E; if (!c || !c.push) return null; let req = null; c.push([['tgfp' + Date.now() + Math.random()], {}, r => { req = r; }]); return req; } catch (e) { return null; } };
+  const fpOf = async w => {
+    const req = wpReq(w); if (!req || !req.m) return null; let id = null;
+    for (const k of Object.keys(req.m)) { const mm = /new\(\w+\((\d+)\)\)\.th\(\)\.get\(\)\.then\(\w+=>\w+\.thumbmark\)/.exec(String(req.m[k])); if (mm) { id = mm[1]; break; } }
+    if (!id) for (const k of Object.keys(req.m)) { const src = String(req.m[k]); if (/"thumbmark"/.test(src) && /th:function/.test(src)) { id = k; break; } }
+    if (!id) return null; const T = req(id) && req(id).th; if (!T) return null;
+    const r = await new T().get(); return r && r.thumbmark ? String(r.thumbmark) : null;
+  };
+  const fpSave = v => { try { localStorage.setItem(FPK, v); localStorage.setItem(FPK + 'T', String(Date.now())); } catch (e) { } };
+  const fpStored = () => { try { const v = localStorage.getItem(FPK), t = Number(localStorage.getItem(FPK + 'T') || 0); return v && Date.now() - t < 3 * 864e5 ? v : null; } catch (e) { return null; } };
+  let fpJob = null;
+  const getFp = () => {
+    const have = fpStored(); if (have) return Promise.resolve(have);
+    if (fpJob) return fpJob;
+    fpJob = (async () => {
+      if (!LIGHT) { const v = await fpOf(window).catch(() => null); if (v) { fpSave(v); return v; } }
+      const f = document.createElement('iframe'); f.src = '/generator'; f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;left:-9999px;top:0;width:400px;height:700px;border:0;opacity:0;pointer-events:none';
+      document.body.append(f); relayLast = 'reading Tungsten\'s device ID…'; if (LIGHT) drawRelay();
+      try {
+        for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 500)); let v = null; try { if (f.contentWindow && f.contentWindow.webpackChunk_N_E) v = await fpOf(f.contentWindow); } catch (e) { } if (v) { fpSave(v); return v; } }
+        try { const v = f.contentWindow.localStorage.getItem(FPK); if (v) return v; } catch (e) { }
+        return null;
+      } finally { f.remove(); }
+    })().finally(() => { fpJob = null; });
+    return fpJob;
+  };
   let relayN = 0, relayLast = '';
   const api = async m => {
     const u = new URL(API + String(m.path || '/'));
@@ -10,7 +36,7 @@
     const o = { method: m.method || 'GET', credentials: 'include', headers: {} };
     if (m.upload && m.upload.blob instanceof Blob) { const fd = new FormData(); fd.append('file', new File([m.upload.blob], m.upload.name || 'image.png', { type: m.upload.blob.type || 'image/png' })); o.body = fd; }
     else if (m.body !== undefined) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(m.body); }
-    if (m.fp) { let fp = null; try { fp = localStorage.getItem(FPK); } catch (e) { } if (fp) o.headers['x-fingerprint'] = fp; }
+    if (m.fp) { const fp = await getFp(); if (!fp) return { ok: false, status: 0, data: { detail: 'Could not read Tungsten\'s device ID. Open tungsten.run/generator once, tap the helper bookmark there, then try again.' }, headers: {} }; o.headers['x-fingerprint'] = fp; }
     const r = await fetch(u.href, o); const txt = await r.text(); let data = null; try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt.slice(0, 2000); }
     const headers = {}; for (const k of ['x-next-cursor', 'x-next-page', 'x-total', 'x-total-pages', 'x-page']) { const v = r.headers.get(k); if (v != null) headers[k] = v; }
     relayN++; relayLast = (o.method + ' ' + m.path).slice(0, 60) + ' → ' + r.status; if (LIGHT) drawRelay();
@@ -364,7 +390,7 @@
     if (LIGHT) drawRelay();
     if (m.type === 'api') { try { toStudioPost({ type: 'prompt', id: m.id, ...(await api(m)) }); } catch (er) { toStudioPost({ type: 'prompt', id: m.id, error: 'could not reach Tungsten (' + (er && er.message || er) + ')' }); } return; }
     if (m.type === 'fetchBlob') { try { const b = await picBlob(m.url); relayN++; if (LIGHT) drawRelay(); toStudioPost({ type: 'prompt', id: m.id, blob: b }); } catch (er) { toStudioPost({ type: 'prompt', id: m.id, error: 'could not read the picture (' + (er && er.message || er) + ')' }); } return; }
-    if (m.type === 'relayInfo') { let fp = null; try { fp = localStorage.getItem(FPK); } catch (e) { } toStudioPost({ type: 'prompt', id: m.id, v: V, light: LIGHT, fp: !!fp, page: location.pathname }); return; }
+    if (m.type === 'relayInfo') { const fp = fpStored(); toStudioPost({ type: 'prompt', id: m.id, v: V, light: LIGHT, fp: !!fp, page: location.pathname }); return; }
     if (m.type === 'getPrompt' || m.type === 'setPrompt' || m.type === 'getAll' || m.type === 'applyStyle') {
       try { toStudioPost({ type: 'prompt', id: m.id, ...(m.type === 'setPrompt' ? await writePrompts(m) : m.type === 'applyStyle' ? await applyStyle(m) : m.type === 'getAll' ? readAll() : readPrompts()) }); }
       catch (er) { if (m.type === 'setPrompt' || m.type === 'applyStyle') say(er.message, true); toStudioPost({ type: 'prompt', id: m.id, error: er.message }); }
@@ -534,9 +560,10 @@
     document.body.innerHTML = ''; document.body.style.cssText = 'margin:0;padding:16px;background:#1b1b1c;font:14px Inter,system-ui,sans-serif';
     card = document.createElement('div'); card.style.cssText = 'max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:14px;background:#252526;border:1px solid #333336';
     document.body.append(card); document.title = 'Studio relay';
-    api({ path: '/user' }).then(r => { who = r.ok && r.data ? (r.data.username || r.data.display_name || 'yes') : r.status === 401 ? 'not logged in: log in on tungsten.run in this browser, then reload this page and tap the bookmark' : 'unknown (' + r.status + ')'; relayN = 0; relayLast = ''; drawRelay(); }, () => { who = 'not reachable'; drawRelay(); });
+    api({ path: '/user' }).then(r => { who = r.ok && r.data ? (r.data.username || r.data.display_name || 'yes') : r.status === 401 ? 'not logged in: log in on tungsten.run in this browser, then reload this page and tap the bookmark' : 'unknown (' + r.status + ')'; relayN = 0; relayLast = ''; drawRelay(); if (r.ok) getFp().then(v => { relayLast = v ? 'device ID ready' : 'device ID not found (open tungsten.run/generator once and tap the bookmark)'; drawRelay(); }); }, () => { who = 'not reachable'; drawRelay(); });
     setInterval(drawRelay, 5000); drawRelay();
   }
   if (window.opener) toStudioPost({ type: 'ping' });
+  if (!LIGHT) fpOf(window).then(v => { if (v) fpSave(v); }, () => { });
   if (!LIGHT) say('Paste helper v' + V + (window.opener ? ': ready, linked to Studio' : ': ready, tap the bubble') + (matchMedia('(any-pointer: fine)').matches ? '. Keys: ' + KEYS : ''));
 })();
