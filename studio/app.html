@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
-<style>
+<style id="studio-css">
 :root {
   --bg: #1b1b1c; --bg2: #252526; --bg3: #2d2d30; --bg4: #333336; --border: #333336; --border2: #4a4a4d; --line: #2b2b2d;
   --fg: #cccccc; --fg2: #e7e7e7; --dim: #9d9d9d; --accent: #4daafc; --accent-bg: #0078d4; --accent-hover: #1a86d9;
@@ -530,7 +530,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.25.1: smudge drags paint like Photoshop, even blur brush">
+<meta name="publish-note" content="v0.25.2: switch to try the new Studio">
 </head>
 <body>
 <div id="app">
@@ -552,8 +552,38 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="modal-root"></div>
 <div id="toast-root"></div>
 <script>
+if (localStorage.getItem('studioNext') === '1') {
+  window.__STUDIO_NEXT = true;
+  const OLD = ['#app', '#modal-root', '#toast-root', '#studio-css', 'meta[name="publish-note"]'];
+  for (const sel of OLD.slice(0, 3)) document.querySelectorAll(sel).forEach(n => { n.style.display = 'none'; });
+  const msg = document.createElement('div'); msg.textContent = 'Loading the new Studio…'; msg.style.cssText = 'font:13px system-ui,sans-serif;color:#9d9d9d;background:#1b1b1c;padding:14px;min-height:100vh'; document.body.appendChild(msg);
+  (async () => {
+    const REPO = 'https://raw.githubusercontent.com/riesegarder/pc-gens/';
+    let ref = 'main', stale = false;
+    try { const r = await fetch('https://api.github.com/repos/riesegarder/pc-gens/git/ref/heads/main', { cache: 'no-store' }); if (!r.ok) throw new Error(); ref = (await r.json()).object.sha; } catch (e) { stale = true; }
+    let html;
+    try { const r = await fetch(REPO + ref + '/studio-next/app.html', { cache: stale ? 'no-store' : 'default' }); if (!r.ok) throw new Error('HTTP ' + r.status); html = await r.text(); }
+    catch (e) { msg.innerHTML = ''; msg.append('Could not load the new Studio (' + e.message + '). '); const b = document.createElement('button'); b.textContent = 'Back to the old Studio'; b.onclick = () => { localStorage.setItem('studioNext', '0'); location.reload(); }; msg.append(b); return; }
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    document.querySelectorAll('#studio-css, meta[name="publish-note"]').forEach(n => n.remove());
+    for (const n of [...doc.head.children]) if (n.tagName !== 'SCRIPT' && n.tagName !== 'TITLE') document.head.appendChild(document.importNode(n, true));
+    const scripts = [...doc.body.querySelectorAll('script')]; scripts.forEach(x => x.remove());
+    for (const sel of OLD) document.querySelectorAll(sel).forEach(n => n.remove());
+    msg.remove(); for (const n of [...doc.body.childNodes]) document.body.appendChild(document.importNode(n, true));
+    for (const old of scripts) {
+      const x = document.createElement('script'); for (const a of [...old.attributes]) x.setAttribute(a.name, a.value);
+      if (old.src) await new Promise(res => { x.onload = res; x.onerror = res; document.body.appendChild(x); }); else { x.textContent = '(() => {\n' + old.textContent + '\n})();'; document.body.appendChild(x); }
+    }
+    for (const d of [...document.body.children]) if (d.tagName === 'DIV' && d.style.position === 'fixed' && /^studio @/.test(d.textContent)) d.remove();
+    const b = document.createElement('div'); b.textContent = 'studio-next @' + (stale ? 'main' : ref.slice(0, 7));
+    b.style.cssText = 'position:fixed;right:6px;bottom:6px;z-index:99999;font:11px Consolas,monospace;padding:3px 6px;border-radius:3px;background:#252526;border:1px solid #3c3c3c;color:' + (stale ? '#dcdcaa' : '#858585') + ';max-width:90vw;white-space:pre-wrap;';
+    b.onclick = () => b.remove(); document.body.appendChild(b); setTimeout(() => b.remove(), 4000);
+  })();
+}
+</script>
+<script>
 'use strict';
-const APP_VERSION = '0.25.1';
+const APP_VERSION = '0.25.2';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -4798,7 +4828,7 @@ SCREENS.home = {
   render(v, main) {
     const pid = curProjectId();
     const ban = liveRegion(h('div'), runningBanners, runKey);
-    const parts = [ban];
+    const parts = [ban, h('div', { class: 'card', style: { borderColor: '#1d4f78' } }, h('div', { style: { fontWeight: 600, color: 'var(--fg2)', marginBottom: '4px' } }, 'The new Studio (preview)'), h('div', { class: 'hint', style: { marginBottom: '10px' } }, 'The rewrite: Generate with the tag editor built in, Gallery, projects; Edit and Library come next. It keeps its own data. You can come back here any time from its Settings.'), h('button', { class: 'primary', onclick: () => { localStorage.setItem('studioNext', '1'); location.reload(); } }, 'Try the new Studio'))];
     if (!pid) parts.push(h('div', { class: 'card' }, h('div', { style: { marginBottom: '10px' } }, 'No projects yet. A project holds chats, images, documents and comics.'), h('button', { class: 'primary', onclick: newProjectFlow }, icon('plus'), 'New project')));
     else {
       const recent = FS.descendants(pid).filter(n => ['session', 'doc', 'comic'].includes(n.type)).sort((a, b) => (b.data?.lastActive || b.updated) - (a.data?.lastActive || a.updated)).slice(0, 4);
@@ -5533,7 +5563,8 @@ SCREENS.settings = {
     };
     const storage = h('div', { class: 'mono-pre hint' }, '…'); storageReport().then(t => storage.textContent = t);
     screenWrap(main,
-      h('div', { class: 'label', style: { marginTop: 0 } }, 'Permissions'),
+      h('div', { class: 'card', style: { borderColor: '#1d4f78' } }, h('div', { style: { fontWeight: 600, color: 'var(--fg2)', marginBottom: '4px' } }, 'The new Studio (preview)'), h('div', { class: 'hint', style: { marginBottom: '10px' } }, 'The rewrite: Generate with the tag editor built in, Gallery, projects; Edit and Library come next. It keeps its own data. You can come back here any time from its Settings.'), h('button', { class: 'primary', onclick: () => { localStorage.setItem('studioNext', '1'); location.reload(); } }, 'Try the new Studio')),
+      h('div', { class: 'label' }, 'Permissions'),
       field('Default for new sessions', seg([['auto', 'Auto'], ['ask', 'Ask']], SETTINGS.defaultPermMode, async val => { SETTINGS.defaultPermMode = val; await saveSettings(); }), 'Auto runs everything except deleting and instruction changes, which ask first.'),
       field('Remembered "always allow"', grants),
       h('div', { class: 'label' }, 'Assistant'),
@@ -7741,7 +7772,7 @@ const TabLink = {
     }
   },
 };
-window.addEventListener('message', e => { TabLink.onMessage(e).catch(er => toast(er.message, 'err')); });
+window.addEventListener('message', e => { if (window.__STUDIO_NEXT) return; TabLink.onMessage(e).catch(er => toast(er.message, 'err')); });
 const TG_USES = [['character', 'Characters'], ['object', 'Objects'], ['background', 'Backgrounds & places'], ['final', 'Final pass'], ['general', 'General']];
 const TG_TAGS = ['character', 'object', 'background', 'final'];
 const TG_TAG_LABEL = { character: 'Character', object: 'Object', background: 'Background', final: 'Final pass' };
@@ -10366,7 +10397,7 @@ async function init() {
     $('#main').innerHTML = ''; $('#main').append(h('div', { class: 'screen' }, h('div', { class: 'card red' }, 'Studio failed to start: ' + (e.message || e))));
   }
 }
-init();
+if (!window.__STUDIO_NEXT) init();
 </script>
 <script>
 (() => {
