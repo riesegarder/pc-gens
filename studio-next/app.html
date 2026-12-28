@@ -211,6 +211,8 @@ a { color: var(--accent); }
 
 .src { display: flex; gap: 10px; align-items: flex-start; }
 .src img { width: 72px; height: 96px; object-fit: cover; border-radius: 10px; background: var(--bg4); flex: none; }
+.src-th { position: relative; flex: none; display: block; width: 72px; height: 96px; }
+.src-th .src-mask { position: absolute; inset: 0; background: none; opacity: .55; pointer-events: none; }
 
 .run { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
 .run-h { width: 100%; border: none; background: transparent; border-radius: 0; min-height: 50px; padding: 6px 12px; justify-content: flex-start; gap: 8px; text-align: left; }
@@ -265,7 +267,7 @@ a { color: var(--accent); }
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="1.0.0-a3: Edit tab with Generate here (inpaint takes as layers), Tungsten's own ">
+<meta name="publish-note" content="1.0.0-a4: mask shown on the source thumbnail, Edit sends to Generate">
 </head>
 <body>
 <div id="app"></div>
@@ -273,7 +275,7 @@ a { color: var(--accent); }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.0.0-a3';
+const APP_VERSION = '1.0.0-a4';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -922,8 +924,9 @@ async function generate() {
     data.img2img = i2i; data.width = fit.w; data.height = fit.h;
     extra.src = { picId: f.src.picId || null, denoise: i2i.denoise, masked: !!i2i.mask_uuid };
   }
+  const ed = f.src?.edit, toEdit = sp.img2img && ed && f.src.maskId && Paint.doc?.key === ed.doc && Paint.doc.w === ed.dw && Paint.doc.h === ed.dh;
   const res = await TgApi.post('/generations', { type, data }, { fp: true, ms: 60000 });
-  return Gen.add(res, { kind: 'gen', label: trunc(fin.posTags.slice(0, 8).join(', '), 90), sub: [TgMv.label(f.ck), ...f.loras.map(l => TgMv.label(l.mv) + ' ' + fmtW(l.weight))].join(' · '), recipe: extra });
+  return Gen.add(res, { ...(toEdit ? { edit: { doc: ed.doc, rect: { x: 0, y: 0, w: ed.dw, h: ed.dh }, dw: ed.dw, dh: ed.dh, maskId: f.src.maskId } } : {}), kind: 'gen', label: trunc(fin.posTags.slice(0, 8).join(', '), 90), sub: [TgMv.label(f.ck), ...f.loras.map(l => TgMv.label(l.mv) + ' ' + fmtW(l.weight))].join(' · '), recipe: extra });
 }
 
 const TAGDB_URL = 'https://raw.githubusercontent.com/DominikDoom/a1111-sd-webui-tagcomplete/main/tags/danbooru.csv';
@@ -1182,7 +1185,7 @@ const GenPane = {
       preview: () => s ? h('div', { class: 'src' }, srcImg(s), h('div', { class: 'hint' }, (s.maskId ? 'Inpainting, strength ' : 'Img2img, strength ') + fmtW(s.denoise))) : h('div', { class: 'hint' }, 'None: a new picture from the prompt'),
       body: () => s ? [
         h('div', { class: 'src' }, srcImg(s), h('div', { class: 'stack grow' },
-          h('div', { class: 'hint' }, (s.maskId ? 'Picture + mask: only the masked area changes.' : 'Picture: the whole picture is redrawn.') + ' Strength: how much changes (1 = all).'),
+          h('div', { class: 'hint' }, (s.maskId ? 'Picture + mask: only the masked area changes.' : 'Picture: the whole picture is redrawn.') + ' Strength: how much changes (1 = all).' + (s.maskId && s.edit && Paint.doc?.key === s.edit.doc ? ' The results also go back to Edit as takes.' : '')),
           weightStep(() => s.denoise, v => { s.denoise = clamp(v, 0.1, 1); Form.save(); }, 0.05, 0.1, 1))),
         h('div', { class: 'row wrap' }, h('button', { class: 'small', onclick: pick }, 'Another picture'), h('button', { class: 'small ghost', onclick: () => { const old = f.src; f.src = null; Form.save(); Blobs.gc([old.blobId, old.maskId]); this.changed('src', 'settings'); } }, icon('x', { cls: 'sm' }), 'Remove'))]
         : [h('div', { class: 'hint' }, 'Start from a picture (img2img). Inpainting with a mask comes from the editor.'), h('button', { class: 'small', onclick: pick }, icon('image', { cls: 'sm' }), 'Pick a picture')] });
@@ -1194,12 +1197,16 @@ const GenPane = {
       runs.length ? h('div', { class: 'end' }, 'end · older pictures are in the Gallery') : null];
   },
 };
-function srcImg(s) { const img = h('img', { alt: '' }); setImgSrc(img, s.blobId, 'thumb'); return img; }
-async function setSource(p, mask) {
+function srcImg(s) {
+  const img = h('img', { alt: '' }); setImgSrc(img, s.blobId, 'thumb'); if (!s.maskId) return img;
+  const mk = h('img', { alt: '', class: 'src-mask' }); setImgSrc(mk, s.maskId, 'full');
+  return h('span', { class: 'src-th' }, img, mk);
+}
+async function setSource(p, mask, edit = null) {
   const f = Form.get(), r = await Blobs.get(p.blobId); if (!r?.blob) throw new Error('No picture');
   let maskId = null; if (mask) { maskId = uid('mk_'); await Blobs.put(maskId, mask, null); }
-  const old = f.src; f.src = { blobId: p.blobId, maskId, picId: p.id, denoise: old?.denoise ?? (mask ? 1 : 0.6), w: p.w, h: p.h, name: p.name }; Form.save();
-  if (old?.maskId) Blobs.gc([old.maskId]);
+  const old = f.src; f.src = { blobId: p.blobId, maskId, picId: p.id, denoise: old?.denoise ?? (mask ? 1 : 0.6), w: p.w, h: p.h, name: p.name, edit }; Form.save();
+  if (old) Blobs.gc([old.blobId, old.maskId].filter(x => x && x !== p.blobId));
 }
 function runCard(r) {
   const closed = (SETTINGS.runClosed || []).includes(r.id);
@@ -2493,8 +2500,8 @@ async function editToSource(withMask) {
     Paint.commitFloat(); const blob = await canvasBlob(Paint.flatten(), 'image/png');
     const mask = withMask && Paint.maskHas() ? await canvasBlob(d.mask.c, 'image/png') : null;
     const blobId = uid('es_'); const t = await makeThumb(blob); await Blobs.put(blobId, blob, t.thumb);
-    await setSource({ blobId, id: d.srcId || null, w: d.w, h: d.h, name: d.name }, mask);
-    App.redraw('gen'); App.show('gen'); setOpen('src', true); toast(mask ? 'Picture + mask are Generate\'s Image source' : 'The picture is Generate\'s Image source');
+    await setSource({ blobId, id: d.srcId || null, w: d.w, h: d.h, name: d.name }, mask, { doc: d.key, dw: d.w, dh: d.h });
+    setOpen('src', true); App.redraw('gen'); App.show('gen'); setTimeout(() => GenPane.boxes.src?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); toast(mask ? 'Picture + mask are the Image source: the results also come back to Edit as takes' : 'The picture is Generate\'s Image source');
   } catch (e) { toast(e.message, 'err'); }
 }
 function editMore() {
@@ -2507,7 +2514,7 @@ function editMore() {
     { icon: 'plus', label: 'New blank canvas…', onClick: paintNewBlank },
     { sep: true },
     { icon: 'mask', label: 'Inpaint mask…', onClick: paintMaskMenu },
-    has && { icon: 'zap', label: 'Generate here…', onClick: () => inpaintSheet() },
+    has && { icon: 'zap', label: 'Generate here…', meta: 'quick, without leaving Edit', onClick: () => inpaintSheet() },
     { icon: 'image', label: has ? 'Picture + mask as Generate\'s Image source' : 'Picture as Generate\'s Image source', meta: 'img2img', onClick: () => editToSource(true) },
     { icon: 'sliders', label: 'Adjust colours / match to a reference…', onClick: () => Paint.adjOpen() },
     d.sel && { icon: 'crop', label: 'Crop to the selection', onClick: () => Paint.crop() },
@@ -2733,16 +2740,19 @@ const EditPane = {
       for (const [k, label, key] of PAINT_TOOLS) tools.append(h('button', { class: 'pt-tool' + (Paint.tool === k ? ' on' : ''), 'aria-label': label, title: `${label} (${key.toUpperCase()})`, 'aria-pressed': String(Paint.tool === k), onclick: () => Paint.setTool(k) }, icon(PAINT_ICON[k])));
       tools.append(h('span', { class: 'pt-sep' }), h('button', { class: 'pt-tool', 'aria-label': 'Adjust colours', title: 'Adjust colours (U)', onclick: () => Paint.adjOpen() }, icon('sliders')));
     };
-    const drawActs = () => {
-      acts.innerHTML = ''; const d = Paint.doc; if (!d) return;
-      const has = Paint.maskHas();
+    let actsKey = '';
+    const drawActs = force => {
+      const d = Paint.doc; const has = d && Paint.maskHas();
+      const key = d ? [d.key, has, d.layers.length, !!(Paint.undoStack.length || Paint.float || Paint.poly), !!Paint.redoStack.length].join('|') : '';
+      if (!force && key === actsKey && acts.childElementCount) return; actsKey = key;
+      acts.innerHTML = ''; if (!d) return;
       acts.append(
         h('button', { class: 'icon pt-lay', 'aria-label': 'Layers', title: 'Layers', onclick: () => layersSheet() }, icon('layers'), h('span', { class: 'pt-badge' }, String(d.layers.length))),
         h('button', { class: 'icon', 'aria-label': 'Undo', title: 'Undo (Ctrl+Z)', disabled: !Paint.undoStack.length && !Paint.float && !Paint.poly, onclick: () => Paint.undo() }, icon('undo')),
         h('button', { class: 'icon', 'aria-label': 'Redo', title: 'Redo', disabled: !Paint.redoStack.length, onclick: () => Paint.redo() }, icon('redo')),
         h('button', { class: 'icon', 'aria-label': 'Save to the Gallery', title: 'Save to the Gallery (Ctrl+S)', onclick: e => busy(e.currentTarget, '…', async () => { await Paint.saveToGallery(); toast('Saved to the Gallery', 'ok'); }) }, icon('gallery')),
         h('button', { class: 'icon', 'aria-label': 'More', title: 'More', onclick: () => Modal.menu(Paint.doc?.name || 'Picture', editMore()) }, icon('more')),
-        h('button', { class: 'primary pt-copy', onclick: () => has ? inpaintSheet() : (Paint.setMaskMode(true), toast('Paint over what should change, then Generate here')) }, icon(has ? 'zap' : 'mask', { cls: 'sm' }), has ? 'Generate here' : 'Mask an area'));
+        h('button', { class: 'primary pt-copy', onclick: e => has ? busy(e.currentTarget, 'Sending…', () => editToSource(true)) : (Paint.setMaskMode(true), toast('Paint over what should change, then Use in Generate')) }, icon(has ? 'zap' : 'mask', { cls: 'sm' }), has ? 'Use in Generate' : 'Mask an area'));
     };
     const takebar = h('div', { class: 'pt-takes' });
     const drawTakes = () => {
@@ -2808,7 +2818,7 @@ const EditPane = {
       const recent = Pics.of(Projects.cur()?.id).slice(0, 8);
       empty.append(h('div', { class: 'card pt-start' },
         h('div', { class: 'pt-start-t' }, 'Edit a picture'),
-        h('div', { class: 'hint', style: { marginTop: 0 } }, 'Open a picture, paint a mask over what should change and tap Generate here: the results come back as takes on top of it to flick through and keep.'),
+        h('div', { class: 'hint', style: { marginTop: 0 } }, 'Open a picture, paint a mask over what should change and tap Use in Generate: what you generate there comes back here as takes on top of the picture, to flick through and keep.'),
         recent.length ? h('div', { class: 'pt-recent' }, recent.map(p => h('button', { class: 'pic', 'aria-label': 'Open ' + (p.name || 'picture'), onclick: () => editOpen(p) }, picImg(p)))) : null,
         h('button', { class: 'primary', style: { width: '100%' }, onclick: () => paintFromStudio(false) }, icon('gallery', { cls: 'sm' }), 'Open from the Gallery'),
         h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
@@ -2821,7 +2831,7 @@ const EditPane = {
       const has = !!Paint.doc;
       wrap.innerHTML = '';
       if (has && Paint.adj) wrap.append(stage, adjp); else if (has) wrap.append(opts, takebar, stage, tools, acts); else { drawEmpty(); wrap.append(empty); }
-      drawOpts(); drawTools(); drawActs(); drawAdj(); drawZoom(); drawTakes(); Paint.draw();
+      drawOpts(); drawTools(); drawActs(true); drawAdj(); drawZoom(); drawTakes(); Paint.draw();
     };
     let layersOpen = null;
     const layersSheet = () => {
