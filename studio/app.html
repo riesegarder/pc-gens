@@ -44,6 +44,7 @@ a { color: var(--accent); }
 .dim { color: var(--dim); } .accent { color: var(--accent); } .green { color: var(--green); }
 .yellow { color: var(--yellow); } .red { color: var(--red); }
 .row { display: flex; gap: 8px; align-items: center; } .row.wrap { flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; }
 .grow { flex: 1; min-width: 0; } .spacer { flex: 1; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .label { font-size: 12px; font-weight: 600; color: var(--dim); margin: 18px 0 8px; }
@@ -88,6 +89,38 @@ a { color: var(--accent); }
 #dock.min iframe { height: 0; flex: 0 0 0; }
 #tb-dock.on { color: var(--accent); }
 #tb-tg { position: relative; }
+.tg-lines { display: flex; flex-direction: column; gap: 3px; }
+.tline { display: flex; align-items: center; gap: 2px; border-radius: 10px; background: #2d2d30; border: 1px solid #3c3c40; }
+.tline-t { flex: 1; min-width: 0; min-height: 36px; justify-content: flex-start; gap: 8px; padding: 4px 10px; border: 0; background: transparent; text-align: left; font: 13px 'JetBrains Mono', 'Cascadia Code', Consolas, monospace; color: #cccccc; }
+.tline-x { overflow-wrap: anywhere; } .tline .to { color: #d7ba7d; font-size: 10px; font-family: Inter, system-ui, sans-serif; flex: none; }
+.tline-del { flex: none; width: 36px; height: 36px; color: var(--dim); }
+.tline.hid .tline-x { opacity: .45; text-decoration: line-through; } .tline.brk .tline-x { color: #c586c0; }
+.tgg { display: flex; flex-direction: column; gap: 0; max-width: 760px; margin: 0 auto; }
+.tgg-warn { border-color: #6b5a2a; }
+.tgg-ck { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 60px; padding: 8px 10px; border-radius: 12px; text-align: left; justify-content: flex-start; }
+.tgm-cov { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: var(--bg4); flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--dim); }
+.tgm-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 6px 10px; border-radius: 12px; text-align: left; justify-content: flex-start; background: var(--bg2); }
+.tgm-row b { color: var(--fg2); font-weight: 600; max-width: 100%; } .tgm-row .dim { font-size: 11.5px; max-width: 100%; }
+.tgm-base { flex: 1; min-width: 0; }
+.tgg-addon { padding: 8px 10px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); }
+.tgg-w { width: 74px; flex: none; }
+.tgg-p { min-height: 120px; line-height: 1.5; }
+.tgg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
+.tgg-src { width: 72px; height: 96px; object-fit: cover; border-radius: 10px; background: var(--bg4); flex: none; }
+.tgg-run { padding: 8px 0; border-top: 1px solid var(--border); } .tgg-run:first-of-type { border-top: 0; }
+.tgg-strip { display: flex; gap: 6px; overflow-x: auto; margin-top: 6px; scrollbar-width: none; }
+.tgg-th { flex: 0 0 76px; width: 76px; height: 100px; border-radius: 10px; overflow: hidden; }
+.tgg-wait { display: flex; align-items: center; justify-content: center; background: var(--bg4); color: var(--dim); font-size: 12px; } .tgg-wait.bad { color: var(--red); }
+.tgg-bar { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 0 -2px; padding: 8px 4px; border-radius: 12px 12px 0 0; background: color-mix(in srgb, var(--bg) 92%, transparent); border-top: 1px solid var(--border); z-index: 5; }
+.tgg-go { min-height: 44px; padding: 0 22px; font-weight: 600; }
+.tgw-tile { position: relative; padding: 0; border: 0; border-radius: 10px; overflow: hidden; aspect-ratio: 3 / 4; background: var(--bg4); min-height: 0; }
+.tgw-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tgw-tile.sel { outline: 3px solid var(--accent); outline-offset: -3px; }
+.tgw-left { position: absolute; left: 4px; bottom: 4px; padding: 1px 6px; border-radius: 8px; font-size: 11px; background: #000a; color: #cccccc; }
+.tgw-left.soon { background: #8a2b2bdd; color: #fff; }
+.tgw-ok { position: absolute; right: 4px; top: 4px; width: 22px; height: 22px; border-radius: 50%; background: #2f8f6b; color: #fff; display: flex; align-items: center; justify-content: center; }
+.tgw-check { position: absolute; left: 4px; top: 4px; width: 22px; height: 22px; border-radius: 6px; border: 2px solid #fff; background: #0006; color: #fff; display: flex; align-items: center; justify-content: center; }
+.tgw-big { width: 100%; max-height: 52vh; object-fit: contain; border-radius: 10px; background: var(--bg4); }
 #tb-tg .tg-dot { position: absolute; top: 7px; right: 7px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--bg); display: none; }
 #tb-tg.linked .tg-dot { display: block; background: var(--green); } #tb-tg.waiting .tg-dot { display: block; background: var(--yellow); }
 .tgh { display: flex; flex-direction: column; gap: 12px; max-width: 760px; margin: 0 auto; }
@@ -441,7 +474,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.22.0: Tungsten hub (link, styles, prompts in one place) and a copy button for">
+<meta name="publish-note" content="v0.23.0: own Tungsten generator, Workspace archive, gallery search, one tag per ">
 </head>
 <body>
 <div id="app">
@@ -464,7 +497,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.22.0';
+const APP_VERSION = '0.23.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1568,6 +1601,7 @@ const Blobs = {
   async gc(ids) {
     const used = new Set(); for (const n of FS.nodes.values()) if (n.data?.blobId) used.add(n.data.blobId);
     for (const st of SETTINGS.tgStyles || []) for (const b of st.pics || []) used.add(b);
+    const src = SETTINGS.tgForm?.src; if (src) { used.add(src.blobId); if (src.maskId) used.add(src.maskId); }
     const dead = [...new Set(ids)].filter(i => i && !used.has(i));
     if (dead.length) await DB.delMany('blobs', dead);
     dead.forEach(i => this.forget(i));
@@ -2175,6 +2209,7 @@ const TagKit = {
     const w = tag.w; return w && w !== 1 ? `(${t}:${Number(w.toFixed(2))})` : t;
   },
   join(tags, opts) {
+    if (opts?.lines !== false && SETTINGS.tagOneLine !== true) return tags.map(tg => { const x = this.out(tg, opts); return x === 'BREAK' ? 'BREAK' : x + ','; }).join('\n');
     let s = '';
     for (const tg of tags) {
       const x = this.out(tg, opts);
@@ -2508,7 +2543,7 @@ function imageInfo(n) {
     d.prompt ? 'Prompt: ' + trunc(d.prompt, 900) : null, d.template && d.template !== d.prompt ? 'Written as: ' + trunc(d.template, 300) : null,
     d.picks?.length ? 'Variant picks: ' + d.picks.map(p => `${p.label} = ${p.value}`).join('; ') : null,
     d.takeCheck ? `Take check: ${d.takeCheck.score}/${d.takeCheck.total}${d.bestTake ? ' (best in its batch)' : ''}${d.takeCheck.misses.length ? '; missed: ' + d.takeCheck.misses.join(' ') : ''}` : null,
-    d.negative ? 'Negative: ' + trunc(d.negative, 200) : null, d.source !== 'upload' ? 'Settings: ' + recipeSettings(d) : null,
+    d.negative ? 'Negative: ' + trunc(d.negative, 200) : null, d.source === 'tungsten' ? 'Tungsten: ' + tgRecipe(d) : d.source !== 'upload' ? 'Settings: ' + recipeSettings(d) : null,
     d.notes ? 'Notes: ' + d.notes : null].filter(Boolean).join('\n');
 }
 const Images = {
@@ -4647,7 +4682,7 @@ function createTiles(done, extra = []) {
     ['book', '#dcdcaa', 'Library', 'Characters, styles', id => UI.go({ screen: 'biblelist', id })],
     ['hash', '#d7ba7d', 'Tag prompts', 'Danbooru tags, scenes', id => newTagPromptFlow(id)],
     ['brush', '#ce9178', 'Edit image', 'Paste, paint, copy back', () => UI.go({ screen: 'paint' })],
-    ['zap', '#9cdcfe', 'Tungsten', 'Link, styles, prompts', () => UI.go({ screen: 'tungsten' })],
+    ['zap', '#9cdcfe', 'Tungsten', 'Generate, Workspace, styles', () => UI.go({ screen: 'tgen' })],
     ...extra].map(tile));
 }
 function createSheet() {
@@ -5457,6 +5492,8 @@ SCREENS.settings = {
       h('div', { class: 'label' }, 'Tungsten helper bookmark'),
       h('div', { class: 'row wrap', style: { gap: '8px' } }, h('button', { class: 'primary', onclick: () => copyText(TG_BOOKMARKLET, 'Bookmark code copied: bookmark any page, Edit, paste it as the URL') }, icon('copy', { cls: 'sm' }), 'Copy the bookmark code'), h('button', { onclick: tgBookmarkSheet }, icon('bookmark', { cls: 'sm' }), 'How to add it…')),
       h('div', { class: 'hint' }, 'For a new device or browser: the helper bubble on Tungsten runs from this bookmark.'),
+      field('Tungsten tab', seg([['light', 'Light relay'], ['full', 'Full page']], tgLight() ? 'light' : 'full', async val => { SETTINGS.tgTab = val; await saveSettings(); }), 'Light relay: a tiny tungsten.run page (robots.txt) that only passes Studio\'s requests on; Studio\'s own generator, Workspace and Library do the rest. Full page: the real Tungsten page with the bubble (fills its form instead).'),
+      field('Tag prompts come out', seg([[false, 'One tag per line'], [true, 'On one line']], SETTINGS.tagOneLine === true, async val => { SETTINGS.tagOneLine = val; await saveSettings(); })),
       h('div', { class: 'label' }, 'Site panel'),
       field('Site shown in the panel', (() => { const el = h('input', { type: 'url', value: SETTINGS.dockUrl, onchange: async () => { let u = el.value.trim(); if (!u) u = DEFAULT_SETTINGS.dockUrl; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; el.value = u; await Dock.setUrl(u); toast('Panel site changed'); } }); return el; })(), 'The panel button in the top bar opens this site under Studio, so you can copy from Studio and paste there without switching tabs. Studio cannot type into the site or read it. If the site will not let you log in inside the panel, use its Open-in-new-tab button.'),
       h('div', { class: 'label' }, 'Export'), scopeSel, h('label', { class: 'row', style: { marginTop: '6px' } }, withImages, h('span', null, 'Include images (bigger file)')), exportBtns,
@@ -5840,6 +5877,7 @@ SCREENS.gallery = {
     const proj = FS.projectOf(f.id);
     const tagCount = new Map(); all.forEach(n => (n.tags || []).forEach(t => tagCount.set(t, (tagCount.get(t) || 0) + 1)));
     let list = all.filter(n => (!v.tag || (n.tags || []).includes(v.tag)) && (n.data.rating || 0) >= (v.min || 0));
+    const gq = galParse(v.q); if (gq.length || v.model || v.lora) list = list.filter(n => galMatch(n, gq) && (!v.model || n.data.model === v.model) && (!v.lora || (n.data.loras || []).some(l => l.name === v.lora)));
     list.sort(v.sort === 'rating' ? (a, b) => (b.data.rating || 0) - (a.data.rating || 0) || b.created - a.created : (a, b) => b.created - a.created);
     const ids = list.map(n => n.id);
     const rer = () => UI.render();
@@ -5856,6 +5894,12 @@ SCREENS.gallery = {
       seg([[0, 'All'], [3, '3★+'], [5, '5★']], v.min || 0, val => { v.min = val; rer(); }),
       !inGen ? h('span', { class: 'chip' + (v.gen ? ' on' : ''), style: { minHeight: '30px', cursor: 'pointer' }, onclick: () => { v.gen = !v.gen; rer(); } }, (v.gen ? '✓ ' : '') + 'generations') : null);
     const tags = [...tagCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20);
+    const qIn = h('input', { type: 'search', value: v.q || '', placeholder: 'Search prompts, models… (steps:28 cfg:>4 lora:name)', enterkeyhint: 'search' });
+    qIn.addEventListener('input', debounce(() => { v.q = qIn.value; rer(); setTimeout(() => { const q2 = document.querySelector('.gal-q input'); if (q2) { q2.focus(); q2.setSelectionRange(q2.value.length, q2.value.length); } }, 0); }, 400));
+    const models = [...new Set(all.map(n => n.data.model).filter(Boolean))].sort(), loras = [...new Set(all.flatMap(n => (n.data.loras || []).map(l => l.name)))].sort();
+    const mSel = models.length ? h('select', { onchange: () => { v.model = mSel.value || null; rer(); } }, h('option', { value: '' }, 'Any model'), models.map(x => h('option', { value: x, selected: v.model === x }, x))) : null;
+    const lSel = loras.length ? h('select', { onchange: () => { v.lora = lSel.value || null; rer(); } }, h('option', { value: '' }, 'Any LoRA'), loras.map(x => h('option', { value: x, selected: v.lora === x }, x))) : null;
+    const search = h('div', { class: 'col gal-q', style: { gap: '6px', marginBottom: '8px' } }, qIn, mSel || lSel ? h('div', { class: 'row', style: { gap: '6px' } }, mSel, lSel) : null);
     const tagRow = tags.length ? h('div', { class: 'row wrap', style: { marginBottom: '8px' } }, tags.map(([t, c]) => h('span', { class: 'chip' + (v.tag === t ? ' on' : ''), style: { minHeight: '28px', cursor: 'pointer' }, onclick: () => { v.tag = v.tag === t ? null : t; rer(); } }, `#${t} ${c}`))) : null;
     const grid = h('div', { class: 'grid' });
     const bar = h('div', { class: 'bottom-bar', style: { display: 'none' } });
@@ -5879,7 +5923,7 @@ SCREENS.gallery = {
     }
     drawBar();
     const empty = !list.length ? h('div', { class: 'empty' }, all.length ? 'No images match the filters.' : (inGen || v.gen ? 'No images here yet.' : 'No saved images here yet. Generate some in the Image studio, or upload.')) : null;
-    screenWrap(main, tb, filters, tagRow, h('div', { class: 'hint', style: { margin: '0 0 6px' } }, `${list.length} image${list.length === 1 ? '' : 's'}`), grid, empty, bar);
+    screenWrap(main, tb, search, filters, tagRow, h('div', { class: 'hint', style: { margin: '0 0 6px' } }, `${list.length} image${list.length === 1 ? '' : 's'}`), grid, empty, bar);
   },
 };
 
@@ -5909,8 +5953,10 @@ SCREENS.image = {
     const acts = h('div', { class: 'row wrap', style: { marginTop: '8px' } },
       gen ? h('button', { class: 'primary', onclick: async () => { try { const { dest } = await saveImagesTo([n], null, userCtx(proj?.id)); toast('Saved to ' + P(dest.id)); } catch (e) { toast(e.message, 'err'); } } }, 'Save to images/') : null,
       h('button', { onclick: async () => { const to = await Modal.pickFolder('Save a copy to'); if (to) { try { const { dest } = await saveImagesTo([n], to, userCtx(proj?.id)); toast('Saved to ' + P(dest.id)); } catch (e) { toast(e.message, 'err'); } } } }, 'Copy to…'),
-      d.prompt ? h('button', { onclick: () => openStudio(proj?.id, recipeToDraft(d)) }, 'Reuse prompt') : null,
-      d.prompt ? h('button', { onclick: () => openStudio(proj?.id, { ...recipeToDraft(d), seed: '', count: 4 }, { generate: true }) }, 'Variations') : null,
+      d.source === 'tungsten' ? h('button', { class: 'primary', onclick: () => tgTweak(n) }, 'Tweak in generator') : null,
+      h('button', { onclick: async () => { try { await tgSourceFromImage(n.id); toast('Image source of the Tungsten generator'); UI.go({ screen: 'tgen' }); } catch (e) { toast(e.message, 'err'); } } }, 'Tungsten img2img'),
+      d.prompt && d.source !== 'tungsten' ? h('button', { onclick: () => openStudio(proj?.id, recipeToDraft(d)) }, 'Reuse prompt') : null,
+      d.prompt && d.source !== 'tungsten' ? h('button', { onclick: () => openStudio(proj?.id, { ...recipeToDraft(d), seed: '', count: 4 }, { generate: true }) }, 'Variations') : null,
       h('button', { onclick: () => Images.download(n).catch(e => toast(e.message, 'err')) }, 'Download'),
       h('button', { onclick: () => askAssistant(proj?.id, SCREENS.image.context(v), [n.id]) }, 'Ask assistant'),
       h('button', { onclick: () => visionMenu(n) }, 'AI…'),
@@ -5938,6 +5984,10 @@ SCREENS.image = {
         d.negative ? h('tr', null, h('td', null, 'Negative'), h('td', null, trunc(d.negative, 300))) : null,
         d.seed != null ? h('tr', null, h('td', null, 'Seed'), h('td', null, String(d.seed))) : null,
         d.guidance ? h('tr', null, h('td', null, 'Guidance'), h('td', null, String(d.guidance))) : null,
+        d.source === 'tungsten' ? [d.model ? h('tr', null, h('td', null, 'Model'), h('td', null, d.model)) : null, d.loras?.length ? h('tr', null, h('td', null, 'LoRAs'), h('td', { style: { whiteSpace: 'pre-line' } }, d.loras.map(l => l.name + ' ' + l.weight).join('\n'))) : null,
+          d.embeddings?.length ? h('tr', null, h('td', null, 'Embeddings'), h('td', null, d.embeddings.map(l => l.name).join(', '))) : null,
+          h('tr', null, h('td', null, 'Settings'), h('td', null, [d.steps != null && d.steps + ' steps', d.cfg != null && 'CFG ' + d.cfg, d.sampler, d.scheduler, d.clip_skip && 'clip skip ' + d.clip_skip, d.denoise != null && 'denoise ' + d.denoise].filter(Boolean).join(' · '))),
+          d.tg ? h('tr', null, h('td', null, 'On Tungsten'), h('td', null, (() => { const l = tgDaysLeft(d.tg.created, d.tg.saved); return d.tg.saved ? 'In its Library' : l > 0 ? `Workspace: deleted there in ${l} day${l === 1 ? '' : 's'} (this copy stays)` : 'Deleted there by now (this copy stays)'; })())) : null] : null,
         h('tr', null, h('td', null, 'Size'), h('td', null, `${d.w || '?'}×${d.h || '?'} · ${fmtBytes(d.bytes || 0)}`)),
         h('tr', null, h('td', null, 'Created'), h('td', null, new Date(n.created).toLocaleString())))));
     screenWrap(main, img, nav,
@@ -6316,8 +6366,10 @@ SCREENS.tags = {
 
     const chipFor = (g, tg, hiddenWhy) => {
       const th = tg.o && TagKit.thing(d, tg.o);
-      return h('button', { class: 'tchip' + (hiddenWhy ? ' hid' : '') + (tg.t === 'BREAK' ? ' brk' : ''), title: hiddenWhy || '', onclick: () => chipMenu(g, tg, hiddenWhy) },
-        tg.t, tg.w && tg.w !== 1 ? h('span', { class: 'tw' }, '×' + Number(tg.w.toFixed(2))) : null, th ? h('span', { class: 'to' }, th.name) : null);
+      return h('div', { class: 'tline' + (hiddenWhy ? ' hid' : '') + (tg.t === 'BREAK' ? ' brk' : '') },
+        h('button', { class: 'tline-t', title: hiddenWhy || '', onclick: () => chipMenu(g, tg, hiddenWhy) },
+          h('span', { class: 'tline-x' }, tg.t === 'BREAK' ? 'BREAK' : tg.w && tg.w !== 1 ? `(${tg.t}:${Number(tg.w.toFixed(2))}),` : tg.t + ','), th ? h('span', { class: 'to' }, th.name) : null, hiddenWhy ? h('span', { class: 'to' }, 'hidden') : null),
+        h('button', { class: 'ghost icon tline-del', 'aria-label': 'Remove ' + tg.t, title: 'Remove', onclick: () => { const a = cur(g).map(x => ({ ...x })); const idx = cur(g).indexOf(tg); if (idx < 0) return; a.splice(idx, 1); setGroup(g, a); } }, icon('x', { cls: 'sm' })));
     };
     const chipMenu = (g, tg, hiddenWhy) => {
       const arr = () => cur(g).map(x => ({ ...x }));
@@ -6350,7 +6402,7 @@ SCREENS.tags = {
         h('button', { class: 'ghost icon small', 'aria-label': 'Add tags to ' + TG_LABEL[g], onclick: () => addSheet(g) }, icon('plus', { cls: 'sm' })),
         h('button', { class: 'ghost icon small', 'aria-label': TG_LABEL[g] + ' options', onclick: () => groupMenu(g, mine) }, icon('dots', { cls: 'sm' })));
       return h('div', { class: 'tg-g' + (arr.length ? '' : ' empty') + (mine ? ' mine' : '') }, head,
-        arr.length ? h('div', { class: 'tg-chips' }, arr.map(tg => chipFor(g, tg, eff.hidden.get(tg)))) : null);
+        arr.length ? h('div', { class: 'tg-lines' }, arr.map(tg => chipFor(g, tg, eff.hidden.get(tg)))) : null);
     };
     const groupMenu = (g, mine) => Modal.menu(TG_LABEL[g], [
       { icon: 'plus', label: 'Add tags…', onClick: () => addSheet(g) },
@@ -7458,12 +7510,15 @@ const TabLink = {
     let w = null; try { w = window.open('', this.NAME); } catch (e) { }
     if (!w) { toast('The browser did not open the Tungsten tab (pop-ups blocked?)', 'err'); return null; }
     let blank = false; try { blank = !w.location.href || w.location.href === 'about:blank'; } catch (e) { blank = false; }
-    if (blank) { try { w.location.href = this.URL; } catch (e) { } }
+    if (blank) { try { w.location.href = tgLight() ? TG_RELAY_URL : this.URL; } catch (e) { } }
     this.win = w; if (!blank) this.post({ type: 'hello' }); setTimeout(tgBadge, 50); return w;
   },
   NOT_LINKED: 'Tungsten is not linked yet. If Studio just reloaded: switch to the Tungsten tab once and come back, it links back by itself (if the bubble is gone there, tap the bookmark). No Tungsten tab: tap "Link the Tungsten tab" (Tungsten styles screen, chat\'s attach menu, or ⋮ in the image editor or a tag prompt), then tap the bookmark there.',
   waiters: new Map(), pendingPrompt: null,
   ask(msg, ms = 9000) {
+    if (tgLight() && ['getPrompt', 'getAll', 'setPrompt', 'applyStyle'].includes(msg.type)) {
+      try { return Promise.resolve(msg.type === 'setPrompt' ? TgForm.setPrompt(msg) : msg.type === 'applyStyle' ? TgForm.applyStyle(msg) : TgForm.read()); } catch (e) { return Promise.reject(e); }
+    }
     if (!this.alive()) return Promise.reject(new Error(this.NOT_LINKED));
     const id = uid('tq_');
     return new Promise((ok, no) => {
@@ -7476,6 +7531,7 @@ const TabLink = {
   getAll() { return this.ask({ type: 'getAll' }); },
   setPrompt(positive, negative) { const m = { type: 'setPrompt' }; if (positive != null) m.positive = String(positive); if (negative != null) m.negative = String(negative); return this.ask(m); },
   async sendPrompt(positive, negative) {
+    if (tgLight()) { TgForm.setPrompt({ positive: positive == null ? undefined : String(positive), negative: negative == null ? undefined : String(negative) }); toast('Prompt' + (negative != null ? ' and negative' : '') + ' are in the generator'); if (UI.view?.screen !== 'tgen') UI.go({ screen: 'tgen' }); return; }
     if (!this.alive()) { if (!this.ensure()) return; this.pendingPrompt = { positive, negative }; return toast('Opening Tungsten: tap the paste-helper bookmark there and the prompt goes in', 'info'); }
     try { await this.setPrompt(positive, negative); toast('Prompt' + (negative != null ? ' and negative' : '') + ' are in Tungsten'); }
     catch (e) { toast(e.message, 'err'); }
@@ -7483,6 +7539,7 @@ const TabLink = {
   post(msg) { if (!this.alive()) return false; try { this.win.postMessage({ studio: 1, ...msg }, this.ORIGIN); return true; } catch (e) { console.warn('tab link', e); return false; } },
   async send() {
     const d = Paint.doc; if (!d) return;
+    if (tgLight()) { try { const mk = await tgSourceFromEditor(); toast('Picture' + (mk ? ' + mask' : '') + ' is the generator\'s Image source'); UI.go({ screen: 'tgen' }); } catch (e) { toast(e.message, 'err'); } return; }
     if (!this.ensure()) return;
     Paint.commitFloat();
     const blob = await canvasBlob(Paint.flatten()); const mask = Paint.maskHas() ? await canvasBlob(d.mask.c) : null;
@@ -7495,7 +7552,7 @@ const TabLink = {
     if (e.origin !== this.ORIGIN || !e.data || e.data.studio !== 1) return;
     const was = this.alive(); const m = e.data; if (e.source) this.win = e.source;
     const newly = this.heardFor !== this.win; this.heardFor = this.win; this.heard = Date.now();
-    if (newly) { tgBadge(); if (UI.view?.screen === 'tungsten') UI.render(); }
+    if (newly) { tgBadge(); if (/^(tungsten|tgen|tgws)$/.test(UI.view?.screen || '')) UI.render(); if (TgGen.pending().length) TgGen.poll(); }
     if (!was && this.alive() && (m.type === 'here' || m.type === 'ping')) { if (this._seen) toast('Tungsten tab linked again', 'ok'); if (/^tgstyles?$/.test(UI.view?.screen || '')) UI.render(); }
     if (newly && (m.type === 'ping' || m.type === 'here') && !this._seen && UI.view?.screen !== 'tungsten') toast('Tungsten is linked', 'ok');
     this._seen = true;
@@ -7610,6 +7667,7 @@ const TgStyles = {
   },
 };
 async function tgPlug(st, opts) {
+  if (tgLight()) { TgForm.applyStyle(TgStyles.message(st, opts || {})); st.used = Date.now(); TgStyles.save(); toast(`"${st.name}" is in the generator`); if (UI.view?.screen !== 'tgen') UI.go({ screen: 'tgen' }); return; }
   if (!TabLink.alive()) { if (!TabLink.ensure()) return; TabLink.pendingStyle = { st, opts }; return toast('Opening Tungsten: tap the paste-helper bookmark there and the style goes in', 'info'); }
   try {
     const r = await TgStyles.apply(st, opts);
@@ -7632,7 +7690,7 @@ async function tgSaveFlow(use0 = 'general', charId0 = null) {
   const showC = () => { cwrap.style.display = tags.includes('character') ? '' : 'none'; };
   csel.onchange = () => { if (!name.value.trim() && csel.value) name.value = FS.get(csel.value)?.name || ''; };
   const m = Modal.open({ title: 'Save Tungsten\'s settings as a style', body: h('div', { class: 'col', style: { gap: '12px' } },
-    h('div', { class: 'hint', style: { marginTop: 0 } }, 'Takes the model, LoRAs with their weights, steps, CFG, sampler, clip skip, size and the prompts from the linked Tungsten tab.'),
+    h('div', { class: 'hint', style: { marginTop: 0 } }, 'Takes the model, LoRAs with their weights, embeddings, steps, CFG, sampler, clip skip, size and the prompts from ' + (tgLight() ? 'the generator.' : 'the linked Tungsten tab.')),
     field('Name', name), field('Tags', tgTagEditor(tags, t => { tags = t; use = TG_TAGS.find(x => t.includes(x)) || 'general'; showC(); })), cwrap),
     foot: [h('button', { onclick: () => m.close() }, 'Cancel'), h('button', { class: 'primary', onclick: async e => {
       const ch = tags.includes('character') && csel.value ? csel.value : null;
@@ -7798,6 +7856,458 @@ SCREENS.tgstyle = {
   },
 };
 const PAINT_ICON = { brush: 'brush', eraser: 'eraser', blur: 'droplet', smudge: 'smudge', fill: 'bucket', picker: 'pipette', rect: 'rectsel', lasso: 'lasso', poly: 'polysel', wand: 'wand', move: 'drag', hand: 'hand' };
+const TG_RELAY_URL = 'https://tungsten.run/robots.txt';
+const tgLight = () => SETTINGS.tgTab !== 'full';
+const TG_EXPIRE_DAYS = 14;
+const TG_TYPES = ['sd', 'sdxl', 'sd35', 'flux1d', 'flux2_klein', 'flux_chroma', 'flux_kontext', 'flux_fill', 'qwen_image', 'z_image_base', 'z_image_turbo', 'anima', 'krea2'];
+const tgType = base => { const b = String(base || '').toLowerCase(); return ['sdxl', 'pdxl', 'ilxl', 'noobai'].includes(b) ? 'sdxl' : ['flux1d', 'flux_krea'].includes(b) ? 'flux1d' : TG_TYPES.find(t => t === b) || 'sdxl'; };
+const TG_SAMPLERS = ['dpmpp_2m_karras', 'dpmpp_sde_karras', 'dpmpp_2m_sde_exponential', 'dpmpp_2m_sde_karras', 'euler_ancestral', 'euler', 'lms', 'heun', 'dpm_2', 'dpm_2_ancestral', 'dpmpp_2s_ancestral', 'dpmpp_2m', 'dpmpp_sde', 'dpmpp_2m_sde', 'dpmpp_3m_sde', 'dpmpp_3m_sde_karras', 'dpmpp_3m_sde_exponential', 'dpm_fast', 'dpm_adaptive', 'lms_karras', 'dpm_2_karras', 'dpm_2_ancestral_karras', 'dpmpp_2s_ancestral_karras', 'ddim', 'restart', 'lcm', 'seeds_2', 'seeds_3', 'er_sde'];
+function tgSpec(type) {
+  const base = { neg: true, clip: false, img2img: true, minSteps: 10, maxSteps: 40, minCfg: 1, maxCfg: 15, numImages: 2, schedulers: ['simple', 'sgm_uniform', 'beta', 'normal'], defaultScheduler: 'sgm_uniform', samplers: ['euler', 'euler_ancestral', 'dpmpp_2m'] };
+  if (type === 'sdxl' || type === 'sd') return { ...base, clip: true, numImages: 4, samplers: TG_SAMPLERS.filter(s => !/_(karras|exponential)$/.test(s)).sort(), schedulers: [...base.schedulers, 'karras', 'exponential'] };
+  if (type === 'anima') return { ...base, samplers: ['euler', 'euler_ancestral', 'er_sde', 'dpmpp_2m', 'dpmpp_2m_sde'] };
+  if (type === 'flux1d') return { ...base, neg: false, maxSteps: 30 };
+  return base;
+}
+const TG_SIZES = [['Portrait', 832, 1216], ['Square', 1024, 1024], ['Landscape', 1216, 832], ['Tall', 768, 1344], ['Wide', 1344, 768]];
+const TG_RELAY_OFF = 'The Tungsten relay is not linked. Tungsten screen → "Open the relay", tap the helper bookmark in that tab, come back.';
+function tgErr(r) {
+  if (r.status === 401) return 'Not logged in to Tungsten in this browser: log in on tungsten.run, then open the relay again';
+  const d = r.data; let t = '';
+  if (d && typeof d === 'object') { t = typeof d.detail === 'string' ? d.detail : Array.isArray(d.detail) ? d.detail.map(x => (x.loc ? x.loc.slice(1).join('.') + ': ' : '') + (x.msg || '')).join('; ') : ''; if (!t && d.detail_struct) t = JSON.stringify(d.detail_struct).slice(0, 200); if (!t && d.code) t = 'error code ' + d.code; }
+  else if (typeof d === 'string') t = d.slice(0, 200);
+  return 'Tungsten said ' + r.status + (t ? ': ' + t : '');
+}
+const TgApi = {
+  linked() { return TabLink.alive() && TabLink.heardFor === TabLink.win; },
+  async call(method, path, o = {}) {
+    if (!this.linked()) throw new Error(TG_RELAY_OFF);
+    const r = await TabLink.ask({ type: 'api', method, path, params: o.params, body: o.body, upload: o.upload, fp: !!o.fp }, o.ms || 30000);
+    if (!r.ok) { const e = new Error(tgErr(r)); e.status = r.status; e.data = r.data; throw e; }
+    return o.full ? r : r.data;
+  },
+  get(p, params, o = {}) { return this.call('GET', p, { ...o, params }); },
+  post(p, body, o = {}) { return this.call('POST', p, { ...o, body }); },
+  put(p, body, o = {}) { return this.call('PUT', p, { ...o, body }); },
+  del(p, o = {}) { return this.call('DELETE', p, o); },
+  async blob(url) { if (!this.linked()) throw new Error(TG_RELAY_OFF); const r = await TabLink.ask({ type: 'fetchBlob', url }, 90000); if (!(r.blob instanceof Blob)) throw new Error('The picture did not come through'); return r.blob; },
+  async me() { if (this._me) return this._me; this._me = await this.get('/user'); return this._me; },
+  _up: new Map(),
+  async upload(blob, key) {
+    if (key && this._up.has(key)) return this._up.get(key);
+    let b = blob; const LIM = 2 * 1024 * 1024 - 20000;
+    for (const q of [1, 0.97, 0.92, 0.85]) { if (b.size <= LIM) break; b = await reencode(blob, 4096, 'image/webp', q).catch(() => b); }
+    if (b.size > LIM) throw new Error('The picture is over 2 MB even compressed');
+    const r = await this.call('POST', '/upload_image', { upload: { blob: b, name: 'studio.' + (b.type.split('/')[1] || 'png') }, ms: 90000 });
+    const id = r?.uuid || r?.image_uuid || r?.data?.uuid; if (!id) throw new Error('Upload gave no id');
+    if (key) this._up.set(key, id); return id;
+  },
+};
+const TgMv = {
+  all() { if (!SETTINGS.tgMv || typeof SETTINGS.tgMv !== 'object') SETTINGS.tgMv = {}; return SETTINGS.tgMv; },
+  slim(mv) {
+    if (!mv || !mv.uuid) return null;
+    const o = { uuid: mv.uuid, name: mv.name || '', model_name: mv.model_name || '', model_base: mv.model_base || mv.base || '', model_type: mv.model_type || mv.type || '' };
+    const c = mv.sm_cover_url || mv.cover_url || mv.cover; if (c) o.cover = c;
+    if (mv.extra && typeof mv.extra === 'object') { if (Array.isArray(mv.extra.trigger_words)) o.trigger = mv.extra.trigger_words.map(String).filter(Boolean); if ('negative' in mv.extra) o.negative = !!mv.extra.negative; o.full = 1; }
+    if (Array.isArray(mv.trigger)) { o.trigger = mv.trigger; } if ('negative' in mv && typeof mv.negative === 'boolean') o.negative = mv.negative; if (mv.full) o.full = 1;
+    return o;
+  },
+  remember(mv) { const s = this.slim(mv); if (!s) return null; const a = this.all(), old = a[s.uuid] || {}; a[s.uuid] = { ...old, ...Object.fromEntries(Object.entries(s).filter(([, v]) => v !== '' && v != null)) }; return a[s.uuid]; },
+  get(id) { return this.all()[id] || null; },
+  of(mv) { return mv && mv.uuid ? { ...this.slim(mv), ...(this.get(mv.uuid) || {}) } : null; },
+  async details(mv) {
+    const k = this.of(mv); if (!k) return null; if (k.full) return k;
+    try { const d = await TgApi.get('/model_versions/' + k.uuid); const s = this.remember({ ...d, full: 1 }); saveSettings(); return s; } catch (e) { return k; }
+  },
+  token(mv) { const k = this.of(mv); return k && k.model_type === 'embedding' ? k.name : null; },
+};
+const TgForm = {
+  get() {
+    let f = SETTINGS.tgForm;
+    if (!f || typeof f !== 'object') { f = SETTINGS.tgForm = { prompt: '', negative: '', ck: null, loras: [], embeddings: (SETTINGS.tgDefEmb || []).map(x => ({ ...x })), width: 832, height: 1216, steps: 28, cfg: 5, sampler: 'euler_ancestral', scheduler: '', seed: '', clip_skip: 2, src: null, folderId: null }; }
+    f.loras = f.loras || []; f.embeddings = f.embeddings || []; return f;
+  },
+  save: debounce(() => saveSettings(), 400),
+  spec() { const f = this.get(); return tgSpec(tgType(f.ck?.model_base)); },
+  read() {
+    const f = this.get(); const settings = {}; for (const k of ['width', 'height', 'steps', 'cfg', 'sampler', 'scheduler', 'clip_skip']) if (f[k] !== '' && f[k] != null) settings[k] = f[k];
+    const nm = mv => TgStyles.mvName(mv);
+    return { form: true, positive: f.prompt, negative: f.negative, ck: f.ck, loraMv: f.loras.map(l => ({ mv: l.mv, weight: l.weight })), embMv: f.embeddings.map(l => ({ mv: l.mv, weight: l.weight })), settings,
+      model: f.ck ? nm(f.ck) : '', loras: f.loras.map(l => ({ name: nm(l.mv), weight: l.weight, trigger: TgMv.of(l.mv)?.trigger || [] })) };
+  },
+  setPrompt(m) { const f = this.get(); if (typeof m.positive === 'string') f.prompt = m.positive; if (typeof m.negative === 'string') f.negative = m.negative; this.save(); this.changed(); return this.read(); },
+  applyStyle(m) {
+    const f = this.get();
+    if (m.ck && m.ck.uuid) { f.ck = TgMv.slim(m.ck); TgMv.remember(m.ck); }
+    if (Array.isArray(m.loras)) f.loras = m.loras.filter(l => l.mv?.uuid).map(l => { TgMv.remember(l.mv); return { mv: TgMv.slim(l.mv), weight: l.weight ?? 1 }; });
+    const em = Array.isArray(m.embeddings) ? m.embeddings.filter(l => l.mv?.uuid) : [];
+    f.embeddings = (em.length ? em : (SETTINGS.tgDefEmb || [])).map(l => { TgMv.remember(l.mv); return { mv: TgMv.slim(l.mv), weight: l.weight ?? 1 }; });
+    for (const [k, v] of Object.entries(m.settings || {})) if (['width', 'height', 'steps', 'cfg', 'sampler', 'scheduler', 'clip_skip'].includes(k) && v != null) f[k] = v;
+    if (typeof m.positive === 'string') f.prompt = m.positive; if (typeof m.negative === 'string') f.negative = m.negative;
+    this.save(); this.changed(); return { ...this.read(), off: [] };
+  },
+  changed() { if (UI.view?.screen === 'tgen') UI.render(); },
+  final() {
+    const f = this.get(); let pos = f.prompt || '', neg = f.negative || ''; const added = [];
+    const has = (t, w) => new RegExp('(^|[^\\w])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^\\w])', 'i').test(t);
+    for (const e of f.embeddings) {
+      const k = TgMv.of(e.mv); const w = k?.name; if (!w) continue;
+      if (k.negative) { if (!has(neg, w)) { neg = w + ',\n' + neg; added.push(w + ' (negative)'); } }
+      else if (!has(pos, w)) { pos = w + ',\n' + pos; added.push(w); }
+    }
+    return { pos, neg, added };
+  },
+  missing() {
+    const f = this.get(); const out = [];
+    for (const l of f.loras) for (const t of TgMv.of(l.mv)?.trigger || []) if (!new RegExp('(^|[,\\n])\\s*' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*($|[,\\n])', 'i').test(f.prompt)) out.push({ t, neg: false, from: TgStyles.mvName(l.mv) });
+    return out;
+  },
+};
+function tagLines(text) {
+  const out = []; let cur = '', depth = 0;
+  for (const ch of String(text || '')) {
+    if (ch === '(' || ch === '[' || ch === '{') depth++; else if ((ch === ')' || ch === ']' || ch === '}') && depth > 0) depth--;
+    if ((ch === ',' || ch === '\n') && depth === 0) { out.push(cur); cur = ''; } else cur += ch;
+  }
+  out.push(cur);
+  const tags = out.map(t => t.trim().replace(/\s+/g, ' ')).filter(Boolean);
+  return tags.length ? tags.map(t => t === 'BREAK' ? 'BREAK' : t + ',').join('\n') : '';
+}
+function tgAddTags(text, tags) { const cur = tagLines(text); const add = tags.filter(Boolean).map(t => t + ',').join('\n'); return cur ? cur + '\n' + add : add; }
+async function tgArchiveFolder(id) {
+  const n = id && FS.get(id); if (n && FS.isContainer(n) && !FS.inTrash(n.id)) return n.id;
+  const pid = curProjectId(); if (!pid) throw new Error('Make a project first (Files → New project)');
+  let f = FS.children(pid).find(c => c.type === 'folder' && c.name === 'Tungsten');
+  if (!f) f = await FS.create({ parentId: pid, type: 'folder', name: 'Tungsten' });
+  return f.id;
+}
+function tgArchived() { const m = new Map(); for (const n of FS.nodes.values()) if (n.type === 'image' && n.data?.tg?.uuid && !FS.inTrash(n.id)) m.set(n.data.tg.uuid, n); return m; }
+function tgMeta(im) {
+  const g = im.generation || {}, d = g.origin_data || g.data || {};
+  const mvs = [...(g.model_versions || []), ...(g.stashes || [])]; mvs.forEach(mv => TgMv.remember(mv));
+  const nm = id => { const mv = mvs.find(x => x && x.uuid === id) || TgMv.get(id); return mv ? TgStyles.mvName(mv) : id; };
+  const list = a => (a || []).map(l => ({ id: l.model_version_uuid, name: nm(l.model_version_uuid), weight: l.weight }));
+  return { source: 'tungsten', prompt: d.prompt || '', negative: d.negative_prompt || '',
+    model: d.model_version_uuid ? nm(d.model_version_uuid) : '', modelId: d.model_version_uuid || null, loras: list(d.loras), embeddings: list(d.embeddings),
+    steps: d.steps ?? null, cfg: d.cfg ?? null, sampler: d.sampler || null, scheduler: d.scheduler || null, seed: d.seed ?? im.seed ?? null, clip_skip: d.clip_skip ?? null,
+    denoise: d.img2img?.denoise ?? null, gtype: g.type || null,
+    tg: { uuid: im.uuid, gen: g.uuid || null, created: Date.parse(im.created_at || '') || Date.now(), saved: !!(im.saved ?? im.is_saved ?? (im.tags && im.tags.length)), url: tgUrl(im, true) } };
+}
+const tgUrl = (im, full) => full ? (im.original_url || im.original_url_png || im.original_url_webp || im.url || im.presigned_url || im.resized_url) : (im.resized_url || im.url || im.original_url_webp || im.original_url);
+const tgDaysLeft = (created, saved) => saved ? null : Math.ceil(TG_EXPIRE_DAYS - (Date.now() - created) / 864e5);
+function tgRecipe(d) { return [d.model, (d.loras || []).map(l => l.name + ' ' + l.weight).join(', '), d.steps != null ? d.steps + ' steps' : '', d.cfg != null ? 'CFG ' + d.cfg : '', d.sampler, d.scheduler, d.seed != null ? 'seed ' + d.seed : '', d.clip_skip ? 'clip skip ' + d.clip_skip : ''].filter(Boolean).join(' · '); }
+async function tgArchive(im, folderId, done) {
+  const have = (done || tgArchived()).get(im.uuid); if (have) return have;
+  let full = im; if (!im.generation || !tgUrl(im, true)) { try { full = { ...im, ...(await TgApi.get('/generated_images/' + im.uuid)) }; } catch (e) { } }
+  const url = tgUrl(full, true); if (!url) throw new Error('No file for that picture yet');
+  const blob = await TgApi.blob(url); const meta = tgMeta(full);
+  const name = shortName(meta.prompt.replace(/\n/g, ' ').replace(/,/g, ' ')) || 'tungsten';
+  const n = await Images.create(await tgArchiveFolder(folderId), blob, meta, name);
+  if (done) done.set(im.uuid, n); return n;
+}
+const TgGen = {
+  runs() { if (!Array.isArray(SETTINGS.tgRuns)) SETTINGS.tgRuns = []; return SETTINGS.tgRuns; },
+  live: new Map(),
+  async start() {
+    const f = TgForm.get(); if (!f.ck) throw new Error('Pick a model first');
+    const type = tgType(f.ck.model_base), sp = tgSpec(type), { pos, neg, added } = TgForm.final();
+    if (!pos.trim()) throw new Error('Write a prompt first');
+    const num = v => v === '' || v == null ? undefined : Number(v);
+    const data = { prompt: pos, width: Math.round(f.width), height: Math.round(f.height), model_version_uuid: f.ck.uuid,
+      loras: f.loras.map(l => ({ model_version_uuid: l.mv.uuid, weight: Number(l.weight) })), embeddings: f.embeddings.map(l => ({ model_version_uuid: l.mv.uuid, weight: Number(l.weight) })),
+      steps: num(f.steps), cfg: num(f.cfg), sampler: sp.samplers.includes(f.sampler) ? f.sampler : sp.samplers[0], scheduler: sp.schedulers.includes(f.scheduler) ? f.scheduler : sp.defaultScheduler, num_images: sp.numImages };
+    if (sp.neg) data.negative_prompt = neg; if (sp.clip) data.clip_skip = num(f.clip_skip); const sd = num(f.seed); if (sd != null && !isNaN(sd)) data.seed = sd;
+    if (f.src && sp.img2img) {
+      const pic = await Blobs.get(f.src.blobId); if (!pic?.blob) throw new Error('The Image source picture is gone: pick it again');
+      const i2i = { image_uuid: await TgApi.upload(pic.blob, f.src.blobId), denoise: Number(f.src.denoise ?? 0.6) };
+      if (f.src.maskId) { const mk = await Blobs.get(f.src.maskId); if (mk?.blob) i2i.mask_uuid = await TgApi.upload(mk.blob, f.src.maskId); }
+      data.img2img = i2i; if (f.src.w) { data.width = f.src.w; data.height = f.src.h; }
+    }
+    const res = await TgApi.post('/generations', { type, data }, { fp: true, ms: 60000 });
+    const ims = Array.isArray(res) ? res : res?.generated_images || res?.images || (res ? [res] : []);
+    const folderId = await tgArchiveFolder(f.folderId);
+    const run = { id: uid('tgr_'), at: Date.now(), folderId, images: ims.map(im => ({ uuid: im.uuid, gen: im.generation?.uuid || im.generation_uuid || null, thumb: null, nodeId: null, status: im.generation?.status || 'pending' })), prompt: trunc(pos, 120), model: TgStyles.mvName(f.ck) };
+    this.runs().unshift(run); SETTINGS.tgRuns = this.runs().slice(0, 30); saveSettings();
+    this.poll(); return { run, added };
+  },
+  pending() { return this.runs().flatMap(r => r.images.filter(i => !i.nodeId && !/failed|gone/.test(i.status)).map(i => ({ r, i }))); },
+  poll() { if (this._t) return; this._t = setTimeout(() => { this._t = null; this.tick().catch(e => console.warn('tg track', e)); }, 2500); },
+  async tick() {
+    const todo = this.pending(); if (!todo.length) return;
+    if (!TgApi.linked()) { this._wait = true; return; }
+    const gens = [...new Set(todo.map(x => x.i.gen).filter(Boolean))];
+    let st = []; if (gens.length) { try { st = await TgApi.post('/generations/track', { uuids: gens }); } catch (e) { if (e.status === 404) st = []; else { this.poll(); return; } } }
+    let changed = false;
+    for (const { r, i } of todo) {
+      const s = (Array.isArray(st) ? st : []).find(x => x.uuid === i.gen);
+      if (s) { this.live.set(i.gen, { progress: s.progress, status: s.status }); if (s.status !== i.status) { i.status = s.status; changed = true; } if (s.status === 'failed') { i.reason = s.failure_reason || ''; toast('Tungsten: a generation failed' + (i.reason ? ' (' + i.reason + ')' : ''), 'err'); } }
+      if (i.status === 'success' || (!i.gen && Date.now() - r.at > 8000)) {
+        try { const n = await tgArchive({ uuid: i.uuid }, r.folderId); i.nodeId = n.id; i.status = 'success'; changed = true; }
+        catch (e) { i.tries = (i.tries || 0) + 1; if (i.tries > 6) { i.status = 'gone'; i.reason = e.message; changed = true; } }
+      }
+    }
+    if (changed) { saveSettings(); if (UI.view?.screen === 'tgen') UI.render(); }
+    else if (UI.view?.screen === 'tgen') { for (const el of document.querySelectorAll('[data-tggen]')) { const l = this.live.get(el.dataset.tggen); if (l && l.progress != null) el.textContent = Math.round(l.progress * (l.progress <= 1 ? 100 : 1)) + '%'; } }
+    if (this.pending().length) this.poll();
+  },
+};
+const TG_BASES = [['', 'Any base'], ['ilxl', 'Illustrious'], ['noobai', 'NoobAI'], ['pdxl', 'Pony'], ['sdxl', 'SDXL'], ['anima', 'Anima'], ['flux1d', 'Flux'], ['flux_krea', 'Flux Krea'], ['flux_chroma', 'Chroma'], ['qwen_image', 'Qwen'], ['z_image_turbo', 'Z-Image Turbo'], ['krea2', 'Krea 2'], ['sd35', 'SD 3.5']];
+async function tgPickModel(type, base) {
+  return new Promise(resolve => {
+    const P0 = SETTINGS.tgPick = SETTINGS.tgPick || {}; const st = { liked: !!P0[type + 'Liked'], q: '', base: base && type !== 'checkpoint' ? base : (P0[type + 'Base'] ?? '') };
+    let m, seq = 0;
+    const list = h('div', { class: 'col', style: { gap: '6px', minHeight: '140px' } });
+    const row = mv => { const k = TgMv.of(mv) || mv; const img = h('img', { alt: '', loading: 'lazy', class: 'tgm-cov' }); if (k.cover) img.src = k.cover;
+      return h('button', { class: 'tgm-row', onclick: () => { TgMv.remember(mv); saveSettings(); resolve(TgMv.of(mv)); m.close(); } }, img, h('div', { class: 'col', style: { gap: '2px', minWidth: 0, alignItems: 'flex-start' } }, h('b', { class: 'ellipsis' }, k.model_name || k.name), h('span', { class: 'dim ellipsis' }, [k.name, (TG_BASES.find(b => b[0] === k.model_base) || [0, k.model_base])[1], k.model_type === 'embedding' ? (k.negative ? 'negative' : 'positive') : ''].filter(Boolean).join(' · ')))); };
+    const flat = data => (Array.isArray(data) ? data : data?.data || []).flatMap(x => x.versions ? x.versions.map(v => ({ ...v, model_type: v.model_type || x.type, model_base: v.model_base || x.base, model_name: v.model_name || x.name, sm_cover_url: v.sm_cover_url || x.sm_cover_url })) : [x]);
+    const match = mv => (!type || (mv.model_type || mv.type) === type) && (!st.base || mv.model_base === st.base) && (!st.q || ((mv.model_name || '') + ' ' + (mv.name || '')).toLowerCase().includes(st.q.toLowerCase()));
+    const what = () => [st.liked ? 'liked' : '', st.base ? (TG_BASES.find(b => b[0] === st.base) || [0, st.base])[1] : '', type === 'checkpoint' ? 'models' : type + 's', st.q ? `with “${st.q}”` : ''].filter(Boolean).join(' ');
+    const load = async () => {
+      const my = ++seq; P0[type + 'Liked'] = st.liked; if (type === 'checkpoint' || !base) P0[type + 'Base'] = st.base; saveSettings();
+      list.replaceChildren(h('div', { class: 'hint' }, 'Loading ' + what() + '…'));
+      const common = { type, base: st.base || undefined };
+      let got = [], err = null;
+      try {
+        if (st.liked) { const me = await TgApi.me(); for (let page = 1; page <= 5; page++) { const r = flat(await TgApi.get('/users/' + me.uuid + '/models/liked', { ...common, page, per_page: 50 })); got.push(...r); if (r.length < 50) break; } }
+        else if (st.q) got = flat(await TgApi.get('/search/models', { ...common, q: st.q, page: 1, per_page: 40 }));
+        else { const me = await TgApi.me(); got = flat(await TgApi.get('/users/' + me.uuid + '/models/recently_used', { ...common, page: 1, per_page: 30 })); }
+      } catch (e) { err = e.message; }
+      if (my !== seq) return;
+      got = got.filter(match); const seen = new Set(got.map(x => x.uuid));
+      if (!st.liked && !st.q || err) got.push(...Object.values(TgMv.all()).filter(x => match(x) && !seen.has(x.uuid)));
+      list.replaceChildren(...(got.length ? got.map(row) : [h('div', { class: 'hint' }, err || 'No ' + what())]), ...(err && got.length ? [h('div', { class: 'hint' }, err)] : []));
+    };
+    const likedBtn = h('button', { class: 'chip' + (st.liked ? ' on' : ''), 'aria-pressed': String(st.liked), onclick: () => { st.liked = !st.liked; likedBtn.className = 'chip' + (st.liked ? ' on' : ''); likedBtn.setAttribute('aria-pressed', String(st.liked)); load(); } }, icon('star', { cls: 'sm' }), 'Liked');
+    const baseSel = h('select', { 'aria-label': 'Base model', class: 'tgm-base', onchange: () => { st.base = baseSel.value; load(); } }, TG_BASES.map(([k, l]) => h('option', { value: k, selected: k === st.base }, l)));
+    const q = h('input', { type: 'search', placeholder: 'Search by name…', enterkeyhint: 'search' });
+    q.addEventListener('input', debounce(() => { st.q = q.value.trim(); load(); }, 450));
+    q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); st.q = q.value.trim(); load(); } });
+    m = Modal.open({ title: type === 'checkpoint' ? 'Model' : type === 'lora' ? 'Add a LoRA' : 'Add an embedding', wide: true, onClose: () => resolve(null),
+      body: h('div', { class: 'col', style: { gap: '10px' } }, q, h('div', { class: 'row', style: { gap: '8px', alignItems: 'center' } }, likedBtn, baseSel), list) });
+    load();
+  });
+}
+async function tgSetSource(blob, mask, name) {
+  const f = TgForm.get(); const bid = uid('tgs_'); const { w, h: hh } = await makeThumb(blob, 64).then(t => ({ w: t.w, h: t.h }));
+  await Blobs.put(bid, blob, (await makeThumb(blob, 256)).thumb); let mid = null;
+  if (mask) { mid = uid('tgm_'); await Blobs.put(mid, mask, null); }
+  const old = f.src; f.src = { blobId: bid, maskId: mid, denoise: old?.denoise ?? (mask ? 1 : 0.6), w, h: hh, name: name || '' }; await saveSettings();
+  if (old) Blobs.gc([old.blobId, old.maskId].filter(Boolean)).catch(() => { });
+}
+async function tgSourceFromEditor() {
+  const d = Paint.doc; if (!d) throw new Error('Open a picture in the image editor first');
+  Paint.commitFloat(); const blob = await canvasBlob(Paint.flatten()); const mask = Paint.maskHas() ? await canvasBlob(d.mask.c) : null;
+  await tgSetSource(blob, mask, d.name); return !!mask;
+}
+async function tgSourceFromImage(id) { const n = FS.get(id); const r = await Blobs.get(n.data.blobId); if (!r?.blob) throw new Error('No picture'); await tgSetSource(r.blob, null, n.name); }
+function tgTweak(n) {
+  const d = n.data, f = TgForm.get(); const mv = id => TgMv.get(id) || { uuid: id, name: id };
+  if (d.modelId) f.ck = TgMv.slim(mv(d.modelId)); f.loras = (d.loras || []).map(l => ({ mv: TgMv.slim(mv(l.id)), weight: l.weight })); f.embeddings = (d.embeddings || []).map(l => ({ mv: TgMv.slim(mv(l.id)), weight: l.weight }));
+  f.prompt = d.prompt || ''; f.negative = d.negative || ''; for (const k of ['steps', 'cfg', 'sampler', 'scheduler', 'clip_skip']) if (d[k] != null) f[k] = d[k]; if (d.w) { f.width = d.w; f.height = d.h; }
+  f.seed = ''; saveSettings(); UI.go({ screen: 'tgen' });
+}
+SCREENS.tgen = {
+  title() { return { t1: 'Generate', t2: 'Tungsten' + (TgApi.linked() ? '' : ' · relay not linked') }; },
+  context() { const r = TgForm.read(); return `Tungsten generator (Studio's own). Model: ${r.model || 'none'}; LoRAs: ${r.loras.map(l => l.name + ' ' + l.weight).join(', ') || 'none'}; prompt: "${trunc(r.positive, 300)}"`; },
+  more() { return [{ icon: 'zap', label: 'Tungsten hub (link, prompts, side panel)', onClick: () => UI.go({ screen: 'tungsten' }) }, { icon: 'gallery', label: 'Tungsten Workspace & Library', onClick: () => UI.go({ screen: 'tgws' }) }, { icon: 'palette', label: 'Styles gallery', onClick: () => UI.go({ screen: 'tgstyles' }) }, { icon: 'retry', label: 'Reset the form', danger: true, onClick: async () => { if (await Modal.confirm('Clear the prompt, model, LoRAs and settings?')) { SETTINGS.tgForm = null; TgForm.get(); saveSettings(); UI.render(); } } }]; },
+  render(v, main) {
+    const f = TgForm.get(), sp = TgForm.spec(), re = () => UI.render(), sv = () => TgForm.save();
+    const linked = TgApi.linked();
+    const relay = linked ? null : h('div', { class: 'card tgg-warn' }, h('div', { class: 'row', style: { alignItems: 'center', gap: '10px' } }, icon('zap'), h('div', { class: 'grow' }, h('b', null, 'Relay not linked'), h('div', { class: 'hint', style: { margin: '2px 0 0' } }, 'One tap opens a tiny Tungsten page; tap the helper bookmark there and come back. Everything else happens here.'))),
+      h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'primary grow', onclick: () => { TabLink.ensure(); setTimeout(re, 400); } }, icon('open', { cls: 'sm' }), 'Open the relay'), h('button', { onclick: tgBookmarkSheet }, icon('bookmark', { cls: 'sm' }), 'Bookmark')));
+    const ckRow = h('button', { class: 'tgg-ck', onclick: async () => { const mv = await tgPickModel('checkpoint'); if (mv) { f.ck = TgMv.slim(mv); sv(); re(); } } },
+      f.ck?.cover ? h('img', { alt: '', class: 'tgm-cov', src: TgMv.of(f.ck)?.cover || f.ck.cover }) : h('span', { class: 'tgm-cov tgm-none' }, icon('image')),
+      h('div', { class: 'col grow', style: { gap: '2px', minWidth: 0, alignItems: 'flex-start' } }, h('span', { class: 'dim', style: { fontSize: '11px' } }, 'Model'), h('b', { class: 'ellipsis' }, f.ck ? TgStyles.mvName(f.ck) : 'Pick a model'), f.ck ? h('span', { class: 'dim', style: { fontSize: '11px' } }, (f.ck.model_base || '') + ' · ' + tgType(f.ck.model_base)) : null), icon('down', { cls: 'sm' }));
+    const styleRow = h('div', { class: 'row', style: { gap: '8px' } },
+      h('button', { class: 'grow', onclick: () => tgFormStyleMenu() }, icon('palette', { cls: 'sm' }), 'Load style'),
+      h('button', { class: 'grow', onclick: () => tgFormSaveStyle() }, icon('download', { cls: 'sm' }), 'Save as style'));
+    const addon = (kind, arr) => h('div', { class: 'col', style: { gap: '6px' } }, arr.map((l, j) => {
+      const k = TgMv.of(l.mv) || {}; const trig = kind === 'lora' ? (k.trigger || []) : [];
+      const w = h('input', { type: 'number', step: '0.05', value: l.weight, class: 'tgg-w', 'aria-label': 'Weight', onchange: () => { l.weight = Number(w.value) || 0; sv(); } });
+      const inPrompt = t => new RegExp('(^|[,\\n])\\s*' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*($|[,\\n])', 'i').test(f.prompt);
+      return h('div', { class: 'tgg-addon' }, h('div', { class: 'row', style: { alignItems: 'center', gap: '6px' } },
+        h('div', { class: 'grow col', style: { gap: '1px', minWidth: 0 } }, h('span', { class: 'ellipsis', style: { color: 'var(--fg2)', fontWeight: 600 } }, (kind === 'embedding' ? k.name : k.model_name) || k.name || l.mv.uuid), h('span', { class: 'dim ellipsis', style: { fontSize: '11px' } }, kind === 'embedding' ? `word: ${k.name}${k.negative ? ' · goes in the negative' : ' · goes in the prompt'} (added for you)` : (k.name || '') + (k.full && !trig.length ? ' · no trigger words' : ''))),
+        w, ib('x', 'Remove', () => { arr.splice(j, 1); sv(); re(); })),
+        trig.length ? h('div', { class: 'row wrap', style: { gap: '6px', marginTop: '6px' } }, trig.map(t => h('button', { class: 'chip' + (inPrompt(t) ? ' on' : ''), onclick: () => { if (!inPrompt(t)) { f.prompt = tgAddTags(f.prompt, [t]); sv(); re(); } } }, (inPrompt(t) ? '✓ ' : '+ ') + t))) : null);
+    }));
+    const need = [...f.loras, ...f.embeddings].filter(l => !TgMv.of(l.mv)?.full);
+    if (need.length && linked && !v._fetching) { v._fetching = true; Promise.all(need.map(l => TgMv.details(l.mv))).then(() => { v._fetching = false; if (UI.view === v) re(); }); }
+    const miss = TgForm.missing();
+    const loraBox = h('div', { class: 'card' }, h('div', { class: 'row', style: { alignItems: 'center' } }, h('div', { class: 'label grow', style: { margin: 0 } }, 'LoRAs'), miss.length ? h('button', { class: 'small', onclick: () => { f.prompt = tgAddTags(f.prompt, miss.map(x => x.t)); sv(); re(); } }, '+ ' + miss.length + ' trigger word' + (miss.length > 1 ? 's' : '')) : null,
+      h('button', { class: 'small', onclick: async () => { const mv = await tgPickModel('lora', f.ck?.model_base); if (mv) { f.loras.push({ mv: TgMv.slim(mv), weight: 1 }); sv(); re(); } } }, icon('plus', { cls: 'sm' }), 'LoRA')),
+      f.loras.length ? addon('lora', f.loras) : h('div', { class: 'hint' }, 'None'),
+      h('div', { class: 'row', style: { alignItems: 'center', marginTop: '12px' } }, h('div', { class: 'label grow', style: { margin: 0 } }, 'Embeddings'),
+        f.embeddings.length ? h('button', { class: 'small ghost', onclick: () => { SETTINGS.tgDefEmb = f.embeddings.map(l => ({ mv: l.mv, weight: l.weight })); saveSettings(); toast('These embeddings are now the default (styles without their own get them)'); } }, 'Make default') : null,
+        h('button', { class: 'small', onclick: async () => { const mv = await tgPickModel('embedding', f.ck?.model_base); if (mv) { f.embeddings.push({ mv: TgMv.slim(mv), weight: 1 }); sv(); re(); } } }, icon('plus', { cls: 'sm' }), 'Embedding')),
+      f.embeddings.length ? addon('embedding', f.embeddings) : h('div', { class: 'hint' }, 'None'));
+    const pBox = (label, key, rows) => { const ta = h('textarea', { class: 'mono tgg-p', rows, value: f[key] || '', placeholder: 'one tag per line,', oninput: () => { f[key] = ta.value; sv(); } });
+      return h('div', { class: 'col', style: { gap: '6px' } }, h('div', { class: 'row', style: { alignItems: 'center' } }, h('div', { class: 'label grow', style: { margin: 0 } }, label),
+        h('button', { class: 'small ghost', onclick: () => { ta.value = f[key] = tagLines(ta.value); sv(); } }, 'One per line'), h('button', { class: 'small ghost', onclick: () => copyText(ta.value, label + ' copied') }, icon('copy', { cls: 'sm' }))), ta); };
+    const fin = TgForm.final();
+    const prompts = h('div', { class: 'card col', style: { gap: '12px' } }, pBox('Prompt', 'prompt', 8), sp.neg ? pBox('Negative', 'negative', 4) : h('div', { class: 'hint' }, 'This model type has no negative prompt'),
+      fin.added.length ? h('div', { class: 'hint', style: { margin: 0 } }, 'Added when you generate: ' + fin.added.join(', ')) : null,
+      h('div', { class: 'row wrap', style: { gap: '8px' } }, h('button', { class: 'small', onclick: () => tgPromptPick() }, icon('hash', { cls: 'sm' }), 'From a tag prompt…')));
+    const num = (label, key, step, min, max) => { const i = h('input', { type: 'number', step, min, max, value: f[key] ?? '', onchange: () => { f[key] = i.value === '' ? '' : Number(i.value); sv(); } }); return field(label, i); };
+    const sel = (label, key, opts, dflt) => { const s = h('select', { onchange: () => { f[key] = s.value; sv(); } }, opts.map(o => h('option', { value: o, selected: (f[key] || dflt) === o }, o || '(default)'))); return field(label, s); };
+    const sizes = h('div', { class: 'row wrap', style: { gap: '6px' } }, TG_SIZES.map(([n, w, hh]) => h('button', { class: 'chip' + (f.width === w && f.height === hh ? ' on' : ''), onclick: () => { f.width = w; f.height = hh; sv(); re(); } }, `${n} ${w}×${hh}`)));
+    const setBox = h('div', { class: 'card' }, h('div', { class: 'label', style: { marginTop: 0 } }, 'Size' + (f.src?.w ? ' (Image source sets it: ' + f.src.w + '×' + f.src.h + ')' : '')), sizes,
+      h('div', { class: 'tgg-grid' }, num('Width', 'width', 8, 512, 1536), num('Height', 'height', 8, 512, 1536), num(`Steps (${sp.minSteps}–${sp.maxSteps})`, 'steps', 1, sp.minSteps, sp.maxSteps), num(`CFG (${sp.minCfg}–${sp.maxCfg})`, 'cfg', 0.1, sp.minCfg, sp.maxCfg),
+        sel('Sampler', 'sampler', sp.samplers, sp.samplers[0]), sel('Scheduler', 'scheduler', ['', ...sp.schedulers], ''), num('Seed (empty = random)', 'seed', 1), sp.clip ? num('Clip skip', 'clip_skip', 1, 1, 12) : null),
+      h('div', { class: 'hint' }, sp.numImages + ' pictures per generation (Tungsten\'s number for this model type).'));
+    const srcBox = sp.img2img ? h('div', { class: 'card' }, h('div', { class: 'row', style: { alignItems: 'center' } }, h('div', { class: 'label grow', style: { margin: 0 } }, 'Image source (img2img / inpaint)'), f.src ? ib('x', 'Remove the Image source', async () => { const o = f.src; f.src = null; await saveSettings(); Blobs.gc([o.blobId, o.maskId].filter(Boolean)).catch(() => { }); re(); }) : null),
+      f.src ? h('div', { class: 'row', style: { gap: '10px', alignItems: 'center', marginTop: '8px' } }, (() => { const im = h('img', { alt: '', class: 'tgg-src' }); setImgSrc(im, f.src.blobId, 'thumb'); return im; })(),
+        h('div', { class: 'col grow', style: { gap: '6px' } }, h('span', { class: 'dim' }, (f.src.name || 'Picture') + (f.src.maskId ? ' · with inpaint mask' : '') + ` · ${f.src.w}×${f.src.h}`),
+          (() => { const r = h('input', { type: 'range', min: 0.05, max: 1, step: 0.05, value: f.src.denoise }); const l = h('span', { class: 'dim' }, 'Denoise ' + f.src.denoise); r.oninput = () => { f.src.denoise = Number(r.value); l.textContent = 'Denoise ' + r.value; sv(); }; return h('div', { class: 'col', style: { gap: '2px' } }, l, r); })()))
+        : h('div', { class: 'row wrap', style: { gap: '8px', marginTop: '8px' } },
+          h('button', { onclick: async () => { try { const mk = await tgSourceFromEditor(); toast('Editor picture' + (mk ? ' + mask' : '') + ' is the Image source'); re(); } catch (e) { toast(e.message, 'err'); } } }, icon('brush', { cls: 'sm' }), 'From the editor'),
+          h('button', { onclick: () => pickImagesModal(curProjectId(), async ids => { if (ids?.[0]) { try { await tgSourceFromImage(ids[0]); re(); } catch (e) { toast(e.message, 'err'); } } }, [], 1) }, icon('image', { cls: 'sm' }), 'A Studio image'))) : null;
+    const dest = h('button', { class: 'small ghost', onclick: async () => { const to = await Modal.pickFolder('Save Tungsten pictures to'); if (to) { f.folderId = to; sv(); re(); } } }, icon('folder', { cls: 'sm' }), 'Saves to ' + (f.folderId && FS.get(f.folderId) ? P(f.folderId) : (FS.get(curProjectId())?.name || 'project') + '/Tungsten'));
+    const go = h('button', { class: 'primary tgg-go', disabled: !linked, onclick: async e => { await busy(e.currentTarget, 'Sending…', async () => { try { const r = await TgGen.start(); toast('Generating ' + r.run.images.length + ' on Tungsten' + (r.added.length ? ' (added ' + r.added.join(', ') + ')' : '')); re(); } catch (er) { toast(er.message, 'err'); } }); } }, icon('sparkle', { cls: 'sm' }), 'Generate');
+    const runs = TgGen.runs().slice(0, 6);
+    const runBox = runs.length ? h('div', { class: 'card' }, h('div', { class: 'row', style: { alignItems: 'center' } }, h('div', { class: 'label grow', style: { margin: 0 } }, 'Recent'), h('button', { class: 'small ghost', onclick: () => UI.go({ screen: 'tgws' }) }, 'Workspace')),
+      runs.map(r => h('div', { class: 'tgg-run' }, h('div', { class: 'dim ellipsis', style: { fontSize: '12px' } }, fmtAgo(r.at) + ' · ' + r.model + ' · ' + r.prompt.replace(/\n/g, ' ')),
+        h('div', { class: 'tgg-strip' }, r.images.map(i => { const n = i.nodeId && FS.get(i.nodeId);
+          if (n) { const el = thumbEl(n.id, { list: r.images.map(x => x.nodeId).filter(Boolean) }); el.classList.add('tgg-th'); return el; }
+          return h('div', { class: 'tgg-th tgg-wait' + (/failed|gone/.test(i.status) ? ' bad' : '') }, /failed|gone/.test(i.status) ? h('span', { title: i.reason || '' }, 'failed') : h('span', { 'data-tggen': i.gen || '' }, i.status === 'running' ? '…' : 'queued')); }))))) : null;
+    screenWrap(main, h('div', { class: 'tgg' }, relay, h('div', { class: 'card col', style: { gap: '10px' } }, ckRow, styleRow), prompts, loraBox, setBox, srcBox, runBox,
+      h('div', { class: 'tgg-bar' }, dest, go)));
+    if (TgGen.pending().length) TgGen.poll();
+  },
+};
+function tgFormStyleMenu() {
+  const all = TgStyles.all(); if (!all.length) return toast('No styles yet: set a model and LoRAs here, then Save as style');
+  Modal.menu('Load a style', [...all.slice().sort((a, b) => (b.used || 0) - (a.used || 0)).map(s => ({ icon: TG_USE_ICON[s.use || 'general'], tile: s.pics?.length ? h('span', { class: 'tgs-mtile' }, tgPicImg(s.pics[0])) : null, label: s.name, meta: TgStyles.mvName(s.ck) + ((s.loras || []).length ? ' · ' + s.loras.length + ' LoRA' : ''),
+    onClick: () => { TgForm.applyStyle(TgStyles.message(s)); s.used = Date.now(); TgStyles.save(); toast(`"${s.name}" loaded`); } }))]);
+}
+function tgFormSaveStyle() { if (!TgForm.get().ck) return toast('Pick a model first', 'err'); tgSaveFlow(); }
+function tgPromptPick() {
+  const pid = curProjectId(); const list = [...FS.nodes.values()].filter(n => n.type === 'tags' && !FS.inTrash(n.id) && (!pid || FS.projectOf(n.id)?.id === pid)).sort((a, b) => b.updated - a.updated).slice(0, 30);
+  if (!list.length) return toast('No tag prompts in this project yet');
+  Modal.menu('Use a tag prompt', list.map(n => ({ icon: 'hash', label: n.name, meta: fmtAgo(n.updated), onClick: () => { try { const o = TagKit.prompt(n.data, 0); const f = TgForm.get(); f.prompt = tagLines(o.positive || ''); if (o.negative != null) f.negative = tagLines(o.negative); TgForm.save(); UI.render(); toast('Prompt from ' + n.name); } catch (e) { toast(e.message, 'err'); } } })));
+}
+SCREENS.tgws = {
+  title(v) { return { t1: v.tab === 'lib' ? 'Tungsten Library' : 'Tungsten Workspace', t2: v.items ? v.items.length + (v.next ? '+' : '') + ' pictures' : '' }; },
+  context(v) { return `Tungsten ${v.tab === 'lib' ? 'Library' : 'Workspace'} (${(v.items || []).length} loaded)`; },
+  more(v) { return [{ icon: 'retry', label: 'Reload', onClick: () => { v.items = null; v.next = null; UI.render(); } }, { icon: 'sparkle', label: 'Generator', onClick: () => UI.go({ screen: 'tgen' }) }]; },
+  async load(v, more) {
+    if (v._busy) return; v._busy = true;
+    try {
+      const params = { limit: 60, sort: v.sort || 'newest' }; if (more && v.next) params.cursor = v.next;
+      if (v.tab === 'lib') { if (v.q) params.q = v.q; if (v.tag === '-') params.untagged = true; else if (v.tag) params.tag = v.tag; }
+      const r = await TgApi.get(v.tab === 'lib' ? '/generated_images/saved' : '/generated_images/unsaved', params, { full: true });
+      const got = Array.isArray(r.data) ? r.data : r.data?.data || [];
+      v.items = more ? [...(v.items || []), ...got] : got; v.next = r.headers?.['x-next-cursor'] || null; v.err = null;
+      for (const im of got) for (const mv of im.generation?.model_versions || []) TgMv.remember(mv);
+      if (v.tab === 'lib' && !v.tags) { try { const t = await TgApi.get('/user/private_tags'); v.tags = (Array.isArray(t) ? t : t?.data || []).map(x => typeof x === 'string' ? x : x.name || x.tag).filter(Boolean); } catch (e) { v.tags = []; } }
+    } catch (e) { v.err = e.message; if (!more) v.items = []; }
+    v._busy = false; if (UI.view === v) UI.render();
+  },
+  render(v, main) {
+    v.tab = v.tab || 'ws'; const re = () => UI.render(); const sel = v.sel = v.sel || new Set();
+    if (!TgApi.linked()) { screenWrap(main, h('div', { class: 'card' }, h('b', null, 'The Tungsten relay is not linked'), h('div', { class: 'hint' }, TG_RELAY_OFF), h('button', { class: 'primary', onclick: () => { TabLink.ensure(); setTimeout(re, 400); } }, icon('open', { cls: 'sm' }), 'Open the relay'))); return; }
+    if (!v.items) { this.load(v); screenWrap(main, h('div', { class: 'empty' }, 'Loading from Tungsten…')); return; }
+    const done = tgArchived();
+    const tabs = seg([['ws', 'Workspace'], ['lib', 'Library']], v.tab, t => { v.tab = t; v.items = null; v.next = null; sel.clear(); re(); });
+    const created = im => Date.parse(im.created_at || '') || Date.now();
+    const saved = im => v.tab === 'lib' || !!im.saved;
+    let list = v.items.filter(im => !v.only || (v.only === 'todo' ? !done.has(im.uuid) : v.only === 'soon' ? !done.has(im.uuid) && (tgDaysLeft(created(im), saved(im)) ?? 99) <= 3 : true));
+    if (v.find) { const q = v.find.toLowerCase(); list = list.filter(im => { const d = im.generation?.origin_data || im.generation?.data || {}; return ((d.prompt || '') + ' ' + (d.negative_prompt || '') + ' ' + (im.generation?.model_versions || []).map(m => TgStyles.mvName(m)).join(' ')).toLowerCase().includes(q); }); }
+    const todo = v.items.filter(im => !done.has(im.uuid)), soon = todo.filter(im => !saved(im) && (tgDaysLeft(created(im), false) ?? 99) <= 3);
+    const archiveMany = async (ims, btn) => { const folder = await Modal.pickFolder(`Archive ${ims.length} picture${ims.length > 1 ? 's' : ''} to`); if (!folder) return; let ok = 0, bad = 0; const lbl = btn?.textContent;
+      for (const im of ims) { try { await tgArchive(im, folder, done); ok++; } catch (e) { bad++; console.warn(e); } if (btn) btn.textContent = `Archiving ${ok + bad}/${ims.length}…`; }
+      if (btn) btn.textContent = lbl; toast(`Archived ${ok} to ${P(folder)}` + (bad ? `, ${bad} failed` : ''), bad ? 'err' : 'ok'); sel.clear(); re(); };
+    const head = h('div', { class: 'col', style: { gap: '8px', marginBottom: '10px' } }, tabs,
+      v.tab === 'ws' ? h('div', { class: 'hint', style: { margin: 0 } }, `Tungsten deletes Workspace pictures ${TG_EXPIRE_DAYS} days after they are made. ${todo.length} of ${v.items.length} loaded are not archived in Studio` + (soon.length ? `; ${soon.length} go within 3 days.` : '.')) : null,
+      h('div', { class: 'row wrap', style: { gap: '6px' } },
+        h('button', { class: 'chip' + (!v.only ? ' on' : ''), onclick: () => { v.only = null; re(); } }, 'All'),
+        h('button', { class: 'chip' + (v.only === 'todo' ? ' on' : ''), onclick: () => { v.only = 'todo'; re(); } }, 'Not archived ' + todo.length),
+        v.tab === 'ws' ? h('button', { class: 'chip' + (v.only === 'soon' ? ' on' : ''), onclick: () => { v.only = 'soon'; re(); } }, 'Expiring soon ' + soon.length) : null,
+        v.tab === 'lib' ? [h('button', { class: 'chip' + (!v.tag ? ' on' : ''), onclick: () => { v.tag = null; v.items = null; re(); } }, 'Any tag'), ...(v.tags || []).map(t => h('button', { class: 'chip' + (v.tag === t ? ' on' : ''), onclick: () => { v.tag = v.tag === t ? null : t; v.items = null; re(); } }, '#' + t)), h('button', { class: 'chip' + (v.tag === '-' ? ' on' : ''), onclick: () => { v.tag = '-'; v.items = null; re(); } }, 'Untagged')] : null),
+      h('div', { class: 'row', style: { gap: '8px' } }, (() => { const i = h('input', { type: 'search', placeholder: v.tab === 'lib' ? 'Search the Library…' : 'Filter loaded: prompt, model…', value: v.tab === 'lib' ? v.q || '' : v.find || '', enterkeyhint: 'search' });
+        i.addEventListener('keydown', e => { if (e.key === 'Enter') { if (v.tab === 'lib') { v.q = i.value.trim(); v.items = null; } else v.find = i.value.trim(); re(); } }); if (v.tab !== 'lib') i.addEventListener('input', debounce(() => { v.find = i.value.trim(); re(); }, 300)); return i; })(),
+        h('button', { onclick: () => { v.selOn = !v.selOn; sel.clear(); re(); } }, icon(v.selOn ? 'check' : 'select', { cls: 'sm' }), v.selOn ? 'Done' : 'Select')),
+      todo.length && !v.selOn ? h('button', { class: 'primary', onclick: e => archiveMany(v.only === 'soon' ? soon : todo, e.currentTarget) }, icon('download', { cls: 'sm' }), `Archive ${v.only === 'soon' ? soon.length + ' expiring' : todo.length + ' not archived'} to Studio…`) : null,
+      v.err ? h('div', { class: 'hint', style: { color: 'var(--red)' } }, v.err) : null);
+    const grid = h('div', { class: 'grid' });
+    for (const im of list) {
+      const left = tgDaysLeft(created(im), saved(im)), have = done.get(im.uuid);
+      const img = h('img', { alt: '', loading: 'lazy', src: tgUrl(im, false) || '' });
+      const tile = h('button', { class: 'tgw-tile' + (sel.has(im.uuid) ? ' sel' : ''), onclick: () => { if (v.selOn) { if (sel.has(im.uuid)) sel.delete(im.uuid); else sel.add(im.uuid); tile.classList.toggle('sel'); drawBar(); } else tgwDetail(im, v, done); } }, img,
+        left != null ? h('span', { class: 'tgw-left' + (left <= 3 ? ' soon' : '') }, left <= 0 ? 'today' : left + 'd') : null,
+        have ? h('span', { class: 'tgw-ok', title: 'Archived in Studio' }, icon('check', { cls: 'sm' })) : null,
+        v.selOn ? h('span', { class: 'tgw-check' }, sel.has(im.uuid) ? icon('check', { cls: 'sm' }) : null) : null);
+      grid.append(tile);
+    }
+    const bar = h('div', { class: 'bottom-bar', style: { display: 'none' } });
+    const drawBar = () => {
+      bar.innerHTML = ''; bar.style.display = v.selOn ? 'flex' : 'none'; if (!v.selOn) return;
+      const chosen = v.items.filter(im => sel.has(im.uuid)); const n = chosen.length;
+      bar.append(h('span', { class: 'dim', style: { alignSelf: 'center' } }, n + ' selected'),
+        h('button', { onclick: () => { if (sel.size === list.length) sel.clear(); else list.forEach(im => sel.add(im.uuid)); re(); } }, sel.size === list.length && list.length ? 'None' : 'All'),
+        h('button', { class: 'primary', disabled: !n, onclick: e => archiveMany(chosen, e.currentTarget) }, 'Archive'),
+        v.tab === 'ws' ? h('button', { disabled: !n, onclick: async () => { const t = await Modal.prompt({ title: `Save ${n} to Tungsten's Library`, label: 'Tags (comma separated, optional)' }); if (t == null) return; try { await TgApi.post('/generated_images/bulk_update', { uuids: chosen.map(x => x.uuid), tags: t.split(',').map(x => x.trim()).filter(Boolean) }); for (const im of chosen) { try { await TgApi.post('/generated_images/' + im.uuid + '/save', { tags: t.split(',').map(x => x.trim()).filter(Boolean) }); } catch (e) { } } toast(`Saved ${n} to the Library`); v.items = null; sel.clear(); re(); } catch (e) { toast(e.message, 'err'); } } }, 'Save to Library') : null,
+        h('button', { class: 'danger', disabled: !n, onclick: async () => { if (!await Modal.confirm(`Delete ${n} picture${n > 1 ? 's' : ''} on Tungsten? Copies archived in Studio stay.`)) return; try { await TgApi.post('/generated_images/bulk_delete', { uuids: chosen.map(x => x.uuid) }); v.items = v.items.filter(im => !sel.has(im.uuid)); sel.clear(); toast(`Deleted ${n} on Tungsten`); re(); } catch (e) { toast(e.message, 'err'); } } }, 'Delete'));
+    };
+    drawBar();
+    const moreBtn = v.next ? h('button', { style: { margin: '12px auto', display: 'flex' }, onclick: e => { e.currentTarget.textContent = 'Loading…'; this.load(v, true); } }, 'Load more') : null;
+    screenWrap(main, head, grid, !list.length ? h('div', { class: 'empty' }, v.items.length ? 'Nothing matches.' : 'Nothing here.') : null, moreBtn, bar);
+  },
+};
+function tgwDetail(im, v, done) {
+  const meta = tgMeta(im), have = done.get(im.uuid);
+  const left = tgDaysLeft(meta.tg.created, v.tab === 'lib' || meta.tg.saved);
+  const img = h('img', { alt: '', class: 'tgw-big', src: tgUrl(im, false) || '' });
+  const rows = [['Model', meta.model], ['LoRAs', meta.loras.map(l => l.name + ' ' + l.weight).join('\n')], ['Embeddings', meta.embeddings.map(l => l.name).join(', ')], ['Settings', [meta.steps != null && meta.steps + ' steps', meta.cfg != null && 'CFG ' + meta.cfg, meta.sampler, meta.scheduler, meta.seed != null && 'seed ' + meta.seed].filter(Boolean).join(' · ')], ['Made', new Date(meta.tg.created).toLocaleString() + (left != null ? ` · deleted on Tungsten in ${Math.max(0, left)} day${left === 1 ? '' : 's'}` : '')]].filter(r => r[1]);
+  const m = Modal.open({ title: v.tab === 'lib' ? 'Library picture' : 'Workspace picture', wide: true, body: h('div', { class: 'col', style: { gap: '10px' } }, img,
+    meta.prompt ? h('div', { class: 'mono-pre', style: { fontSize: '12px', maxHeight: '160px', overflow: 'auto' } }, meta.prompt) : null,
+    h('table', { class: 'kv' }, rows.map(([k, val]) => h('tr', null, h('td', null, k), h('td', { style: { whiteSpace: 'pre-line' } }, val)))),
+    h('div', { class: 'row wrap', style: { gap: '8px' } },
+      have ? h('button', { class: 'primary', onclick: () => { m.close(); openNode(have.id); } }, icon('image', { cls: 'sm' }), 'Open in Studio')
+        : h('button', { class: 'primary', onclick: async e => { await busy(e.currentTarget, 'Archiving…', async () => { try { const n = await tgArchive(im, null, done); toast('Archived to ' + P(n.parentId)); m.close(); UI.render(); } catch (er) { toast(er.message, 'err'); } }); } }, icon('download', { cls: 'sm' }), 'Archive to Studio'),
+      h('button', { onclick: async e => { await busy(e.currentTarget, 'Reading…', async () => { try { const n = done.get(im.uuid) || { data: meta }; m.close(); tgTweak(n); } catch (er) { toast(er.message, 'err'); } }); } }, icon('pen', { cls: 'sm' }), 'Tweak'),
+      h('button', { onclick: () => copyText(meta.prompt, 'Prompt copied') }, icon('copy', { cls: 'sm' }), 'Prompt'),
+      v.tab === 'ws' ? h('button', { onclick: async () => { const t = await Modal.prompt({ title: 'Save to Tungsten\'s Library', label: 'Tags (comma separated, optional)' }); if (t == null) return; try { await TgApi.post('/generated_images/' + im.uuid + '/save', { tags: t.split(',').map(x => x.trim()).filter(Boolean) }); toast('Saved to the Library'); m.close(); v.items = null; UI.render(); } catch (er) { toast(er.message, 'err'); } } }, icon('bookmark', { cls: 'sm' }), 'Save to Library') : null,
+      h('button', { class: 'danger', onclick: async () => { if (!await Modal.confirm('Delete this picture on Tungsten?' + (have ? ' The Studio copy stays.' : ' It is not archived in Studio.'))) return; try { await TgApi.del('/generated_images/' + im.uuid); v.items = v.items.filter(x => x.uuid !== im.uuid); m.close(); UI.render(); toast('Deleted on Tungsten'); } catch (er) { toast(er.message, 'err'); } } }, icon('trash', { cls: 'sm' }), 'Delete'))) });
+}
+function galParse(q) {
+  const out = []; const re = /(-?)(\w+):("[^"]*"|\S+)|(-?)("[^"]*"|\S+)/g; let m;
+  while ((m = re.exec(String(q || '')))) {
+    if (m[2]) out.push({ not: !!m[1], k: m[2].toLowerCase(), v: m[3].replace(/^"|"$/g, '').toLowerCase() });
+    else out.push({ not: !!m[4], k: '', v: m[5].replace(/^"|"$/g, '').toLowerCase() });
+  }
+  return out.filter(t => t.v);
+}
+function galMatch(n, terms) {
+  const d = n.data || {};
+  const numOk = (x, v) => { if (x == null || x === '') return false; const mm = /^(>=|<=|>|<)?(-?[\d.]+)$/.exec(v); if (!mm) return String(x).toLowerCase() === v; const a = Number(x), b = Number(mm[2]); return mm[1] === '>' ? a > b : mm[1] === '<' ? a < b : mm[1] === '>=' ? a >= b : mm[1] === '<=' ? a <= b : a === b; };
+  const has = (x, v) => String(x || '').toLowerCase().includes(v);
+  const lst = a => (a || []).map(l => l.name).join(' | ');
+  for (const t of terms) {
+    let ok;
+    switch (t.k) {
+      case '': ok = has([n.name, (n.tags || []).join(' '), d.prompt, d.template, d.negative, d.model, lst(d.loras), lst(d.embeddings), d.sampler, d.scheduler, d.notes].join(' \n '), t.v); break;
+      case 'model': ok = has(d.model, t.v); break;
+      case 'lora': ok = has(lst(d.loras), t.v); break;
+      case 'emb': case 'embedding': ok = has(lst(d.embeddings), t.v); break;
+      case 'neg': case 'negative': ok = has(d.negative, t.v); break;
+      case 'prompt': ok = has(d.prompt, t.v); break;
+      case 'sampler': ok = has(d.sampler, t.v); break;
+      case 'scheduler': ok = has(d.scheduler, t.v); break;
+      case 'tag': ok = (n.tags || []).some(x => has(x, t.v)); break;
+      case 'source': ok = has(d.source || (d.prompt ? 'perchance' : ''), t.v); break;
+      case 'steps': case 'cfg': case 'seed': case 'rating': case 'denoise': ok = numOk(d[t.k], t.v); break;
+      case 'clip': ok = numOk(d.clip_skip, t.v); break;
+      case 'w': case 'width': ok = numOk(d.w, t.v); break;
+      case 'h': case 'height': ok = numOk(d.h, t.v); break;
+      case 'size': ok = `${d.w}x${d.h}` === t.v.replace('×', 'x'); break;
+      default: ok = has(d[t.k], t.v);
+    }
+    if (ok === t.not) return false;
+  }
+  return true;
+}
+
 const tgState = () => !TabLink.alive() ? 'off' : TabLink.heardFor === TabLink.win ? 'linked' : 'waiting';
 function tgBadge() { const b = $('#tb-tg'); if (!b) return; const st = tgState(); b.classList.toggle('linked', st === 'linked'); b.classList.toggle('waiting', st === 'waiting'); b.title = 'Tungsten: ' + (st === 'linked' ? 'linked' : st === 'waiting' ? 'tap the helper bookmark in its tab' : 'not linked'); }
 setInterval(tgBadge, 3000);
@@ -7818,15 +8328,15 @@ function tgNeed(fn) { return async () => { if (tgState() === 'off') { TabLink.en
 SCREENS.tungsten = {
   title() { const st = tgState(); return { t1: 'Tungsten', t2: st === 'linked' ? 'Linked' : st === 'waiting' ? 'Tab open: tap the helper bookmark there' : 'Not linked' }; },
   context() { return 'Tungsten hub (link: ' + tgState() + '). Styles: ' + (TgStyles.all().map(s => s.name).join(', ') || 'none'); },
-  more() { return [{ icon: 'bookmark', label: 'Helper bookmark (new device)…', onClick: tgBookmarkSheet }, { icon: 'panel', label: Dock.isOpen() ? 'Close the side panel' : 'Tungsten in the side panel', onClick: () => Dock.toggle() }]; },
+  more() { return [{ icon: 'retry', label: tgLight() ? 'Use the full Tungsten page instead of the relay' : 'Use the light relay page (less memory)', onClick: async () => { SETTINGS.tgTab = tgLight() ? 'full' : 'light'; await saveSettings(); toast(tgLight() ? 'Light relay: next "Open" uses tungsten.run/robots.txt' : 'Full page: next "Open" uses tungsten.run/generator'); UI.render(); } }, { icon: 'bookmark', label: 'Helper bookmark (new device)…', onClick: tgBookmarkSheet }, { icon: 'panel', label: Dock.isOpen() ? 'Close the side panel' : 'Tungsten in the side panel', onClick: () => Dock.toggle() }]; },
   render(v, main) {
     const st = tgState(), re = () => UI.render();
     const stateRow = h('div', { class: 'tgh-state ' + st }, h('span', { class: 'dotx' }), st === 'linked' ? 'Linked to the Tungsten tab' : st === 'waiting' ? 'Tungsten tab is open' : 'Not linked');
     const now = h('div', { class: 'tgh-now' });
     const status = h('div', { class: 'card tgh-status' }, stateRow,
-      st === 'linked' ? now : h('div', { class: 'hint', style: { margin: 0 } }, st === 'waiting' ? 'Go to it and tap the helper bookmark (once per tab). This turns green by itself.' : 'Opens Tungsten in a new tab. Tap the helper bookmark there once; after that Studio and Tungsten talk directly. If Studio reloads, switching to the Tungsten tab relinks by itself.'),
+      st === 'linked' ? now : h('div', { class: 'hint', style: { margin: 0 } }, st === 'waiting' ? 'Go to it and tap the helper bookmark (once per tab). This turns green by itself.' : (tgLight() ? 'Opens a tiny Tungsten page (no app, little memory). Tap the helper bookmark there once and come back: generating, Workspace and Library then all happen in Studio.' : 'Opens Tungsten in a new tab. Tap the helper bookmark there once; after that Studio and Tungsten talk directly.') + ' If Studio reloads, switching to that tab relinks by itself.'),
       h('div', { class: 'row wrap', style: { gap: '8px' } },
-        st === 'off' ? h('button', { class: 'primary tgh-go', onclick: () => { TabLink.ensure(); setTimeout(re, 300); } }, icon('open', { cls: 'sm' }), 'Open & link Tungsten')
+        st === 'off' ? h('button', { class: 'primary tgh-go', onclick: () => { TabLink.ensure(); setTimeout(re, 300); } }, icon('open', { cls: 'sm' }), tgLight() ? 'Open the relay' : 'Open & link Tungsten')
           : h('button', { class: (st === 'waiting' ? 'primary ' : '') + 'grow', onclick: () => TabLink.ensure() }, icon('open', { cls: 'sm' }), 'Go to the Tungsten tab'),
         st === 'linked' ? h('button', { onclick: re }, icon('retry', { cls: 'sm' }), 'Refresh') : null,
         st !== 'linked' ? h('button', { onclick: tgBookmarkSheet }, icon('bookmark', { cls: 'sm' }), 'No bookmark yet?') : null));
@@ -7834,6 +8344,8 @@ SCREENS.tungsten = {
     const act = (ic, title, sub, fn) => h('button', { class: 'tgh-act', onclick: fn }, icon(ic), h('b', null, title), h('span', null, sub));
     const d = Paint.doc;
     const acts = h('div', { class: 'tgh-acts' },
+      act('sparkle', 'Generate', 'Studio\'s own Tungsten generator', () => UI.go({ screen: 'tgen' })),
+      act('gallery', 'Workspace & Library', 'Archive before the 14 days run out', () => UI.go({ screen: 'tgws' })),
       act('send', 'Send picture', d ? (Paint.maskHas() ? 'Editor picture + mask → Image Source' : 'Editor picture → Image Source') : 'Open a picture in the editor first', d ? tgNeed(() => TabLink.send()) : () => UI.go({ screen: 'paint' })),
       act('palette', 'Plug in a style', TgStyles.all().length ? TgStyles.all().length + ' saved' : 'None saved yet', () => tgStyleMenu()),
       act('download', 'Save as a style', 'What is set on Tungsten now', tgNeed(() => tgSaveFlow())),
@@ -7849,7 +8361,7 @@ SCREENS.tungsten = {
     screenWrap(main, h('div', { class: 'tgh' }, status, strip, acts));
   },
 };
-$('#tb-tg').prepend(icon('zap')); $('#tb-tg').onclick = () => { if (UI.view?.screen !== 'tungsten') UI.go({ screen: 'tungsten' }); };
+$('#tb-tg').prepend(icon('zap')); $('#tb-tg').onclick = () => { if (UI.view?.screen !== 'tgen') UI.go({ screen: 'tgen' }); };
 SCREENS.paint = {
   title() { const d = Paint.doc; return { t1: 'Image editor', t2: d ? `${d.name} · ${d.w}×${d.h}` : 'Paste or open a picture' }; },
   context() { const d = Paint.doc; return d ? `Image editor: "${d.name}" ${d.w}×${d.h}, ${d.layers.length} layer(s)` : 'Image editor (nothing open)'; },
