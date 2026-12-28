@@ -89,6 +89,24 @@ a { color: var(--accent); }
 .ptext { font: 12px/1.45 var(--mono); color: var(--fg); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
 .ptext.neg { color: var(--dim); -webkit-line-clamp: 2; }
 .pchips { display: flex; flex-wrap: wrap; gap: 5px; }
+.lib-seg { display: flex; margin-bottom: 4px; } .lib-seg button { flex: 1; }
+.lgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.lcard { display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 0 0 8px; text-align: left; border-radius: 14px; background: var(--bg2); border: 1px solid var(--border); overflow: hidden; min-height: 0; }
+.lcard > b, .lcard > span.dim { padding: 0 10px; font-size: 12.5px; overflow-wrap: anywhere; } .lcard > b { font-size: 13.5px; color: var(--fg2); margin-top: 4px; }
+.lcov { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 5; background: var(--bg4); color: var(--dim); overflow: hidden; }
+.lcov img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.lrange { display: grid; grid-template-columns: 40px auto 1fr; gap: 8px; align-items: center; }
+.lcov .bdg { position: absolute; left: 6px; bottom: 6px; padding: 1px 7px; border-radius: 8px; font-size: 11px; background: #0078d4; color: #fff; }
+.lrow { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 6px 10px; text-align: left; border-radius: 12px; background: var(--bg2); border: 1px solid var(--border); }
+.lmeta { display: flex; gap: 10px; font-size: 12px; padding-left: 48px; } .lmeta .lst { color: #e9a700; } .lmeta .ok { color: var(--green); }
+.stars { display: flex; gap: 0; } .stars button { color: var(--dim); } .stars button.on { color: #e9a700; } .stars button.on svg { fill: currentColor; }
+.pic-x { position: absolute; right: 4px; top: 4px; width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 9px; background: #000a; border: 0; color: #fff; display: flex; align-items: center; justify-content: center; }
+.pic-add { display: flex; align-items: center; justify-content: center; color: var(--dim); border: 1px dashed var(--border2); background: transparent; }
+.mv-btn { display: block; width: 100%; padding: 0; border: 0; background: transparent; text-align: left; min-height: 0; }
+.lnote { cursor: pointer; min-height: 0; color: #e9a700; }
+.useb { display: flex; gap: 8px; flex-wrap: wrap; }
+.upill { display: inline-flex; align-items: center; border-radius: 18px; background: #10304a; border: 1px solid #1d4f78; color: var(--accent); max-width: 100%; }
+.upill button { color: var(--accent); min-height: 36px; } .upill > button:first-child { gap: 6px; padding: 0 4px 0 12px; max-width: 220px; overflow: hidden; } .upill > button:first-child span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pchip { font-size: 12px; color: var(--fg); background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
 
 .tags { display: flex; flex-direction: column; gap: 3px; }
@@ -267,7 +285,7 @@ a { color: var(--accent); }
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="1.0.0-a4: mask shown on the source thumbnail, Edit sends to Generate">
+<meta name="publish-note" content="1.0.0-a5: Library with styles, LoRA notebook and characters">
 </head>
 <body>
 <div id="app"></div>
@@ -275,7 +293,7 @@ a { color: var(--accent); }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.0.0-a4';
+const APP_VERSION = '1.0.0-a5';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -452,6 +470,7 @@ const Blobs = {
     const used = new Set();
     for (const p of Data.pics.values()) used.add(p.blobId);
     for (const s of Data.styles.values()) for (const b of s.pics || []) used.add(b);
+    for (const c of Data.chars.values()) for (const x of c.refs || []) used.add(x.blobId);
     const src = SETTINGS.form?.src; if (src) { used.add(src.blobId); if (src.maskId) used.add(src.maskId); }
     for (const r of Data.runs.values()) if (r.edit?.maskId) used.add(r.edit.maskId);
     const dead = [...new Set(ids)].filter(i => i && !used.has(i));
@@ -887,14 +906,16 @@ const Form = {
     f.embeddings = (r.embeddings || []).map(l => ({ mv: TgMv.slim(mv(l)), weight: l.weight ?? 1 }));
     const words = new Set(f.embeddings.map(e => (TgMv.of(e.mv)?.name || '').toLowerCase()));
     const back = (tags, text) => (tags || splitTags(text)).filter(t => !words.has(t.toLowerCase())).map(t => ({ t }));
-    f.pos = back(r.tags, r.pos); f.neg = back(r.negTags, r.neg);
+    f.pos = back(r.tags, r.pos); f.neg = back(r.negTags, r.neg); f.use = {};
+    if (r.style && Data.styles.has(r.style)) f.use.style = { id: r.style, pos: [], neg: [] };
+    if (r.char && Data.chars.has(r.char)) f.use.char = { id: r.char, outfit: r.outfit || '', pos: [], loras: [] };
     for (const k of ['steps', 'cfg', 'sampler', 'scheduler', 'clip_skip']) if (r[k] != null) f[k] = r[k];
     if (r.w && r.h) { f.width = r.w; f.height = r.h; }
     f.seed = keepSeed && r.seed != null ? r.seed : '';
     this.save(); App.redraw('gen'); App.show('gen');
   },
 };
-const loraNoteLine = () => '';
+const loraNoteLine = (key, uuid) => Loras.note(uuid);
 
 function tgGenData(f, { pos } = {}) {
   if (!f.ck) throw new Error('Pick a model first');
@@ -909,7 +930,10 @@ function tgGenData(f, { pos } = {}) {
   for (const l of [...data.loras, ...data.embeddings]) l.weight = clamp(l.weight || 0, -2, 2);
   const fit = tgFit(Number(f.width) || 832, Number(f.height) || 1216, sp); data.width = fit.w; data.height = fit.h;
   if (sp.neg) data.negative_prompt = fin.neg; if (sp.clip) data.clip_skip = clamp(Math.round(num(f.clip_skip) || 2), 1, 3); const sd = num(f.seed); if (sd != null && !isNaN(sd)) data.seed = sd;
-  return { type, sp, data, fin, extra: { tags: fin.posTags, negTags: fin.negTags } };
+  const u = f.use || {}, extra = { tags: fin.posTags, negTags: fin.negTags };
+  if (u.style && Data.styles.has(u.style.id)) extra.style = u.style.id;
+  if (u.char && Data.chars.has(u.char.id)) { extra.char = u.char.id; if (u.char.outfit) extra.outfit = u.char.outfit; }
+  return { type, sp, data, fin, extra };
 }
 async function resizeBlob(blob, w, hh) { const bm = await blobBitmap(blob); const c = mkCanvas(w, hh), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(bm, 0, 0, w, hh); return canvasBlob(c, 'image/png'); }
 async function generate() {
@@ -1090,7 +1114,7 @@ const GenPane = {
   boxes: {},
   draw(p, soft) {
     if (soft && this.boxes.runs?.isConnected) { this.fill('runs'); this.foot(p); return; }
-    const keys = ['models', 'prompt', 'neg', 'settings', 'src', 'runs'];
+    const keys = ['use', 'models', 'prompt', 'neg', 'settings', 'src', 'runs'];
     this.boxes = Object.fromEntries(keys.map(k => [k, h('div', { class: 'box' })]));
     p.inner.replaceChildren(...keys.map(k => this.boxes[k]));
     keys.forEach(k => this.fill(k)); this.foot(p);
@@ -1109,6 +1133,13 @@ const GenPane = {
     } }, icon('zap', { cls: 'sm' }), st === 'on' ? 'Generate' : 'Link Tungsten to generate');
     p.foot.replaceChildren(...[go, busy ? h('span', { class: 'badge' }, busy + ' running') : null].filter(Boolean));
   },
+  s_use() {
+    const u = Form.get().use || {}, st = u.style && Data.styles.get(u.style.id), ch = u.char && Data.chars.get(u.char.id);
+    const pill = (ic, label, open, drop) => h('div', { class: 'upill' }, h('button', { class: 'ghost', onclick: open }, icon(ic, { cls: 'sm' }), h('span', null, label)), h('button', { class: 'ghost icon', 'aria-label': 'Take out', onclick: drop }, icon('x', { cls: 'sm' })));
+    return h('div', { class: 'useb' },
+      st ? pill('palette', st.name, () => styleSheet(st), () => { dropUse('style'); }) : h('button', { class: 'chip', onclick: () => { const l = Styles.all(); if (!l.length) { SETTINGS.libTab = 'styles'; App.show('lib'); return toast('No styles yet: save one here'); } Modal.menu('Use a style', l.map(x => ({ icon: 'palette', label: x.name, meta: trunc(TgMv.label(x.ck), 24), onClick: () => useStyle(x, { quiet: true }) }))); } }, icon('palette', { cls: 'sm' }), 'Style'),
+      ch ? pill('user', ch.name + (u.char.outfit && ch.outfits.length > 1 ? ' · ' + u.char.outfit : ''), () => charSheet(ch), () => { dropUse('char'); }) : h('button', { class: 'chip', onclick: () => charPick('Use a character', c => charUseMenu(c)) }, icon('user', { cls: 'sm' }), 'Character'));
+  },
   s_models() {
     const f = Form.get(), re = () => this.re('models', 'prompt', 'settings');
     const ck = f.ck;
@@ -1117,6 +1148,7 @@ const GenPane = {
     const addOn = (kind, arr, l, i) => h('div', { class: 'mv-row' }, mvLine(l.mv, null, kind),
       h('div', { class: 'acts' }, weightStep(() => l.weight, v => { l.weight = v; Form.save(); }), verSel(l.mv, mv => { l.mv = mv; }),
         kind === 'lora' && (TgMv.of(l.mv)?.trigger || []).length ? h('span', { class: 'badge' }, plural(TgMv.of(l.mv).trigger.length, 'trigger')) : null,
+        kind === 'lora' && Loras.note(l.mv.uuid) ? h('button', { class: 'badge lnote', onclick: () => loraSheet(l.mv.uuid) }, Loras.note(l.mv.uuid)) : null,
         h('span', { class: 'spacer' }), h('button', { class: 'ghost icon', 'aria-label': 'Remove', onclick: () => { arr.splice(i, 1); this.changed('models', 'prompt', 'neg'); } }, icon('x', { cls: 'sm' }))));
     const add = async kind => {
       const sp = Form.spec(); if (f.loras.length + f.embeddings.length >= sp.addons) return toast(sp.addons ? `Tungsten takes up to ${sp.addons} LoRAs + embeddings with this model` : 'This model takes no LoRAs or embeddings', 'err');
@@ -1258,6 +1290,8 @@ function galMatch(p, terms) {
       case 'scheduler': ok = has(d.scheduler, t.v); break;
       case 'tag': ok = (p.tags || []).some(x => has(x, t.v)); break;
       case 'project': ok = has(Projects.name(p.project), t.v); break;
+      case 'style': ok = has(Data.styles.get(d.style)?.name, t.v); break;
+      case 'char': case 'character': ok = has(Data.chars.get(d.char)?.name, t.v) || has(d.outfit, t.v); break;
       case 'steps': case 'cfg': case 'seed': case 'denoise': ok = numOk(d[t.k], t.v); break;
       case 'rating': ok = numOk(p.rating, t.v); break;
       case 'clip': ok = numOk(d.clip_skip, t.v); break;
@@ -1365,6 +1399,8 @@ function openViewer(id, ids) {
         act('download', 'Download', async () => { const b = await Blobs.get(p.blobId); if (b?.blob) download(b.blob, (p.name || 'picture').replace(/[^\w -]+/g, '').slice(0, 40) + '.' + ((b.blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg'))); }),
         act('more', 'More', () => Modal.menu('Picture', [
           onTg && !p.tg.saved ? { label: 'Save to Tungsten\'s Library', icon: 'bookmark', onClick: () => tgSaveLib([p]).then(draw) } : null,
+          r?.model ? { label: 'Save as style', icon: 'palette', meta: 'model, LoRAs, settings', onClick: () => newStyleSheet(p) } : null,
+          { label: 'Add to a character', icon: 'user', meta: 'as a reference picture', onClick: () => charPick('Reference of…', async c => { if (!c.refs.some(x => x.blobId === p.blobId)) c.refs.push({ blobId: p.blobId, picId: p.id }); await Data.put('chars', c); App.redraw('lib'); toast('Added to ' + c.name, 'ok'); }) },
           { label: 'Move to another project', icon: 'folder', onClick: () => movePics([p]) },
           { label: 'Note', icon: 'pen', onClick: async () => { const n = await Modal.prompt({ title: 'Note', value: p.note || '', multiline: true }); if (n == null) return; p.note = n; await Data.put('pics', p); draw(); } },
           onTg ? { label: 'Delete on Tungsten', icon: 'trash', onClick: () => tgDeleteOn([p]).then(draw) } : null,
@@ -2951,7 +2987,251 @@ const EditPane = {
 };
 
 const TABS = [['gen', 'Generate', 'zap'], ['edit', 'Edit', 'brush'], ['lib', 'Library', 'library'], ['gal', 'Gallery', 'gallery']];
-const PANES = { gen: GenPane, edit: EditPane, gal: GalPane };
+const recipeMv = x => x && TgMv.slim(TgMv.get(x.uuid) || { uuid: x.uuid, name: x.version || x.name, model_name: x.version ? x.name : '' });
+const copyTags = list => (list || []).filter(x => x && x.t).map(x => ({ t: x.t }));
+const SET_KEYS = ['width', 'height', 'steps', 'cfg', 'sampler', 'scheduler', 'clip_skip'];
+
+const Styles = {
+  all() { return Data.list('styles').sort((a, b) => (b.used || b.created || 0) - (a.used || a.created || 0)); },
+  fromForm(name, pos = [], neg = []) {
+    const f = Form.get(); if (!f.ck) throw new Error('Pick a model in Generate first');
+    return { id: uid('st_'), name, ck: { ...f.ck }, loras: f.loras.map(l => ({ mv: { ...l.mv }, weight: l.weight })), embeddings: f.embeddings.map(l => ({ mv: { ...l.mv }, weight: l.weight })),
+      set: Object.fromEntries(SET_KEYS.map(k => [k, f[k]])), pos: copyTags(pos), neg: copyTags(neg), pics: [], notes: '', created: Date.now() };
+  },
+  fromRecipe(name, r, blobId) {
+    if (!r?.model) throw new Error('That picture has no recipe (it was not made on Tungsten)');
+    return { id: uid('st_'), name, ck: recipeMv(r.model), loras: (r.loras || []).map(l => ({ mv: recipeMv(l), weight: l.weight ?? 1 })), embeddings: (r.embeddings || []).map(l => ({ mv: recipeMv(l), weight: l.weight ?? 1 })),
+      set: { width: r.w, height: r.h, steps: r.steps, cfg: r.cfg, sampler: r.sampler, scheduler: r.scheduler, clip_skip: r.clip_skip }, pos: [], neg: [], pics: blobId ? [blobId] : [], notes: '', created: Date.now() };
+  },
+  pictures(s) { return Pics.of().filter(p => p.recipe?.style === s.id); },
+  cover(s) { return s.pics[0] || this.pictures(s)[0]?.blobId || null; },
+  line(s) { return [TgMv.label(s.ck), ...s.loras.map(l => TgMv.label(l.mv) + ' ' + fmtW(l.weight))].join(' · '); },
+};
+function tagsAdd(list, tags, atStart) { const have = new Set(list.map(x => tagKey(x.t))); const add = copyTags(tags).filter(x => !have.has(tagKey(x.t))); atStart ? list.unshift(...add) : list.push(...add); return add.map(x => tagKey(x.t)); }
+function tagsDrop(list, keys) { const k = new Set(keys || []); for (let i = list.length - 1; i >= 0; i--) if (k.has(tagKey(list[i].t))) list.splice(i, 1); }
+function useStyle(s, { quiet } = {}) {
+  const f = Form.get(); f.use = f.use || {};
+  if (f.use.style) { tagsDrop(f.pos, f.use.style.pos); tagsDrop(f.neg, f.use.style.neg); }
+  const charL = new Set(f.use.char?.loras || []);
+  f.ck = { ...s.ck };
+  f.loras = [...s.loras.map(l => ({ mv: { ...l.mv }, weight: l.weight })), ...f.loras.filter(l => charL.has(l.mv.uuid) && !s.loras.some(x => x.mv.uuid === l.mv.uuid))];
+  f.embeddings = s.embeddings.map(l => ({ mv: { ...l.mv }, weight: l.weight }));
+  for (const k of SET_KEYS) if (s.set?.[k] != null && s.set[k] !== '') f[k] = s.set[k];
+  f.use.style = { id: s.id, pos: tagsAdd(f.pos, s.pos), neg: tagsAdd(f.neg, s.neg) };
+  s.used = Date.now(); Data.put('styles', s); Form.save(); App.redraw('gen');
+  if (!quiet) { App.show('gen'); toast('Style "' + s.name + '" is in Generate'); }
+}
+function useChar(c, outfit) {
+  const f = Form.get(); f.use = f.use || {};
+  const st = c.style && Data.styles.get(c.style); if (st && f.use.style?.id !== st.id) useStyle(st, { quiet: true });
+  if (f.use.char) dropUse('char', true);
+  const o = outfit || c.outfits[0] || null, added = [];
+  for (const l of c.loras) if (!f.loras.some(x => x.mv.uuid === l.mv.uuid)) { f.loras.push({ mv: { ...l.mv }, weight: l.weight }); added.push(l.mv.uuid); }
+  const pos = tagsAdd(f.pos, [...c.look, ...(o?.tags || [])], true);
+  f.use.char = { id: c.id, outfit: o?.name || '', pos, loras: added };
+  Form.save(); App.redraw('gen'); App.show('gen');
+  toast(c.name + (o ? ' (' + o.name + ')' : '') + ' is in the prompt');
+}
+function dropUse(kind, quiet) {
+  const f = Form.get(), u = f.use?.[kind]; if (!u) return;
+  tagsDrop(f.pos, u.pos); if (u.neg) tagsDrop(f.neg, u.neg);
+  if (u.loras) f.loras = f.loras.filter(l => !u.loras.includes(l.mv.uuid));
+  delete f.use[kind]; Form.save(); if (!quiet) { App.redraw('gen'); toast(kind === 'style' ? 'Style detached: its tags are out, the model and settings stay' : 'Character taken out of the prompt'); }
+}
+async function newStyleSheet(from) {
+  const f = Form.get();
+  if (!from && !f.ck) return toast('Pick a model in Generate first', 'err');
+  const name = h('input', { type: 'text', placeholder: 'e.g. Soft watercolour', value: '' });
+  const pick = new Set(); const chips = h('div', { class: 'row wrap' });
+  const src = from ? splitTags(from.recipe?.tags?.join(',') || '').map(t => ({ t })) : f.pos.filter(x => !x.off);
+  const drawChips = () => chips.replaceChildren(...src.map(x => h('button', { class: 'chip' + (pick.has(x.t) ? ' on' : ''), onclick: () => { pick.has(x.t) ? pick.delete(x.t) : pick.add(x.t); drawChips(); } }, x.t)));
+  drawChips();
+  let m;
+  const save = async () => {
+    const n = name.value.trim() || 'Style ' + (Data.styles.size + 1);
+    try {
+      const pos = src.filter(x => pick.has(x.t));
+      const s = from ? Styles.fromRecipe(n, from.recipe, from.blobId) : Styles.fromForm(n, pos);
+      if (from) s.pos = pos;
+      await Data.put('styles', s); m.close(); App.redraw('lib'); toast('Saved the style "' + n + '"', 'ok'); styleSheet(s);
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  m = Modal.open({ title: from ? 'Save as style' : 'Save Generate\'s setup as a style', body: h('div', { class: 'stack' },
+    h('div', { class: 'label', style: { marginTop: 0 } }, 'Name'), name,
+    h('div', { class: 'hint' }, 'Keeps the model, LoRAs with their weights, embeddings and settings' + (from ? ' of this picture (it becomes the first example).' : '.')),
+    src.length ? h('div', null, h('div', { class: 'label' }, 'Style tags (optional): tap the ones that belong to the look'), chips) : null),
+    foot: [h('button', { onclick: () => m.close() }, 'Cancel'), h('button', { class: 'primary', onclick: save }, 'Save')] });
+  setTimeout(() => name.focus(), 60);
+}
+function styleSheet(s) {
+  let m; const body = h('div', { class: 'stack' });
+  const save = () => Data.put('styles', s).then(() => App.redraw('lib', true));
+  const draw = () => {
+    if (!Data.styles.has(s.id)) return m.close();
+    const made = Styles.pictures(s), set = s.set || {};
+    const exIds = made.map(p => p.id);
+    body.replaceChildren(
+      h('div', { class: 'row' }, h('button', { class: 'primary grow', onclick: () => { m.close(); useStyle(s); } }, icon('zap', { cls: 'sm' }), 'Use in Generate'),
+        ib('more', 'More', () => Modal.menu(s.name, [
+          { icon: 'pen', label: 'Rename', onClick: async () => { const t = await Modal.prompt({ title: 'Style name', value: s.name }); if (t && t.trim()) { s.name = t.trim(); await save(); draw(); } } },
+          { icon: 'retry', label: 'Replace with Generate\'s setup', meta: 'model, LoRAs, settings', onClick: async () => { try { const n = Styles.fromForm(s.name); Object.assign(s, { ck: n.ck, loras: n.loras, embeddings: n.embeddings, set: n.set }); await save(); draw(); toast('Updated from Generate', 'ok'); } catch (e) { toast(e.message, 'err'); } } },
+          { icon: 'copy', label: 'Duplicate', onClick: async () => { const c = { ...structuredClone(s), id: uid('st_'), name: s.name + ' copy', created: Date.now(), used: 0 }; await Data.put('styles', c); App.redraw('lib'); m.close(); styleSheet(c); } },
+          { icon: 'trash', label: 'Delete the style', danger: true, onClick: async () => { if (!await Modal.confirm(`Delete the style "${s.name}"? Pictures made with it stay.`, { okLabel: 'Delete', danger: true })) return; const bl = s.pics; await Data.remove('styles', s.id); Blobs.gc(bl); App.redraw('lib'); m.close(); } }]))),
+      h('div', { class: 'label' }, 'Examples'),
+      h('div', { class: 'ggrid' }, ...s.pics.map((b, i) => { const img = h('img', { alt: '' }); setImgSrc(img, b, 'thumb');
+        return h('div', { class: 'pic' }, img, h('button', { class: 'pic-x', 'aria-label': 'Remove example', onclick: async () => { s.pics.splice(i, 1); await save(); Blobs.gc([b]); draw(); } }, icon('x', { cls: 'sm' }))); }),
+        h('button', { class: 'pic pic-add', 'aria-label': 'Add an example picture', onclick: () => pickPicture('Example picture', async p => { if (!s.pics.includes(p.blobId)) s.pics.push(p.blobId); await save(); draw(); }) }, icon('plus'))),
+      h('div', { class: 'label' }, 'Model and LoRAs'),
+      mvLine(s.ck, null, 'checkpoint'), ...s.loras.map(l => h('button', { class: 'mv-btn', onclick: () => loraSheet(l.mv.uuid) }, mvLine(l.mv, l.weight, 'lora'))), ...s.embeddings.map(l => mvLine(l.mv, l.weight, 'embedding')),
+      h('div', { class: 'pchips' }, [set.width && set.height ? set.width + '×' + set.height : '', set.steps ? set.steps + ' steps' : '', set.cfg ? 'CFG ' + set.cfg : '', set.sampler || '', set.clip_skip ? 'clip ' + set.clip_skip : ''].filter(Boolean).map(t => h('span', { class: 'pchip' }, t))),
+      h('div', { class: 'label' }, 'Style tags (added to the prompt with the style)'), tagEditor(s.pos, save, { placeholder: 'e.g. flat color, thick outlines… comma adds' }),
+      h('div', { class: 'label' }, 'Style negative tags'), tagEditor(s.neg, save, { placeholder: 'Negative tags for this style…' }),
+      h('div', { class: 'label' }, 'Notes'), noteBox(s, save),
+      made.length ? h('div', null, h('div', { class: 'label' }, 'Made with this style (' + made.length + ')'), h('div', { class: 'ggrid' }, made.slice(0, 30).map(p => h('button', { class: 'pic', onclick: () => openViewer(p.id, exIds) }, picImg(p))))) : null);
+  };
+  m = Modal.open({ title: s.name, wide: true, body }); draw();
+}
+const noteBox = (rec, save) => { const t = h('textarea', { rows: 3, placeholder: 'Notes…' }); t.value = rec.notes || ''; t.addEventListener('input', debounce(() => { rec.notes = t.value; save(); }, 500)); return t; };
+
+const Loras = {
+  index() {
+    const m = new Map();
+    const get = (uuid, name, version) => { let o = m.get(uuid); if (!o) m.set(uuid, o = { uuid, name, version, uses: [], last: 0 }); if (!o.name && name) { o.name = name; o.version = version; } return o; };
+    for (const p of Data.pics.values()) for (const l of p.recipe?.loras || []) { if (!l.uuid) continue; const o = get(l.uuid, l.name, l.version); o.uses.push({ p, w: l.weight }); o.last = Math.max(o.last, p.created || 0); }
+    for (const r of Data.loras.values()) { const o = get(r.id, TgMv.label(r.mv), TgMv.version(r.mv)); o.rec = r; o.last = Math.max(o.last, r.created || 0); }
+    for (const o of m.values()) { o.rec = o.rec || Data.loras.get(o.uuid) || null; const mv = TgMv.get(o.uuid); if (mv) { o.name = TgMv.label(mv); o.version = TgMv.version(mv); } }
+    return [...m.values()].sort((a, b) => b.last - a.last);
+  },
+  rec(uuid) { return Data.loras.get(uuid) || { id: uuid, mv: TgMv.slim(TgMv.get(uuid)) || { uuid }, rating: 0, lo: null, hi: null, inpaint: '', notes: '', created: Date.now() }; },
+  save(r) { return Data.put('loras', r).then(() => { App.redraw('lib', true); App.redraw('gen', true); }); },
+  note(uuid) { const r = Data.loras.get(uuid); if (!r) return ''; return [r.rating ? '★ ' + r.rating : '', r.lo != null && r.hi != null ? 'good ' + fmtW(r.lo) + '–' + fmtW(r.hi) : '', r.inpaint === 'good' ? 'inpaints well' : r.inpaint === 'bad' ? 'bad at inpainting' : ''].filter(Boolean).join(' · '); },
+};
+function stars(n, set) { return h('div', { class: 'stars' }, [1, 2, 3, 4, 5].map(i => h('button', { class: 'ghost icon' + (i <= n ? ' on' : ''), 'aria-label': i + ' stars', onclick: () => set(i === n ? 0 : i) }, icon('star', { cls: 'sm' })))); }
+function loraSheet(uuid) {
+  let m, wsel = null; const body = h('div', { class: 'stack' });
+  const draw = () => {
+    const o = Loras.index().find(x => x.uuid === uuid) || { uuid, name: TgMv.label(TgMv.get(uuid) || { uuid }), version: '', uses: [] };
+    const r = Loras.rec(uuid), mv = TgMv.get(uuid) || r.mv || { uuid }, k = TgMv.of(mv) || mv;
+    const save = () => Loras.save(r);
+    const trig = (k.trigger || []).flatMap(splitTags);
+    const ws = [...new Set(o.uses.map(u => fmtW(u.w)))].sort((a, b) => a - b);
+    const uses = o.uses.filter(u => wsel == null || fmtW(u.w) === wsel).sort((a, b) => b.p.created - a.p.created), ids = uses.map(u => u.p.id);
+    const f = Form.get(), inForm = f.loras.find(l => l.mv.uuid === uuid);
+    body.replaceChildren(
+      mvLine(mv, null, 'lora'),
+      h('div', { class: 'row wrap' },
+        h('button', { class: 'primary', onclick: () => { const w = r.lo != null && r.hi != null ? Math.round((r.lo + r.hi) * 50) / 100 : 1; if (inForm) inForm.weight = w; else { const sp = Form.spec(); if (f.loras.length + f.embeddings.length >= sp.addons) return toast(`Tungsten takes up to ${sp.addons} LoRAs + embeddings with this model`, 'err'); f.loras.push({ mv: TgMv.slim(mv), weight: w }); } Form.save(); App.redraw('gen'); m.close(); App.show('gen'); toast(TgMv.label(mv) + ' at ' + fmtW(w) + ' in Generate'); } }, icon('zap', { cls: 'sm' }), inForm ? 'Set its weight in Generate' : 'Use in Generate'),
+        o.uses.length ? h('button', { onclick: () => { SETTINGS.galQ = 'lora:"' + (o.name || '').replace(/"/g, '') + '"'; SETTINGS.galTakes = true; saveSettings(); m.close(); App.redraw('gal'); App.show('gal'); } }, icon('gallery', { cls: 'sm' }), 'In the Gallery') : null),
+      trig.length ? h('div', null, h('div', { class: 'label' }, 'Trigger words (tap to copy)'), h('div', { class: 'row wrap' }, trig.map(t => h('button', { class: 'chip', onclick: () => copyText(t, 'Copied') }, t)))) : null,
+      h('div', null, h('div', { class: 'label' }, 'Rating'), stars(r.rating || 0, v => { r.rating = v; save(); draw(); })),
+      h('div', null, h('div', { class: 'label' }, 'Inpainting'), seg([['', 'Not tried'], ['good', 'Good'], ['bad', 'Bad']], r.inpaint || '', v => { r.inpaint = v; save(); })),
+      h('div', null, h('div', { class: 'label' }, 'Good weights'),
+        r.lo == null ? h('button', { class: 'small', onclick: () => { r.lo = 0.6; r.hi = 1; save(); draw(); } }, icon('plus', { cls: 'sm' }), 'Note a good range')
+          : h('div', { class: 'lrange' }, h('span', { class: 'dim' }, 'from'), weightStep(() => r.lo, v => { r.lo = v; save(); }), ib('x', 'Clear the range', () => { r.lo = r.hi = null; save(); draw(); }), h('span', { class: 'dim' }, 'to'), weightStep(() => r.hi, v => { r.hi = v; save(); }))),
+      h('div', null, h('div', { class: 'label' }, 'Notes'), noteBox(r, save)),
+      h('div', { class: 'label' }, o.uses.length ? `Pictures with it (${o.uses.length})` : 'No pictures with it yet'),
+      ws.length > 1 ? h('div', { class: 'row wrap' }, h('button', { class: 'chip' + (wsel == null ? ' on' : ''), onclick: () => { wsel = null; draw(); } }, 'All weights'), ...ws.map(w => h('button', { class: 'chip' + (wsel === w ? ' on' : ''), onclick: () => { wsel = w; draw(); } }, w))) : null,
+      uses.length ? h('div', { class: 'ggrid' }, uses.slice(0, 60).map(u => h('button', { class: 'pic', onclick: () => openViewer(u.p.id, ids) }, picImg(u.p), h('span', { class: 'bdg' }, fmtW(u.w) + (u.p.take ? ' · take' : u.p.recipe?.src?.masked || u.p.recipe?.inpaint ? ' · inpaint' : ''))))) : null,
+      r.manual || Data.loras.has(uuid) ? h('button', { class: 'small ghost', style: { color: 'var(--red)' }, onclick: async () => { if (!await Modal.confirm('Delete your notes on this LoRA? Its pictures stay.', { okLabel: 'Delete notes', danger: true })) return; await Data.remove('loras', uuid); App.redraw('lib'); App.redraw('gen', true); m.close(); } }, icon('trash', { cls: 'sm' }), 'Delete my notes') : null);
+    if (!k.full && TgApi.linked() && !draw._asked) { draw._asked = 1; TgMv.details(mv).then(() => { if (body.isConnected) draw(); }).catch(() => { }); }
+  };
+  m = Modal.open({ title: 'LoRA', wide: true, body }); draw();
+}
+
+const Chars = {
+  of(project) { return Data.list('chars', c => !project || c.project === project).sort((a, b) => (b.updated || 0) - (a.updated || 0)); },
+  blank(name) { return { id: uid('ch_'), project: Projects.cur()?.id, name, look: [], outfits: [{ id: uid('of_'), name: 'Default', tags: [] }], style: null, loras: [], refs: [], notes: '', created: Date.now() }; },
+  pictures(c) { return Pics.of().filter(p => p.recipe?.char === c.id); },
+  cover(c) { return c.refs[0]?.blobId || this.pictures(c)[0]?.blobId || null; },
+};
+async function newChar() {
+  const n = await Modal.prompt({ title: 'New character', label: 'Name', placeholder: 'e.g. Mira' }); if (!n || !n.trim()) return;
+  const c = Chars.blank(n.trim()); await Data.put('chars', c); App.redraw('lib'); charSheet(c);
+}
+function charPick(title, done) {
+  const list = Chars.of(SETTINGS.libAllChars ? null : Projects.cur()?.id);
+  Modal.menu(title, [...list.map(c => ({ icon: 'user', label: c.name, meta: Projects.name(c.project), onClick: () => done(c) })), { sep: true }, { icon: 'plus', label: 'New character…', onClick: async () => { const n = await Modal.prompt({ title: 'New character', label: 'Name' }); if (!n || !n.trim()) return; const c = Chars.blank(n.trim()); await Data.put('chars', c); done(c); } }]);
+}
+function charUseMenu(c) {
+  if (c.outfits.length < 2) return useChar(c, c.outfits[0]);
+  Modal.menu(c.name + ': which outfit?', c.outfits.map(o => ({ icon: 'user', label: o.name || 'Outfit', meta: plural(o.tags.length, 'tag'), onClick: () => useChar(c, o) })));
+}
+function charSheet(c) {
+  let m; const body = h('div', { class: 'stack' });
+  const save = () => Data.put('chars', c).then(() => App.redraw('lib', true));
+  const draw = () => {
+    if (!Data.chars.has(c.id)) return m.close();
+    const made = Chars.pictures(c), ids = made.map(p => p.id), st = c.style && Data.styles.get(c.style);
+    const name = h('input', { type: 'text', value: c.name, 'aria-label': 'Name', onchange: () => { c.name = name.value.trim() || c.name; save(); m.el.querySelector('.sheet-head .t').textContent = c.name; } });
+    body.replaceChildren(
+      h('div', { class: 'row' }, h('button', { class: 'primary grow', onclick: () => { m.close(); charUseMenu(c); } }, icon('zap', { cls: 'sm' }), 'Use in Generate'),
+        ib('more', 'More', () => Modal.menu(c.name, [
+          { icon: 'copy', label: 'Duplicate', onClick: async () => { const d = { ...structuredClone(c), id: uid('ch_'), name: c.name + ' copy', created: Date.now() }; await Data.put('chars', d); App.redraw('lib'); m.close(); charSheet(d); } },
+          { icon: 'folder', label: 'Move to another project', onClick: () => Modal.menu('Move to', Projects.all().map(pr => ({ icon: 'folder', label: pr.name, on: pr.id === c.project, onClick: async () => { c.project = pr.id; await save(); toast('Moved to ' + pr.name); } }))) },
+          { icon: 'trash', label: 'Delete the character', danger: true, onClick: async () => { if (!await Modal.confirm(`Delete ${c.name}? Pictures stay.`, { okLabel: 'Delete', danger: true })) return; const bl = c.refs.map(x => x.blobId); await Data.remove('chars', c.id); Blobs.gc(bl); App.redraw('lib'); m.close(); } }]))),
+      h('div', null, h('div', { class: 'label', style: { marginTop: 0 } }, 'Name'), name),
+      h('div', { class: 'label' }, 'Reference pictures'),
+      h('div', { class: 'ggrid' }, ...c.refs.map((x, i) => { const img = h('img', { alt: '' }); setImgSrc(img, x.blobId, 'thumb');
+        return h('div', { class: 'pic', onclick: () => { if (x.picId && Data.pics.has(x.picId)) openViewer(x.picId, c.refs.map(y => y.picId).filter(id => id && Data.pics.has(id))); } }, img,
+          h('button', { class: 'pic-x', 'aria-label': 'Remove reference', onclick: async e => { e.stopPropagation(); c.refs.splice(i, 1); await save(); Blobs.gc([x.blobId]); draw(); } }, icon('x', { cls: 'sm' }))); }),
+        h('button', { class: 'pic pic-add', 'aria-label': 'Add a reference picture', onclick: () => pickPicture('Reference picture', async p => { if (!c.refs.some(x => x.blobId === p.blobId)) c.refs.push({ blobId: p.blobId, picId: p.id }); await save(); draw(); }) }, icon('plus'))),
+      h('div', { class: 'label' }, 'Look (always in the prompt: hair, eyes, body…)'), tagEditor(c.look, save, { placeholder: 'e.g. 1girl, short silver hair, green eyes… comma adds' }),
+      h('div', { class: 'label' }, 'Outfits'),
+      ...c.outfits.map((o, i) => { const nm = h('input', { type: 'text', value: o.name, 'aria-label': 'Outfit name', onchange: () => { o.name = nm.value.trim() || 'Outfit'; save(); } });
+        return h('div', { class: 'card stack' }, h('div', { class: 'row' }, nm, c.outfits.length > 1 ? ib('trash', 'Delete outfit', async () => { if (o.tags.length && !await Modal.confirm(`Delete the outfit "${o.name}"?`, { okLabel: 'Delete', danger: true })) return; c.outfits.splice(i, 1); await save(); draw(); }) : null),
+          tagEditor(o.tags, save, { placeholder: 'e.g. red coat, black boots… comma adds' })); }),
+      h('button', { class: 'small', onclick: async () => { c.outfits.push({ id: uid('of_'), name: 'Outfit ' + (c.outfits.length + 1), tags: [] }); await save(); draw(); } }, icon('plus', { cls: 'sm' }), 'Add an outfit'),
+      h('div', { class: 'label' }, 'Style'),
+      h('select', { 'aria-label': 'Style', onchange: e => { c.style = e.target.value || null; save(); } }, [h('option', { value: '' }, 'None (keep what Generate has)'), ...Styles.all().map(s => h('option', { value: s.id, selected: s.id === c.style }, s.name))]),
+      h('div', { class: 'label' }, 'Character LoRAs'),
+      ...c.loras.map((l, i) => h('div', { class: 'mv-row' }, h('button', { class: 'mv-btn', onclick: () => loraSheet(l.mv.uuid) }, mvLine(l.mv, null, 'lora')), h('div', { class: 'acts' }, weightStep(() => l.weight, v => { l.weight = v; save(); }), h('span', { class: 'spacer' }), ib('x', 'Remove', async () => { c.loras.splice(i, 1); await save(); draw(); })))),
+      h('button', { class: 'small', onclick: async () => { const mv = await tgPickModel('lora', st?.ck?.model_base || Form.get().ck?.model_base); if (!mv) return; if (!c.loras.some(x => x.mv.uuid === mv.uuid)) c.loras.push({ mv: TgMv.slim(mv), weight: 1 }); await save(); draw(); } }, icon('plus', { cls: 'sm' }), 'Add a LoRA'),
+      h('div', { class: 'label' }, 'Notes'), noteBox(c, save),
+      made.length ? h('div', null, h('div', { class: 'label' }, 'Pictures of ' + c.name + ' (' + made.length + ')'), h('div', { class: 'ggrid' }, made.slice(0, 30).map(p => h('button', { class: 'pic', onclick: () => openViewer(p.id, ids) }, picImg(p))))) : null);
+  };
+  m = Modal.open({ title: c.name, wide: true, body }); draw();
+}
+
+const LIB_TABS = [['styles', 'Styles'], ['loras', 'LoRAs'], ['chars', 'Characters']];
+const LibPane = {
+  draw(p) {
+    const t = LIB_TABS.some(x => x[0] === SETTINGS.libTab) ? SETTINGS.libTab : 'styles';
+    const top = h('div', { class: 'seg lib-seg' }, LIB_TABS.map(([k, l]) => h('button', { class: k === t ? 'on' : '', onclick: () => { SETTINGS.libTab = k; saveSettings(); App.redraw('lib'); } }, l)));
+    p.inner.replaceChildren(top, ...[this['v_' + t](p)].flat().filter(Boolean));
+  },
+  v_styles(p) {
+    const list = Styles.all();
+    p.foot.replaceChildren(h('button', { class: 'primary grow', onclick: () => newStyleSheet(null) }, icon('plus', { cls: 'sm' }), 'Save Generate\'s setup as a style'));
+    if (!list.length) return h('div', { class: 'empty' }, 'No styles yet. A style keeps a model, LoRAs with their weights, embeddings, settings and a few style tags, to reuse in one tap. Save one from Generate (below) or from any picture (viewer → Save as style).');
+    const f = Form.get();
+    return h('div', { class: 'lgrid' }, list.map(s => { const cov = Styles.cover(s); const img = h('img', { alt: '' }); if (cov) setImgSrc(img, cov, 'thumb'); else if (TgMv.of(s.ck)?.cover) img.src = TgMv.of(s.ck).cover;
+      return h('button', { class: 'lcard', onclick: () => styleSheet(s) }, h('span', { class: 'lcov' }, img, f.use?.style?.id === s.id ? h('span', { class: 'bdg' }, 'in Generate') : null), h('b', null, s.name), h('span', { class: 'dim' }, trunc(Styles.line(s), 70))); }));
+  },
+  v_loras(p) {
+    const all = Loras.index(), q = (SETTINGS.libLoraQ || '').toLowerCase(), fl = SETTINGS.libLoraF || '';
+    const list = all.filter(o => (!q || (o.name + ' ' + o.version).toLowerCase().includes(q)) && (fl === 'unrated' ? !o.rec?.rating : fl === 'inpaint' ? o.rec?.inpaint === 'good' : fl === 'rated' ? o.rec?.rating : true));
+    p.foot.replaceChildren(h('button', { class: 'primary grow', onclick: async () => { const mv = await tgPickModel('lora', Form.get().ck?.model_base); if (!mv) return; const r = Loras.rec(mv.uuid); r.mv = TgMv.slim(mv); r.manual = true; await Loras.save(r); loraSheet(mv.uuid); } }, icon('plus', { cls: 'sm' }), 'Add a LoRA to try'));
+    const qIn = h('input', { type: 'search', placeholder: 'Search LoRAs…', value: SETTINGS.libLoraQ || '', autocapitalize: 'off' });
+    qIn.addEventListener('input', debounce(() => { SETTINGS.libLoraQ = qIn.value.trim(); saveSettings(); const l = this.v_loras(p); this._lbox.replaceWith(l[2]); }, 300));
+    const chip = (k, l) => h('button', { class: 'chip' + (fl === k ? ' on' : ''), onclick: () => { SETTINGS.libLoraF = fl === k ? '' : k; saveSettings(); App.redraw('lib'); } }, l);
+    const rows = h('div', { class: 'stack' }, list.length ? list.map(o => h('button', { class: 'lrow', onclick: () => loraSheet(o.uuid) },
+      mvLine(TgMv.get(o.uuid) || o.rec?.mv || { uuid: o.uuid, name: o.version, model_name: o.name }, null, 'lora'),
+      h('span', { class: 'lmeta' }, o.rec?.rating ? h('span', { class: 'lst' }, '★ ' + o.rec.rating) : h('span', { class: 'dim' }, 'not rated'), h('span', { class: 'dim' }, plural(o.uses.length, 'picture')), o.rec?.inpaint === 'good' ? h('span', { class: 'ok' }, 'inpaints') : null)))
+      : [h('div', { class: 'empty' }, all.length ? 'Nothing matches.' : 'Every LoRA you generate with shows up here by itself, with all its pictures and their weights. Rate it, note its good weights and whether it inpaints well.')]);
+    this._lbox = rows;
+    return [h('div', { class: 'gbar' }, qIn), h('div', { class: 'row wrap' }, chip('unrated', 'Not rated'), chip('rated', 'Rated'), chip('inpaint', 'Good for inpainting')), rows];
+  },
+  v_chars(p) {
+    const list = Chars.of(SETTINGS.libAllChars ? null : Projects.cur()?.id), f = Form.get();
+    p.foot.replaceChildren(h('button', { class: 'primary grow', onclick: newChar }, icon('plus', { cls: 'sm' }), 'New character'));
+    return [h('div', { class: 'row' }, h('span', { class: 'dim grow', style: { fontSize: '12px' } }, plural(list.length, 'character')), h('button', { class: 'chip' + (SETTINGS.libAllChars ? ' on' : ''), onclick: () => { SETTINGS.libAllChars = !SETTINGS.libAllChars; saveSettings(); App.redraw('lib'); } }, 'All projects')),
+      list.length ? h('div', { class: 'lgrid' }, list.map(c => { const cov = Chars.cover(c); const img = h('img', { alt: '' }); if (cov) setImgSrc(img, cov, 'thumb');
+        return h('button', { class: 'lcard', onclick: () => charSheet(c) }, h('span', { class: 'lcov' }, cov ? img : icon('user'), f.use?.char?.id === c.id ? h('span', { class: 'bdg' }, 'in Generate') : null), h('b', null, c.name), h('span', { class: 'dim' }, [plural(c.outfits.length, 'outfit'), c.loras.length ? plural(c.loras.length, 'LoRA') : '', SETTINGS.libAllChars ? Projects.name(c.project) : ''].filter(Boolean).join(' · '))); }))
+        : h('div', { class: 'empty' }, 'No characters in this project yet. A character sheet keeps the look tags, outfits, LoRAs, a style and reference pictures; Use in Generate puts them in the prompt.')];
+  },
+};
+
+const PANES = { gen: GenPane, edit: EditPane, lib: LibPane, gal: GalPane };
 const App = {
   tab: 'gen', panes: {},
   init() {
@@ -2994,9 +3274,7 @@ const App = {
   linked() { this.redraw('gen', true); if (this.panes.gen.built) GenPane.foot(this.panes.gen); if (this._relayM) { this._relayM.close(); this._relayM = null; toast('Tungsten is linked', 'ok'); } },
   projectChanged() { this._topKey = null; this.top(); for (const t of Object.keys(this.panes)) this.redraw(t); },
 };
-const Soon = {
-  lib: { draw(p) { p.inner.replaceChildren(h('div', { class: 'card stack' }, h('b', null, 'Library: coming soon'), h('div', { class: 'hint' }, 'Styles (model + LoRAs + settings + tags, with example pictures), a notebook page for every LoRA you try (good weights, notes, rating, every picture made with it) and character sheets (look tags, outfits, reference pictures). Then Compare runs: one prompt and seed, one thing changed per cell.'))); p.foot.replaceChildren(); } },
-};
+const Soon = {};
 
 const TG_BOOKMARKLET = `javascript:(()=>{fetch('https://raw.githubusercontent.com/riesegarder/pc-gens/main/extras/tungsten-paste.js?'+Date.now()).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.text()}).then(t=>{const s=document.createElement('script');s.textContent=t;document.body.append(s)}).catch(e=>alert('Paste helper did not load: '+e.message))})()`;
 function relaySheet() {
