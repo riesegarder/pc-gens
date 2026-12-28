@@ -89,7 +89,15 @@ a { color: var(--accent); }
 .ptext { font: 12px/1.45 var(--mono); color: var(--fg); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
 .ptext.neg { color: var(--dim); -webkit-line-clamp: 2; }
 .pchips { display: flex; flex-wrap: wrap; gap: 5px; }
-.lib-seg { display: flex; margin-bottom: 4px; } .lib-seg button { flex: 1; }
+.lib-seg { display: flex; margin-bottom: 4px; } .lib-seg button { flex: 1; padding: 0 4px; font-size: 13px; }
+.cmp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cmp-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cmp-l { display: flex; flex-direction: column; font-size: 12.5px; min-width: 0; } .cmp-l b { color: var(--fg2); overflow-wrap: anywhere; } .cmp-l .bad { color: var(--red); font-size: 11.5px; }
+.cmp-row { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border); }
+.cmp-strip { display: flex; gap: 6px; overflow-x: auto; } .cmp-strip .pic { width: 104px; flex: none; }
+.cmp-mini { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; } .cmp-mini .cmp-l { font-size: 11.5px; }
+.cmp-mini .cmp-l b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green); } button.on-bad { border-color: #6f1f1f; background: #3a1414; color: var(--red); }
 .lgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .lcard { display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 0 0 8px; text-align: left; border-radius: 14px; background: var(--bg2); border: 1px solid var(--border); overflow: hidden; min-height: 0; }
 .lcard > b, .lcard > span.dim { padding: 0 10px; font-size: 12.5px; overflow-wrap: anywhere; } .lcard > b { font-size: 13.5px; color: var(--fg2); margin-top: 4px; }
@@ -285,7 +293,7 @@ a { color: var(--accent); }
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="1.0.0-a5: Library with styles, LoRA notebook and characters">
+<meta name="publish-note" content="1.0.0-a6: Compare runs side by side, inpaint test with LoRAs">
 </head>
 <body>
 <div id="app"></div>
@@ -293,7 +301,7 @@ a { color: var(--accent); }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.0.0-a5';
+const APP_VERSION = '1.0.0-a6';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -808,7 +816,7 @@ const Gen = {
     const ims = Array.isArray(res) ? res : res?.generated_images || res?.images || (res ? [res] : []);
     run = { id: uid('run_'), at: Date.now(), project: Projects.cur()?.id, ...run, images: ims.map(im => ({ uuid: im.uuid, gen: im.generation?.uuid || im.generation_uuid || null, status: im.generation?.status || 'pending', picId: null })) };
     await Data.put('runs', run);
-    const old = this.runs().slice(150); for (const r of old) Data.remove('runs', r.id);
+    const old = this.runs().filter(r => !r.cmp || !Data.compares.has(r.cmp)).slice(150); for (const r of old) Data.remove('runs', r.id);
     this.poll(); App.redraw('gen'); App.tabs(); return run;
   },
   async fix(kind, p) {
@@ -888,8 +896,8 @@ const Form = {
   type() { return tgType(this.get().ck?.model_base); },
   spec() { return tgSpec(this.type()); },
   on(list) { return list.filter(x => !x.off && x.t).map(x => x.t); },
-  final(posTags) {
-    const f = this.get(); const pos = [], neg = []; const pt = posTags || this.on(f.pos);
+  final(posTags, f = this.get()) {
+    const pos = [], neg = []; const pt = posTags || this.on(f.pos);
     for (const e of f.embeddings) { const k = TgMv.of(e.mv); const w = k?.name; if (!w) continue; (k.negative ? neg : pos).push(w); }
     pos.push(...pt); neg.push(...this.on(f.neg));
     return { pos: tagsText(dedupeTags(pos)), neg: tagsText(dedupeTags(neg)), posTags: pt, negTags: this.on(f.neg) };
@@ -919,7 +927,7 @@ const loraNoteLine = (key, uuid) => Loras.note(uuid);
 
 function tgGenData(f, { pos } = {}) {
   if (!f.ck) throw new Error('Pick a model first');
-  const type = Form.type(), sp = tgSpec(type), fin = Form.final(pos);
+  const type = tgType(f.ck.model_base), sp = tgSpec(type), fin = Form.final(pos, f);
   const num = v => v === '' || v == null ? undefined : Number(v);
   const data = { prompt: fin.pos, width: Math.round(f.width), height: Math.round(f.height), model_version_uuid: f.ck.uuid,
     loras: f.loras.map(l => ({ model_version_uuid: l.mv.uuid, weight: Number(l.weight) })), embeddings: f.embeddings.map(l => ({ model_version_uuid: l.mv.uuid, weight: Number(l.weight) })),
@@ -936,8 +944,8 @@ function tgGenData(f, { pos } = {}) {
   return { type, sp, data, fin, extra };
 }
 async function resizeBlob(blob, w, hh) { const bm = await blobBitmap(blob); const c = mkCanvas(w, hh), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(bm, 0, 0, w, hh); return canvasBlob(c, 'image/png'); }
-async function generate() {
-  const f = Form.get(); const { type, sp, data, fin, extra } = tgGenData(f);
+async function generate(f = Form.get(), run = {}) {
+  const { type, sp, data, fin, extra } = tgGenData(f); if (run.cmp) extra.cmp = run.cmp;
   if (!fin.posTags.length) throw new Error('Add some tags to the prompt first');
   if (f.src && sp.img2img) {
     const pic = await Blobs.get(f.src.blobId); if (!pic?.blob) throw new Error('The Image source picture is gone: pick it again');
@@ -950,7 +958,7 @@ async function generate() {
   }
   const ed = f.src?.edit, toEdit = sp.img2img && ed && f.src.maskId && Paint.doc?.key === ed.doc && Paint.doc.w === ed.dw && Paint.doc.h === ed.dh;
   const res = await TgApi.post('/generations', { type, data }, { fp: true, ms: 60000 });
-  return Gen.add(res, { ...(toEdit ? { edit: { doc: ed.doc, rect: { x: 0, y: 0, w: ed.dw, h: ed.dh }, dw: ed.dw, dh: ed.dh, maskId: f.src.maskId } } : {}), kind: 'gen', label: trunc(fin.posTags.slice(0, 8).join(', '), 90), sub: [TgMv.label(f.ck), ...f.loras.map(l => TgMv.label(l.mv) + ' ' + fmtW(l.weight))].join(' · '), recipe: extra });
+  return Gen.add(res, { ...(toEdit ? { edit: { doc: ed.doc, rect: { x: 0, y: 0, w: ed.dw, h: ed.dh }, dw: ed.dw, dh: ed.dh, maskId: f.src.maskId } } : {}), kind: 'gen', label: trunc(fin.posTags.slice(0, 8).join(', '), 90), sub: [TgMv.label(f.ck), ...f.loras.map(l => TgMv.label(l.mv) + ' ' + fmtW(l.weight))].join(' · '), recipe: extra, ...run });
 }
 
 const TAGDB_URL = 'https://raw.githubusercontent.com/DominikDoom/a1111-sd-webui-tagcomplete/main/tags/danbooru.csv';
@@ -1131,7 +1139,8 @@ const GenPane = {
       catch (e) { toast(e.message, 'err'); }
       this.foot(p);
     } }, icon('zap', { cls: 'sm' }), st === 'on' ? 'Generate' : 'Link Tungsten to generate');
-    p.foot.replaceChildren(...[go, busy ? h('span', { class: 'badge' }, busy + ' running') : null].filter(Boolean));
+    const cmpB = h('button', { class: 'tonal', style: { minHeight: '46px' }, 'aria-label': 'Compare', title: 'Compare: several variants side by side', onclick: () => compareSheet() }, icon('flask', { cls: 'sm' }), 'Compare');
+    p.foot.replaceChildren(...[go, cmpB, busy ? h('span', { class: 'badge' }, busy + ' running') : null].filter(Boolean));
   },
   s_use() {
     const u = Form.get().use || {}, st = u.style && Data.styles.get(u.style.id), ch = u.char && Data.chars.get(u.char.id);
@@ -1223,9 +1232,10 @@ const GenPane = {
         : [h('div', { class: 'hint' }, 'Start from a picture (img2img). Inpainting with a mask comes from the editor.'), h('button', { class: 'small', onclick: pick }, icon('image', { cls: 'sm' }), 'Pick a picture')] });
   },
   s_runs() {
-    const runs = Gen.runs(Projects.cur()?.id).slice(0, 25);
+    const pid = Projects.cur()?.id;
+    const runs = [...Gen.runs(pid).filter(r => !r.cmp || !Data.compares.has(r.cmp)), ...Data.list('compares', c => c.project === pid)].sort((a, b) => b.at - a.at).slice(0, 25);
     return [h('div', { class: 'label', style: { margin: '6px 4px 0' } }, 'Results in ' + (Projects.cur()?.name || '')),
-      ...(runs.length ? runs.map(runCard) : [h('div', { class: 'empty' }, 'Nothing generated in this project yet.')]),
+      ...(runs.length ? runs.map(r => r.variants ? compareCard(r) : runCard(r)) : [h('div', { class: 'empty' }, 'Nothing generated in this project yet.')]),
       runs.length ? h('div', { class: 'end' }, 'end · older pictures are in the Gallery') : null];
   },
 };
@@ -2551,6 +2561,7 @@ function editMore() {
     { sep: true },
     { icon: 'mask', label: 'Inpaint mask…', onClick: paintMaskMenu },
     has && { icon: 'zap', label: 'Generate here…', meta: 'quick, without leaving Edit', onClick: () => inpaintSheet() },
+    has && { icon: 'flask', label: 'Inpaint test…', meta: 'compare LoRAs on this mask', onClick: async () => { await editToSource(true); compareSheet({ axis: 'lora' }); } },
     { icon: 'image', label: has ? 'Picture + mask as Generate\'s Image source' : 'Picture as Generate\'s Image source', meta: 'img2img', onClick: () => editToSource(true) },
     { icon: 'sliders', label: 'Adjust colours / match to a reference…', onClick: () => Paint.adjOpen() },
     d.sel && { icon: 'crop', label: 'Crop to the selection', onClick: () => Paint.crop() },
@@ -2670,7 +2681,7 @@ async function editTakeIn(r, i, p) {
   const n = editTakes().length + 1;
   Paint.tx('Inpaint take', () => {
     for (const l of d.layers) if (l.take) l.vis = false;
-    const l = Paint.mkLayer('Take ' + n, c); l.take = { run: r.id, pic: p.id };
+    const l = Paint.mkLayer('Take ' + n + (r.cmpLabel ? ' · ' + r.cmpLabel : ''), c); l.take = { run: r.id, pic: p.id };
     d.layers.push(l); d.active = d.layers.length - 1;
   });
   return true;
@@ -3009,8 +3020,8 @@ const Styles = {
 };
 function tagsAdd(list, tags, atStart) { const have = new Set(list.map(x => tagKey(x.t))); const add = copyTags(tags).filter(x => !have.has(tagKey(x.t))); atStart ? list.unshift(...add) : list.push(...add); return add.map(x => tagKey(x.t)); }
 function tagsDrop(list, keys) { const k = new Set(keys || []); for (let i = list.length - 1; i >= 0; i--) if (k.has(tagKey(list[i].t))) list.splice(i, 1); }
-function useStyle(s, { quiet } = {}) {
-  const f = Form.get(); f.use = f.use || {};
+function applyStyle(f, s) {
+  f.use = f.use || {};
   if (f.use.style) { tagsDrop(f.pos, f.use.style.pos); tagsDrop(f.neg, f.use.style.neg); }
   const charL = new Set(f.use.char?.loras || []);
   f.ck = { ...s.ck };
@@ -3018,6 +3029,9 @@ function useStyle(s, { quiet } = {}) {
   f.embeddings = s.embeddings.map(l => ({ mv: { ...l.mv }, weight: l.weight }));
   for (const k of SET_KEYS) if (s.set?.[k] != null && s.set[k] !== '') f[k] = s.set[k];
   f.use.style = { id: s.id, pos: tagsAdd(f.pos, s.pos), neg: tagsAdd(f.neg, s.neg) };
+}
+function useStyle(s, { quiet } = {}) {
+  applyStyle(Form.get(), s);
   s.used = Date.now(); Data.put('styles', s); Form.save(); App.redraw('gen');
   if (!quiet) { App.show('gen'); toast('Style "' + s.name + '" is in Generate'); }
 }
@@ -3192,7 +3206,7 @@ function charSheet(c) {
   m = Modal.open({ title: c.name, wide: true, body }); draw();
 }
 
-const LIB_TABS = [['styles', 'Styles'], ['loras', 'LoRAs'], ['chars', 'Characters']];
+const LIB_TABS = [['styles', 'Styles'], ['loras', 'LoRAs'], ['chars', 'Characters'], ['cmp', 'Compares']];
 const LibPane = {
   draw(p) {
     const t = LIB_TABS.some(x => x[0] === SETTINGS.libTab) ? SETTINGS.libTab : 'styles';
@@ -3221,6 +3235,12 @@ const LibPane = {
     this._lbox = rows;
     return [h('div', { class: 'gbar' }, qIn), h('div', { class: 'row wrap' }, chip('unrated', 'Not rated'), chip('rated', 'Rated'), chip('inpaint', 'Good for inpainting')), rows];
   },
+  v_cmp(p) {
+    const list = Data.list('compares', c => SETTINGS.libAllCmp || c.project === Projects.cur()?.id).sort((a, b) => b.at - a.at);
+    p.foot.replaceChildren(h('button', { class: 'primary grow', onclick: () => { App.show('gen'); compareSheet(); } }, icon('flask', { cls: 'sm' }), 'New comparison'));
+    return [h('div', { class: 'row' }, h('span', { class: 'dim grow', style: { fontSize: '12px' } }, plural(list.length, 'comparison')), h('button', { class: 'chip' + (SETTINGS.libAllCmp ? ' on' : ''), onclick: () => { SETTINGS.libAllCmp = !SETTINGS.libAllCmp; saveSettings(); App.redraw('lib'); } }, 'All projects')),
+      list.length ? h('div', { class: 'stack' }, list.map(compareCard)) : h('div', { class: 'empty' }, 'No comparisons yet. Compare (next to Generate) runs Generate\'s setup several times with one thing changed, LoRA weights, LoRAs, styles, models or settings, with the same seed, and shows them side by side. With a masked Image source it is an inpaint test.')];
+  },
   v_chars(p) {
     const list = Chars.of(SETTINGS.libAllChars ? null : Projects.cur()?.id), f = Form.get();
     p.foot.replaceChildren(h('button', { class: 'primary grow', onclick: newChar }, icon('plus', { cls: 'sm' }), 'New character'));
@@ -3230,6 +3250,144 @@ const LibPane = {
         : h('div', { class: 'empty' }, 'No characters in this project yet. A character sheet keeps the look tags, outfits, LoRAs, a style and reference pictures; Use in Generate puts them in the prompt.')];
   },
 };
+
+const CMP_MAX = 8;
+const CMP_AXES = [['w', 'LoRA weight'], ['lora', 'LoRAs'], ['style', 'Styles'], ['ck', 'Models'], ['cfg', 'CFG'], ['steps', 'Steps'], ['sampler', 'Sampler']];
+const cmpAxisName = a => (CMP_AXES.find(x => x[0] === a) || [a, a])[1];
+const loraMid = uuid => { const r = Data.loras.get(uuid); return r && r.lo != null && r.hi != null ? Math.round((r.lo + r.hi) * 50) / 100 : 1; };
+function applyLora(f, mv, w) {
+  if (!f.loras.some(l => l.mv.uuid === mv.uuid)) f.loras.push({ mv: TgMv.slim(mv), weight: w });
+  const trig = (TgMv.of(mv)?.trigger || []).flatMap(splitTags); if (trig.length) tagsAdd(f.pos, trig.map(t => ({ t })), true);
+}
+function cmpVariants(plan) {
+  const base = Form.get(), out = [];
+  const copy = () => { const f = structuredClone(base); f.seed = plan.seed; return f; };
+  if (plan.axis === 'w') { const l0 = base.loras.find(l => l.mv.uuid === plan.lora); if (!l0) throw new Error('Pick a LoRA that is in Generate');
+    for (const w of plan.vals) { const f = copy(); f.loras.find(l => l.mv.uuid === plan.lora).weight = w; out.push({ label: fmtW(w), f, lora: plan.lora }); } }
+  if (plan.axis === 'lora') {
+    if (plan.without) out.push({ label: 'Without', f: copy(), lora: null });
+    for (const mv of plan.mvs) { const f = copy(); applyLora(f, mv, loraMid(mv.uuid)); out.push({ label: TgMv.label(mv) + ' ' + fmtW(loraMid(mv.uuid)), f, lora: mv.uuid }); }
+  }
+  if (plan.axis === 'style') for (const id of plan.ids) { const s = Data.styles.get(id); if (!s) continue; const f = copy(); applyStyle(f, s); out.push({ label: s.name, f }); }
+  if (plan.axis === 'ck') for (const mv of plan.mvs) { const f = copy(); f.ck = TgMv.slim(mv); const sp = tgSpec(tgType(f.ck.model_base)); if (!sp.samplers.includes(f.sampler)) f.sampler = sp.samplers[0]; out.push({ label: TgMv.label(mv) + (TgMv.version(mv) ? ' · ' + TgMv.version(mv) : ''), f }); }
+  if (plan.axis === 'cfg' || plan.axis === 'steps') for (const v of plan.vals) { const f = copy(); f[plan.axis] = v; out.push({ label: (plan.axis === 'cfg' ? 'CFG ' : '') + v + (plan.axis === 'steps' ? ' steps' : ''), f }); }
+  if (plan.axis === 'sampler') for (const v of plan.vals) { const f = copy(); f.sampler = v; out.push({ label: v, f }); }
+  return out.slice(0, CMP_MAX);
+}
+async function cmpRun(plan) {
+  const vs = cmpVariants(plan); if (vs.length < 2) throw new Error('Pick at least two to compare');
+  for (const v of vs) tgGenData(v.f);
+  const f0 = Form.get(), lora = plan.axis === 'w' ? f0.loras.find(l => l.mv.uuid === plan.lora) : null;
+  const c = { id: uid('cmp_'), project: Projects.cur()?.id, at: Date.now(), axis: plan.axis, what: lora ? TgMv.label(lora.mv) : '', seed: plan.seed,
+    inpaint: !!(f0.src?.maskId && tgSpec(Form.type()).img2img), prompt: trunc(Form.on(f0.pos).slice(0, 8).join(', '), 90), variants: vs.map(v => ({ label: v.label, lora: v.lora || null, runId: null })) };
+  await Data.put('compares', c);
+  for (let i = 0; i < vs.length; i++) {
+    try { const r = await generate(vs[i].f, { cmp: c.id, cmpLabel: vs[i].label }); c.variants[i].runId = r.id; }
+    catch (e) { c.variants[i].err = e.message; toast(vs[i].label + ': ' + e.message, 'err'); }
+    await Data.put('compares', c); App.redraw('gen', true);
+  }
+  App.redraw('lib', true); return c;
+}
+function cmpPics(c) { return c.variants.map(v => { const r = v.runId && Data.runs.get(v.runId); return { v, r, items: r ? r.images : [] }; }); }
+function cmpTile(i, ids, big) {
+  const p = i?.picId && Data.pics.get(i.picId);
+  if (p) return h('button', { class: 'pic', onclick: () => openViewer(p.id, ids) }, picImg(p, big ? 'full' : 'thumb'));
+  const bad = i && /failed|gone/.test(i.status), l = i?.gen && Gen.live.get(i.gen);
+  return h('div', { class: 'pic' + (bad || !i ? '' : ' wait') }, h('div', { class: 'st' + (bad ? ' bad' : '') }, !i ? '—' : bad ? 'Failed' : l?.progress != null ? Math.round(l.progress * 100) + '%' : 'Waiting'));
+}
+function compareSheet(preset = {}) {
+  const f = Form.get(), sp = Form.spec();
+  if (!f.ck) return toast('Pick a model first', 'err');
+  if (!Form.on(f.pos).length) return toast('Add some tags to the prompt first', 'err');
+  const P = SETTINGS.cmp = { axis: 'w', same: true, ...(SETTINGS.cmp || {}) };
+  const st = { axis: preset.axis || (f.loras.length || P.axis !== 'w' ? P.axis : 'lora'), lora: f.loras[0]?.mv.uuid || null, vals: null, mvs: [], ids: [], without: true };
+  let m; const body = h('div', { class: 'stack' }), info = h('div', { class: 'hint' });
+  const numList = (vals, step, lo, hi, def) => {
+    const wrap = h('div', { class: 'row wrap' });
+    const draw = () => { wrap.replaceChildren(...vals.map((v, i) => h('span', { class: 'chip on' }, String(v), h('button', { class: 'ghost icon', 'aria-label': 'Remove', style: { minHeight: '28px', width: '28px' }, onclick: () => { vals.splice(i, 1); draw(); upd(); } }, icon('x', { cls: 'sm' })))),
+      h('input', { type: 'number', step: String(step), min: lo, max: hi, placeholder: 'add', inputmode: 'decimal', style: { width: '84px' }, onchange: e => { const v = Number(e.target.value); if (e.target.value !== '' && !isNaN(v)) { const c = clamp(Math.round(v / step) * step, lo, hi); const x = Math.round(c * 100) / 100; if (!vals.includes(x)) { vals.push(x); vals.sort((a, b) => a - b); } } draw(); upd(); } })); };
+    if (!vals.length) vals.push(...def); draw(); return wrap;
+  };
+  const mvList = (kind) => h('div', { class: 'stack' }, ...st.mvs.map((mv, i) => h('div', { class: 'mv-row' }, h('div', { class: 'row' }, h('div', { class: 'grow' }, mvLine(mv, kind === 'lora' ? loraMid(mv.uuid) : null, kind)), ib('x', 'Remove', () => { st.mvs.splice(i, 1); draw(); })))),
+    st.mvs.length < CMP_MAX ? h('button', { class: 'small', onclick: async () => { const mv = await tgPickModel(kind, kind === 'lora' ? f.ck?.model_base : undefined); if (!mv) return; if (!st.mvs.some(x => x.uuid === mv.uuid)) st.mvs.push(TgMv.slim(mv)); if (kind === 'lora') TgMv.details(mv).then(draw); draw(); } }, icon('plus', { cls: 'sm' }), kind === 'lora' ? 'Add a LoRA to try' : 'Add a model') : null);
+  const plan = () => ({ axis: st.axis, lora: st.lora, vals: st.vals || [], mvs: st.mvs, ids: st.ids, without: st.without, seed: P.same ? (f.seed !== '' && f.seed != null ? Number(f.seed) : (st.seed ??= Math.floor(Math.random() * 2 ** 31))) : '' });
+  const upd = () => {
+    let n = 0, err = ''; try { n = cmpVariants(plan()).length; } catch (e) { err = e.message; }
+    const k = sp.numImages;
+    info.textContent = err || (n < 2 ? 'Pick at least two.' : `${n} generations × ${k} picture${k > 1 ? 's' : ''} = ${n * k} pictures on Tungsten.`) + (f.src?.maskId && sp.img2img ? ' Each one inpaints the Image source\'s masked area (an inpaint test).' : f.src && sp.img2img ? ' Each one starts from the Image source.' : '');
+    go.disabled = !!err || n < 2;
+  };
+  const draw = () => {
+    if (st.vals == null || st._axis !== st.axis) { st._axis = st.axis; st.vals = []; }
+    let part;
+    if (st.axis === 'w') {
+      if (!f.loras.length) part = h('div', { class: 'hint' }, 'Add a LoRA in Generate first.');
+      else { const r = Data.loras.get(st.lora); const def = r && r.lo != null ? [...new Set([r.lo, (r.lo + r.hi) / 2, r.hi].map(x => Math.round(x * 100) / 100))] : [0.4, 0.6, 0.8, 1];
+        part = h('div', { class: 'stack' }, h('div', { class: 'label', style: { marginTop: 0 } }, 'Which LoRA'),
+          h('select', { onchange: e => { st.lora = e.target.value; st.vals = []; draw(); } }, f.loras.map(l => h('option', { value: l.mv.uuid, selected: l.mv.uuid === st.lora }, TgMv.label(l.mv)))),
+          h('div', { class: 'label' }, 'Weights'), numList(st.vals, 0.05, -2, 2, def)); }
+    } else if (st.axis === 'lora') {
+      part = h('div', { class: 'stack' }, h('div', { class: 'hint', style: { marginTop: 0 } }, 'Each one adds one LoRA to Generate\'s setup (at its good weight from the notebook, else 1), with its trigger words.'),
+        mvList('lora'), h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: st.without, onchange: e => { st.without = e.target.checked; upd(); } }), 'Also one without (to see what the LoRA does)'));
+    } else if (st.axis === 'style') {
+      const all = Styles.all();
+      part = all.length ? h('div', { class: 'row wrap' }, all.map(s => h('button', { class: 'chip' + (st.ids.includes(s.id) ? ' on' : ''), onclick: () => { st.ids.includes(s.id) ? st.ids.splice(st.ids.indexOf(s.id), 1) : st.ids.length < CMP_MAX && st.ids.push(s.id); draw(); } }, s.name)))
+        : h('div', { class: 'hint' }, 'No styles yet: save some in the Library first.');
+    } else if (st.axis === 'ck') {
+      part = h('div', { class: 'stack' }, h('div', { class: 'hint', style: { marginTop: 0 } }, 'LoRAs and embeddings stay: they only work with models of their own base.'), mvList('checkpoint'));
+    } else if (st.axis === 'cfg') part = numList(st.vals, 0.1, sp.minCfg, sp.maxCfg, [...new Set([sp.minCfg, 3, 5, 7].map(v => clamp(v, sp.minCfg, sp.maxCfg)))]);
+    else if (st.axis === 'steps') part = numList(st.vals, 1, sp.minSteps, sp.maxSteps, [...new Set([sp.minSteps, 20, 28, sp.maxSteps].map(v => clamp(v, sp.minSteps, sp.maxSteps)))]);
+    else if (st.axis === 'sampler') { if (!st.vals.length) st.vals.push(...sp.samplers.slice(0, 3)); part = h('div', { class: 'row wrap' }, sp.samplers.map(s => h('button', { class: 'chip' + (st.vals.includes(s) ? ' on' : ''), onclick: () => { st.vals.includes(s) ? st.vals.splice(st.vals.indexOf(s), 1) : st.vals.push(s); draw(); } }, s))); }
+    body.replaceChildren(
+      h('div', { class: 'label', style: { marginTop: 0 } }, 'What changes'),
+      h('div', { class: 'row wrap' }, CMP_AXES.map(([k, l]) => h('button', { class: 'chip' + (st.axis === k ? ' on' : ''), onclick: () => { st.axis = k; P.axis = k; saveSettings(); draw(); } }, l))),
+      part,
+      h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: P.same, onchange: e => { P.same = e.target.checked; saveSettings(); upd(); } }), 'Same seed for all (a fair comparison)'),
+      h('div', { class: 'hint' }, 'Everything else is Generate\'s setup: model, LoRAs, prompt, settings' + (f.src && sp.img2img ? ', Image source.' : '.')), info);
+    upd();
+  };
+  const go = h('button', { class: 'primary', onclick: e => busy(e.currentTarget, 'Sending…', async () => {
+    if (!TgApi.linked()) { m.close(); relaySheet(); return; }
+    try { const c = await cmpRun(plan()); m.close(); toast('Comparing: the results come in on Generate'); openCompare(c); } catch (er) { toast(er.message, 'err'); }
+  }) }, icon('zap', { cls: 'sm' }), 'Compare');
+  m = Modal.open({ title: 'Compare', body, foot: [h('button', { onclick: () => m.close() }, 'Cancel'), go] }); draw();
+}
+function openCompare(c) {
+  let m, j = 0; const body = h('div', { class: 'stack' });
+  const draw = () => {
+    if (!Data.compares.has(c.id)) return m.close();
+    const rows = cmpPics(c), n = Math.max(1, ...rows.map(x => x.items.length)), ids = rows.flatMap(x => x.items.map(i => i.picId).filter(Boolean));
+    const mode = SETTINGS.cmpView || 'pic'; j = Math.min(j, n - 1);
+    const verdict = (x) => {
+      const u = x.v.lora; if (!u) return null; const r = Data.loras.get(u);
+      if (c.inpaint) return h('div', { class: 'row', style: { gap: '4px' } }, ['good', 'bad'].map(k => h('button', { class: 'small' + (r?.inpaint === k ? ' on-' + k : ''), onclick: async () => { const rec = Loras.rec(u); rec.inpaint = rec.inpaint === k ? '' : k; await Loras.save(rec); draw(); } }, k === 'good' ? 'Inpaints well' : 'Badly')));
+      if (c.axis === 'w') { const w = Number(x.v.label); const inR = r && r.lo != null && w >= r.lo && w <= r.hi;
+        return h('button', { class: 'small' + (inR ? ' on-good' : ''), onclick: async () => { const rec = Loras.rec(u); if (rec.lo == null) { rec.lo = rec.hi = w; } else if (inR) { if (w === rec.lo && w === rec.hi) rec.lo = rec.hi = null; else if (w === rec.lo) rec.lo = Math.min(...c.variants.map(v => Number(v.label)).filter(v => v > w && v <= rec.hi)); else if (w === rec.hi) rec.hi = Math.max(...c.variants.map(v => Number(v.label)).filter(v => v < w && v >= rec.lo)); else toast('Inside the good range'); } else { rec.lo = Math.min(rec.lo, w); rec.hi = Math.max(rec.hi, w); } await Loras.save(rec); draw(); } }, inR ? 'Good weight' : 'Mark good'); }
+      return h('button', { class: 'small ghost', onclick: () => loraSheet(u) }, 'LoRA page');
+    };
+    const lab = x => h('div', { class: 'cmp-l' }, h('b', null, x.v.label), x.v.err ? h('span', { class: 'bad' }, x.v.err) : null);
+    body.replaceChildren(
+      h('div', { class: 'hint', style: { marginTop: 0 } }, [cmpAxisName(c.axis) + (c.what ? ' of ' + c.what : ''), c.inpaint ? 'inpaint test' : '', c.seed !== '' && c.seed != null ? 'seed ' + c.seed : 'random seeds', fmtAgo(c.at)].filter(Boolean).join(' · ') + (c.prompt ? ' — ' + c.prompt : '')),
+      h('div', { class: 'row' }, seg([['pic', 'Side by side'], ['var', 'By variant']], mode, v => { SETTINGS.cmpView = v; saveSettings(); draw(); }), h('span', { class: 'spacer' }),
+        mode === 'pic' && n > 1 ? h('div', { class: 'row', style: { gap: '2px' } }, ib('back', 'Previous picture', () => { j = (j - 1 + n) % n; draw(); }), h('span', { class: 'dim', style: { fontSize: '12px', minWidth: '34px', textAlign: 'center' } }, `${j + 1}/${n}`), ib('right', 'Next picture', () => { j = (j + 1) % n; draw(); })) : null),
+      mode === 'pic'
+        ? h('div', { class: 'cmp-grid' }, rows.map(x => h('div', { class: 'cmp-cell' }, cmpTile(x.items[j], ids, true), lab(x), verdict(x))))
+        : h('div', { class: 'stack' }, rows.map(x => h('div', { class: 'cmp-row' }, h('div', { class: 'row' }, lab(x), h('span', { class: 'spacer' }), verdict(x)), h('div', { class: 'cmp-strip' }, (x.items.length ? x.items : [null]).map(i => cmpTile(i, ids)))))),
+      h('div', { class: 'row wrap' },
+        c.axis === 'w' && c.variants[0]?.lora ? h('button', { class: 'small', onclick: () => loraSheet(c.variants[0].lora) }, icon('layers', { cls: 'sm' }), 'LoRA page') : null,
+        h('button', { class: 'small ghost', onclick: async () => { if (!await Modal.confirm('Delete this comparison? Its pictures stay in the Gallery.', { okLabel: 'Delete', danger: true })) return; for (const v of c.variants) if (v.runId) await Data.remove('runs', v.runId); await Data.remove('compares', c.id); App.redraw('gen', true); App.redraw('lib', true); m.close(); } }, icon('trash', { cls: 'sm' }), 'Delete the comparison')));
+  };
+  m = Modal.open({ title: 'Compare', wide: true, body, onClose: () => { clearInterval(t); } }); draw();
+  let sig = ''; const t = setInterval(() => { const s = cmpPics(c).map(x => x.items.map(i => (i.picId || '') + i.status + (Gen.live.get(i.gen)?.progress ?? '')).join()).join('|'); if (s !== sig) { sig = s; if (m.el.isConnected) draw(); } }, 1500);
+}
+function compareCard(c) {
+  const rows = cmpPics(c), all = rows.flatMap(x => x.items), done = all.filter(i => i.picId).length, wait = all.filter(i => !i.picId && !/failed|gone/.test(i.status)).length;
+  const ids = all.map(i => i.picId).filter(Boolean);
+  return h('div', { class: 'run cmp-card' },
+    h('button', { class: 'run-h', onclick: () => openCompare(c) }, h('span', { class: 'chev dim' }, icon('flask', { cls: 'sm' })),
+      h('span', { class: 'ti' }, h('b', null, 'Compare · ' + cmpAxisName(c.axis) + (c.what ? ' · ' + c.what : '') + (c.inpaint ? ' · inpaint' : '')), h('span', null, [fmtAgo(c.at), wait ? wait + ' coming' : plural(done, 'picture'), plural(c.variants.length, 'variant')].join(' · '))), icon('right', { cls: 'sm' })),
+    h('div', { class: 'run-b' }, h('div', { class: 'cmp-mini' }, rows.map(x => h('div', { class: 'cmp-cell' }, cmpTile(x.items[0], ids), h('div', { class: 'cmp-l' }, h('b', null, x.v.label)))))));
+}
 
 const PANES = { gen: GenPane, edit: EditPane, lib: LibPane, gal: GalPane };
 const App = {
