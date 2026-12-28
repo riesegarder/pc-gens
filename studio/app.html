@@ -530,7 +530,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.24.0: Tungsten tabs at the bottom, folding sections, buttons per generation, ">
+<meta name="publish-note" content="v0.25.0: noise brush and see-through masked area for inpainting">
 </head>
 <body>
 <div id="app">
@@ -553,7 +553,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.24.0';
+const APP_VERSION = '0.25.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -713,6 +713,7 @@ const TYPE_LABEL = { folder: 'folder', project: 'project', library: 'shared fold
 const ICONS = {
   brush: '<path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/>',
   droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5S5 13 5 15a7 7 0 0 0 7 7z"/>',
+  noise: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7.5 7.5h.01M12 7.5h.01M16.5 7.5h.01M9.8 12h.01M14.2 12h.01M7.5 16.5h.01M12 16.5h.01M16.5 16.5h.01" stroke-width="2.6"/>',
   smudge: '<path d="M18 11V6a2 2 0 0 0-4 0v1"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
   eraser: '<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>',
   bucket: '<path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z"/><path d="m5 2 5 5"/><path d="M2 13h15"/><path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z"/>',
@@ -6584,8 +6585,8 @@ function tagsSettings(n, v) {
   m = Modal.open({ title: 'Tag prompt settings', body });
 }
 const PAINT_MAX_SIDE = 4096, PAINT_MAX_LAYERS = 12, PAINT_UNDO_BYTES = 160e6, PAINT_UNDO_STEPS = 40;
-const PAINT_DEFAULTS = { size: 24, hard: 0.85, alpha: 1, fxStr: 0.5, penSize: true, penAlpha: false, penMin: 0.15, penTilt: true, color: '#e7e7e7', tol: 32, contig: true, all: false, selMode: 'new', recent: [] };
-const PAINT_TOOLS = [['brush', 'Brush', 'b'], ['eraser', 'Eraser', 'e'], ['blur', 'Blur', 'r'], ['smudge', 'Smudge', 's'], ['fill', 'Fill', 'g'], ['picker', 'Pick colour', 'i'], ['rect', 'Box select', 'm'],
+const PAINT_DEFAULTS = { size: 24, hard: 0.85, alpha: 1, fxStr: 0.5, noiseKind: 'scene', penSize: true, penAlpha: false, penMin: 0.15, penTilt: true, color: '#e7e7e7', tol: 32, contig: true, all: false, selMode: 'new', recent: [] };
+const PAINT_TOOLS = [['brush', 'Brush', 'b'], ['eraser', 'Eraser', 'e'], ['blur', 'Blur', 'r'], ['smudge', 'Smudge', 's'], ['noise', 'Noise', 'j'], ['fill', 'Fill', 'g'], ['picker', 'Pick colour', 'i'], ['rect', 'Box select', 'm'],
   ['lasso', 'Lasso', 'l'], ['poly', 'Polygon select', 'p'], ['wand', 'Magic wand', 'w'], ['move', 'Move & resize', 'v'], ['hand', 'Pan', 'h']];
 function mkCanvas(w, h) {
   const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
@@ -6663,6 +6664,69 @@ const PaintColor = {
     }
   },
 };
+function paintBoxBlur(a, b, ww, hh, kb) {
+  const pass = (src, dst, horiz) => {
+    const n = horiz ? ww : hh, m = horiz ? hh : ww;
+    for (let q = 0; q < m; q++) { let s0 = 0, s1 = 0, s2 = 0, s3 = 0, cnt = 0; const at = t => ((horiz ? q * ww + t : t * ww + q) * 4);
+      for (let t = 0; t < Math.min(n, kb); t++) { const i = at(t); s0 += src[i]; s1 += src[i + 1]; s2 += src[i + 2]; s3 += src[i + 3]; cnt++; }
+      for (let t = 0; t < n; t++) {
+        if (t + kb < n) { const i = at(t + kb); s0 += src[i]; s1 += src[i + 1]; s2 += src[i + 2]; s3 += src[i + 3]; cnt++; }
+        if (t - kb - 1 >= 0) { const i = at(t - kb - 1); s0 -= src[i]; s1 -= src[i + 1]; s2 -= src[i + 2]; s3 -= src[i + 3]; cnt--; }
+        const o = at(t); dst[o] = s0 / cnt; dst[o + 1] = s1 / cnt; dst[o + 2] = s2 / cnt; dst[o + 3] = s3 / cnt;
+      } }
+  };
+  pass(a, b, true); pass(b, a, false);
+}
+const MASK_FILLS = [['keep', 'As painted', 'The model follows the colours under the mask'], ['blur', 'Blur of the surroundings', 'Colours from around the mask, smooth'], ['noise', 'Scene-coloured noise', 'Colours from around the mask + grain'], ['plain', 'Plain noise', 'Random colours']];
+function paintHoleFill(src, mask) {
+  const W = src.width, H = src.height, sd = src.getContext('2d').getImageData(0, 0, W, H).data, md = mask.getContext('2d').getImageData(0, 0, W, H).data;
+  const L = []; { const c = new Float32Array(W * H * 3), w = new Float32Array(W * H);
+    for (let i = 0, j = 0; i < W * H; i++, j += 4) if (md[j + 3] <= 8 && sd[j + 3] > 0) { const a = sd[j + 3] / 255; w[i] = a; c[i * 3] = sd[j] * a; c[i * 3 + 1] = sd[j + 1] * a; c[i * 3 + 2] = sd[j + 2] * a; }
+    L.push({ W, H, c, w }); }
+  while (L[L.length - 1].W > 1 || L[L.length - 1].H > 1) {
+    const p = L[L.length - 1], nW = Math.max(1, Math.ceil(p.W / 2)), nH = Math.max(1, Math.ceil(p.H / 2)), c = new Float32Array(nW * nH * 3), w = new Float32Array(nW * nH);
+    for (let y = 0; y < p.H; y++) for (let x = 0; x < p.W; x++) { const i = y * p.W + x, k = (y >> 1) * nW + (x >> 1); w[k] += p.w[i]; c[k * 3] += p.c[i * 3]; c[k * 3 + 1] += p.c[i * 3 + 1]; c[k * 3 + 2] += p.c[i * 3 + 2]; }
+    L.push({ W: nW, H: nH, c, w });
+  }
+  const top = L[L.length - 1]; top.col = new Float32Array(3); for (let k = 0; k < 3; k++) top.col[k] = top.w[0] > 0 ? top.c[k] / top.w[0] : 128;
+  for (let li = L.length - 2; li >= 0; li--) {
+    const p = L[li], q = L[li + 1], col = new Float32Array(p.W * p.H * 3);
+    for (let y = 0; y < p.H; y++) for (let x = 0; x < p.W; x++) {
+      const i = y * p.W + x, wt = p.w[i];
+      if (wt >= 1) { col[i * 3] = p.c[i * 3] / wt; col[i * 3 + 1] = p.c[i * 3 + 1] / wt; col[i * 3 + 2] = p.c[i * 3 + 2] / wt; continue; }
+      const fx = Math.min(q.W - 1, Math.max(0, (x + 0.5) / 2 - 0.5)), fy = Math.min(q.H - 1, Math.max(0, (y + 0.5) / 2 - 0.5)), x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(q.W - 1, x0 + 1), y1 = Math.min(q.H - 1, y0 + 1), tx = fx - x0, ty = fy - y0;
+      for (let k = 0; k < 3; k++) {
+        const v = (q.col[(y0 * q.W + x0) * 3 + k] * (1 - tx) + q.col[(y0 * q.W + x1) * 3 + k] * tx) * (1 - ty) + (q.col[(y1 * q.W + x0) * 3 + k] * (1 - tx) + q.col[(y1 * q.W + x1) * 3 + k] * tx) * ty;
+        col[i * 3 + k] = p.c[i * 3 + k] + v * (1 - wt);
+      }
+    }
+    p.col = col; if (li + 1 < L.length - 1) q.col = null;
+  }
+  const out = mkCanvas(W, H), g = out.getContext('2d'), id = g.createImageData(W, H), a = id.data, col = L[0].col;
+  for (let i = 0, j = 0; i < W * H; i++, j += 4) { a[j] = col[i * 3]; a[j + 1] = col[i * 3 + 1]; a[j + 2] = col[i * 3 + 2]; a[j + 3] = 255; }
+  g.putImageData(id, 0, 0); return out;
+}
+function paintMaskFilled(src, mask, mode) {
+  const W = src.width, H = src.height, out = mkCanvas(W, H), go = out.getContext('2d'); go.drawImage(src, 0, 0);
+  if (!mode || mode === 'keep') return out;
+  let fill;
+  if (mode === 'plain') { fill = mkCanvas(W, H); const g = fill.getContext('2d'), id = g.createImageData(W, H), a = id.data; for (let i = 0; i < a.length; i += 4) { a[i] = Math.random() * 256; a[i + 1] = Math.random() * 256; a[i + 2] = Math.random() * 256; a[i + 3] = 255; } g.putImageData(id, 0, 0); }
+  else {
+    fill = paintHoleFill(src, mask);
+    if (mode === 'noise') { const g = fill.getContext('2d'), id = g.getImageData(0, 0, W, H), a = id.data, m = mask.getContext('2d').getImageData(0, 0, W, H).data;
+      for (let i = 0; i < a.length; i += 4) { if (!m[i + 3]) continue; const l = (Math.random() - 0.5) * 70; for (let k = 0; k < 3; k++) { const v = a[i + k] + l + (Math.random() - 0.5) * 90; a[i + k] = v < 0 ? 0 : v > 255 ? 255 : v; } a[i + 3] = 255; }
+      g.putImageData(id, 0, 0); }
+  }
+  const t = mkCanvas(W, H), gt = t.getContext('2d'); gt.drawImage(mask, 0, 0); gt.globalCompositeOperation = 'source-in'; gt.drawImage(fill, 0, 0);
+  go.drawImage(t, 0, 0); return out;
+}
+async function maskFilledBlob(picBlob, maskBlob, mode) {
+  if (!maskBlob || !mode || mode === 'keep') return picBlob;
+  const [pi, mi] = await Promise.all([createImageBitmap(picBlob), createImageBitmap(maskBlob)]);
+  const pc = mkCanvas(pi.width, pi.height); pc.getContext('2d').drawImage(pi, 0, 0);
+  const mc = mkCanvas(pi.width, pi.height); mc.getContext('2d').drawImage(mi, 0, 0, pi.width, pi.height);
+  return canvasBlob(paintMaskFilled(pc, mc, mode));
+}
 const Paint = {
   doc: null, tool: 'brush', prevTool: 'brush', undoStack: [], redoStack: [], float: null, poly: null, lasso: null, rsel: null, stroke: null, drag: null,
   hover: null, listeners: new Set(), view: { z: 1, x: 0, y: 0 }, cv: null, raf: 0, scr: [], restored: false, needFit: false,
@@ -6788,7 +6852,7 @@ const Paint = {
     this.tx(label, () => { this.touch(l, b.x, b.y, b.w, b.h); const lg = l.c.getContext('2d'); lg.save(); lg.globalAlpha = alpha; lg.drawImage(mask, 0, 0); lg.restore(); });
   },
   addRecent(c) { const o = this.opt(); if (o.recent[0] === c) return; o.recent = [c, ...o.recent.filter(x => x !== c)].slice(0, 8); saveSettings(); },
-  brushy(t = this.tool) { return t === 'brush' || t === 'eraser' || t === 'blur' || t === 'smudge'; },
+  brushy(t = this.tool) { return t === 'brush' || t === 'eraser' || t === 'blur' || t === 'smudge' || t === 'noise'; },
   dab(g, x, y, r, color, hard, tilt, edge) {
     if (tilt && tilt.t > 0.05) {
       g.save(); g.translate(x, y); g.rotate(tilt.az); g.scale(1 + tilt.t * 1.2, 1 - tilt.t * 0.25); this.dab(g, 0, 0, r, color, hard, null, edge); g.restore(); return;
@@ -6807,7 +6871,8 @@ const Paint = {
     return { p, t: clamp((deg - 12) / 48, 0, 1), az: Math.atan2(ty, tx) };
   },
   strokeStart(p, e) {
-    if (this.tool === 'blur' || this.tool === 'smudge') return this.fxStart(p, e);
+    if (this.tool === 'noise' && this.maskMode) { toast('The noise brush paints the picture: stop editing the mask first'); return; }
+    if (this.tool === 'blur' || this.tool === 'smudge' || this.tool === 'noise') return this.fxStart(p, e);
     const d = this.doc, o = this.opt(); const tmp = this.scratch(0); tmp.getContext('2d').clearRect(0, 0, d.w, d.h);
     const erase = this.tool === 'eraser', mk = !!this.maskMode;
     this.stroke = { l: this.target(), tmp, erase, mk, alpha: mk ? 1 : o.alpha, color: erase ? '#000000' : mk ? PAINT_MASK : o.color, hard: o.hard, size: o.size, last: null, carry: 0, box: [Infinity, Infinity, -Infinity, -Infinity],
@@ -6873,14 +6938,14 @@ const Paint = {
     const d = this.doc, o = this.opt(), l = this.target(), W = d.w, H = d.h;
     const img = l.c.getContext('2d').getImageData(0, 0, W, H);
     const sel = d.sel ? d.sel.getContext('2d').getImageData(0, 0, W, H).data : null;
-    this.stroke = { fx: this.tool, l, img, orig: new Uint8ClampedArray(img.data), sel, str: clamp(o.fxStr ?? 0.5, 0.05, 1), hard: o.hard, size: o.size, last: null, carry: 0, load: null, dirty: null, box: [Infinity, Infinity, -Infinity, -Infinity] };
+    this.stroke = { fx: this.tool, l, img, orig: new Uint8ClampedArray(img.data), sel, str: clamp(o.fxStr ?? 0.5, 0.05, 1), kind: o.noiseKind === 'plain' ? 'plain' : 'scene', hard: o.hard, size: o.size, last: null, carry: 0, load: null, dirty: null, box: [Infinity, Infinity, -Infinity, -Infinity] };
     this.fxTo(p, e);
   },
   fxTo(p, e) {
     const st = this.stroke;
     const pn = this.penOf(e), o = this.opt(), lo = clamp(o.penMin ?? 0.15, 0, 1);
     const pr = pn && o.penSize !== false ? lo + (1 - lo) * pn.p : 1;
-    const r = Math.max(1, st.size / 2 * pr), step = Math.max(1, r * (st.fx === 'blur' ? 0.25 : 0.12));
+    const r = Math.max(1, st.size / 2 * pr), step = Math.max(1, r * (st.fx === 'blur' || st.fx === 'noise' ? 0.25 : 0.12));
     if (!st.last) this.fxDab(st, p.x, p.y, r);
     else {
       const dx = p.x - st.last.x, dy = p.y - st.last.y, dist = Math.hypot(dx, dy);
@@ -6904,7 +6969,20 @@ const Paint = {
     const pm = (x0, y0, ww, hh) => { const o = new Float32Array(ww * hh * 4); for (let y = 0; y < hh; y++) for (let x = 0; x < ww; x++) { const i = ((y0 + y) * W + x0 + x) * 4, j = (y * ww + x) * 4, a = D[i + 3] / 255; o[j] = D[i] * a; o[j + 1] = D[i + 1] * a; o[j + 2] = D[i + 2] * a; o[j + 3] = D[i + 3]; } return o; };
     const put = (src) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = wt[y * w + x]; if (!k) continue; const j = (y * w + x) * 4, i = ((y1 + y) * W + x1 + x) * 4, a = src[j + 3]; D[i + 3] = a; if (a > 0.5) { D[i] = src[j] * 255 / a; D[i + 1] = src[j + 1] * 255 / a; D[i + 2] = src[j + 2] * 255 / a; } } };
     const cur = pm(x1, y1, w, h);
-    if (st.fx === 'blur') {
+    if (st.fx === 'noise') {
+      const f = st.str, plain = st.kind === 'plain';
+      let mean = null;
+      if (!plain) { const kb = Math.max(2, Math.round(r / 2)), mx1 = Math.max(0, x1 - kb * 2), my1 = Math.max(0, y1 - kb * 2), mx2 = Math.min(W, x2 + kb * 2), my2 = Math.min(H, y2 + kb * 2), ww = mx2 - mx1, hh = my2 - my1;
+        let a = pm(mx1, my1, ww, hh), b = new Float32Array(a.length); paintBoxBlur(a, b, ww, hh, kb); paintBoxBlur(a, b, ww, hh, kb); mean = { a, mx1, my1, ww }; }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const k = wt[y * w + x] * f; if (!k) continue; const j = (y * w + x) * 4; let R, G, B;
+        if (plain) { R = Math.random() * 255; G = Math.random() * 255; B = Math.random() * 255; }
+        else { const i = ((y1 - mean.my1 + y) * mean.ww + x1 - mean.mx1 + x) * 4, al = Math.max(1, mean.a[i + 3]) / 255, lum = (Math.random() - 0.5) * 70;
+          R = mean.a[i] / al + lum + (Math.random() - 0.5) * 90; G = mean.a[i + 1] / al + lum + (Math.random() - 0.5) * 90; B = mean.a[i + 2] / al + lum + (Math.random() - 0.5) * 90; }
+        R = R < 0 ? 0 : R > 255 ? 255 : R; G = G < 0 ? 0 : G > 255 ? 255 : G; B = B < 0 ? 0 : B > 255 ? 255 : B;
+        cur[j] += (R - cur[j]) * k; cur[j + 1] += (G - cur[j + 1]) * k; cur[j + 2] += (B - cur[j + 2]) * k; cur[j + 3] += (255 - cur[j + 3]) * k;
+      }
+    } else if (st.fx === 'blur') {
       const kb = Math.max(1, Math.round(r / 5)), mx1 = Math.max(0, x1 - kb * 2), my1 = Math.max(0, y1 - kb * 2), mx2 = Math.min(W, x2 + kb * 2), my2 = Math.min(H, y2 + kb * 2);
       const ww = mx2 - mx1, hh = my2 - my1; let a = pm(mx1, my1, ww, hh), b = new Float32Array(a.length);
       const pass = (src, dst, horiz) => {
@@ -6937,7 +7015,7 @@ const Paint = {
     const after = g.getImageData(x1, y1, w, h), before = new ImageData(w, h);
     for (let y = 0; y < h; y++) before.data.set(st.orig.subarray(((y1 + y) * st.img.width + x1) * 4, ((y1 + y) * st.img.width + x2) * 4), y * w * 4);
     g.putImageData(before, x1, y1);
-    this.tx(st.fx === 'blur' ? 'Blur' : 'Smudge', () => { this.touch(st.l, x1, y1, w, h); g.putImageData(after, x1, y1); });
+    this.tx(st.fx === 'blur' ? 'Blur' : st.fx === 'noise' ? 'Noise' : 'Smudge', () => { this.touch(st.l, x1, y1, w, h); g.putImageData(after, x1, y1); });
   },
   fillAt(p) {
     const d = this.doc, o = this.opt(); const x = Math.floor(p.x), y = Math.floor(p.y);
@@ -7099,6 +7177,14 @@ const Paint = {
   },
   tint(c, color) { const o = cloneCanvas(c); const g = o.getContext('2d'); g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, o.width, o.height); return o; },
   setMask(c, label) { const d = this.doc; this.commitFloat(); this.tx(label, () => { d.mask.c = c; d.mask.vis = true; d.mask.ver++; }); },
+  fillMask(mode) {
+    const d = this.doc; if (!this.maskHas()) return toast('Paint the inpaint mask first: the fill goes where it is');
+    this.commitFloat(); const done = paintMaskFilled(this.flatten(), d.mask.c, mode);
+    const t = mkCanvas(d.w, d.h), g = t.getContext('2d'); g.drawImage(d.mask.c, 0, 0); g.globalCompositeOperation = 'source-in'; g.drawImage(done, 0, 0);
+    const name = (MASK_FILLS.find(x => x[0] === mode) || [0, 'Fill'])[1];
+    this.tx('Fill the mask', () => { const l = this.mkLayer(name, t); d.layers.splice(d.active + 1, 0, l); d.active += 1; });
+    toast(name + ' is a new layer: hide or delete it to get the painted picture back');
+  },
   clearMask() { const d = this.doc; if (!this.maskHas()) return toast('The mask is already empty'); this.setMask(mkCanvas(d.w, d.h), 'Clear mask'); },
   invertMask() {
     const d = this.doc; const c = mkCanvas(d.w, d.h); const g = c.getContext('2d'); g.fillStyle = PAINT_MASK; g.fillRect(0, 0, d.w, d.h);
@@ -7541,6 +7627,9 @@ function paintKeysSheet() {
     rows.map(([k, d]) => h('div', { class: 'pt-krow' }, h('span', { class: 'pt-kk' }, k.split(/(\s+[+/]\s+|,\s*)/).map(x => /^\s+[+/]\s+$|^,\s*$/.test(x) ? h('span', { class: 'dim' }, x) : h('kbd', null, x))), h('span', null, d))))));
   Modal.open({ title: 'Keyboard shortcuts', body });
 }
+function paintFillMenu() {
+  Modal.menu('Fill the masked area with', MASK_FILLS.slice(1).map(([k, label, meta]) => ({ icon: k === 'blur' ? 'droplet' : 'noise', label, meta, onClick: () => Paint.fillMask(k) })));
+}
 function paintMaskMenu() {
   const d = Paint.doc; if (!d) return; const has = Paint.maskHas();
   Modal.menu('Inpaint mask', [
@@ -7554,6 +7643,9 @@ function paintMaskMenu() {
     has && { icon: 'sparkle', label: 'Soften the edge (6 px)', onClick: () => Paint.featherMask(6) },
     { icon: 'retry', label: 'Invert (mask everything else)', onClick: () => Paint.invertMask() },
     has && { icon: 'trash', label: 'Clear the mask', danger: true, onClick: () => Paint.clearMask() },
+    has && { sep: true },
+    has && { icon: 'noise', label: 'Fill the masked area with…', meta: 'blur / noise, as a new layer', onClick: () => paintFillMenu() },
+    has && { icon: 'send', label: 'When sent to Tungsten: ' + tgFillName(SETTINGS.tgSrcFill), meta: 'what the masked area becomes in the copy sent', onClick: () => Modal.menu('Masked area when sent', MASK_FILLS.map(([k, label, meta]) => ({ icon: (SETTINGS.tgSrcFill || 'keep') === k ? 'check' : 'dot', label, meta, onClick: () => { SETTINGS.tgSrcFill = k; const f = TgForm.get(); if (f.src?.maskId) { f.src.fill = k; TgForm.save(); } saveSettings(); toast('Masked area when sent: ' + label); } }))) },
     { sep: true },
     has && { icon: 'copy', label: 'Copy picture + mask (for Tungsten)', onClick: () => paintCopy(null, true) },
     { icon: 'copy', label: 'Copy the picture only', onClick: () => paintCopy(null, false) }]);
@@ -7598,7 +7690,8 @@ const TabLink = {
     if (tgLight()) { try { const mk = await tgSourceFromEditor(); toast('Picture' + (mk ? ' + mask' : '') + ' is the generator\'s Image source'); TgApp.redraw('gen'); tgOpenTab('gen'); } catch (e) { toast(e.message, 'err'); } return; }
     if (!this.ensure()) return;
     Paint.commitFloat();
-    const blob = await canvasBlob(Paint.flatten()); const mask = Paint.maskHas() ? await canvasBlob(d.mask.c) : null;
+    const mask = Paint.maskHas() ? await canvasBlob(d.mask.c) : null, fill = mask ? SETTINGS.tgSrcFill || 'keep' : 'keep';
+    const blob = await canvasBlob(fill !== 'keep' ? paintMaskFilled(Paint.flatten(), d.mask.c, fill) : Paint.flatten());
     this.pending = { type: 'image', id: uid('tl_'), blob, mask, name: d.name };
     if (!this.post(this.pending)) return toast('The Tungsten tab is not linked: try again', 'err');
     clearTimeout(this._t);
@@ -7911,7 +8004,7 @@ SCREENS.tgstyle = {
     requestAnimationFrame(() => goTo(v.pi, false));
   },
 };
-const PAINT_ICON = { brush: 'brush', eraser: 'eraser', blur: 'droplet', smudge: 'smudge', fill: 'bucket', picker: 'pipette', rect: 'rectsel', lasso: 'lasso', poly: 'polysel', wand: 'wand', move: 'drag', hand: 'hand' };
+const PAINT_ICON = { brush: 'brush', eraser: 'eraser', blur: 'droplet', smudge: 'smudge', noise: 'noise', fill: 'bucket', picker: 'pipette', rect: 'rectsel', lasso: 'lasso', poly: 'polysel', wand: 'wand', move: 'drag', hand: 'hand' };
 const TG_RELAY_URL = 'https://tungsten.run/robots.txt';
 const tgLight = () => SETTINGS.tgTab !== 'full';
 const TG_EXPIRE_DAYS = 14;
@@ -8076,8 +8169,10 @@ const TgGen = {
     if (sp.neg) data.negative_prompt = neg; if (sp.clip) data.clip_skip = num(f.clip_skip); const sd = num(f.seed); if (sd != null && !isNaN(sd)) data.seed = sd;
     if (f.src && sp.img2img) {
       const pic = await Blobs.get(f.src.blobId); if (!pic?.blob) throw new Error('The Image source picture is gone: pick it again');
-      const i2i = { image_uuid: await TgApi.upload(pic.blob, f.src.blobId), denoise: Number(f.src.denoise ?? 0.6) };
-      if (f.src.maskId) { const mk = await Blobs.get(f.src.maskId); if (mk?.blob) i2i.mask_uuid = await TgApi.upload(mk.blob, f.src.maskId); }
+      const mk = f.src.maskId ? await Blobs.get(f.src.maskId) : null, fill = mk?.blob && f.src.fill && f.src.fill !== 'keep' ? f.src.fill : null;
+      const up = fill ? await maskFilledBlob(pic.blob, mk.blob, fill) : pic.blob;
+      const i2i = { image_uuid: await TgApi.upload(up, f.src.blobId + (fill ? ':' + fill : '')), denoise: Number(f.src.denoise ?? 0.6) };
+      if (mk?.blob) i2i.mask_uuid = await TgApi.upload(mk.blob, f.src.maskId);
       data.img2img = i2i; if (f.src.w) { data.width = f.src.w; data.height = f.src.h; }
     }
     const res = await TgApi.post('/generations', { type, data }, { fp: true, ms: 60000 });
@@ -8186,7 +8281,7 @@ async function tgSetSource(blob, mask, name) {
   const f = TgForm.get(); const bid = uid('tgs_'); const { w, h: hh } = await makeThumb(blob, 64).then(t => ({ w: t.w, h: t.h }));
   await Blobs.put(bid, blob, (await makeThumb(blob, 256)).thumb); let mid = null;
   if (mask) { mid = uid('tgm_'); await Blobs.put(mid, mask, null); }
-  const old = f.src; f.src = { blobId: bid, maskId: mid, denoise: old?.denoise ?? (mask ? 1 : 0.6), w, h: hh, name: name || '' }; await saveSettings();
+  const old = f.src; f.src = { blobId: bid, maskId: mid, denoise: old?.denoise ?? (mask ? 1 : 0.6), fill: SETTINGS.tgSrcFill || 'keep', w, h: hh, name: name || '' }; await saveSettings();
   if (old) Blobs.gc([old.blobId, old.maskId].filter(Boolean)).catch(() => { });
 }
 async function tgSourceFromEditor() {
@@ -8383,10 +8478,11 @@ TG_PANES.gen = {
       } }), soft);
     const srcThumb = () => { const im = h('img', { alt: '', class: 'tgg-src' }); setImgSrc(im, f.src.blobId, 'thumb'); return im; };
     tgFill(B.src, () => !sp.img2img ? null : tgSec('src', 'Image source', { re, badge: f.src ? (f.src.maskId ? 'inpaint' : 'img2img') : null,
-      preview: () => f.src ? h('div', { class: 'row', style: { gap: '10px', alignItems: 'center' } }, srcThumb(), h('span', { class: 'dim' }, (f.src.maskId ? 'With mask · ' : '') + 'denoise ', h('b', { class: 'tgs-wv' }, String(f.src.denoise)))) : h('span', { class: 'dim' }, 'None (text to image)'),
+      preview: () => f.src ? h('div', { class: 'row', style: { gap: '10px', alignItems: 'center' } }, srcThumb(), h('div', { class: 'col', style: { gap: '2px' } }, h('span', { class: 'dim' }, (f.src.maskId ? 'With mask · ' : '') + 'denoise ', h('b', { class: 'tgs-wv' }, String(f.src.denoise))), f.src.maskId ? h('span', { class: 'dim', style: { fontSize: '12px' } }, 'Masked area: ' + tgFillName(f.src.fill)) : null)) : h('span', { class: 'dim' }, 'None (text to image)'),
       body: () => [f.src ? ib('x', 'Remove the Image source', async () => { const o = f.src; f.src = null; await saveSettings(); Blobs.gc([o.blobId, o.maskId].filter(Boolean)).catch(() => { }); re(); }) : null,
         f.src ? h('div', { class: 'row', style: { gap: '10px', alignItems: 'center' } }, srcThumb(),
           h('div', { class: 'col grow', style: { gap: '6px' } }, h('span', { class: 'dim' }, (f.src.name || 'Picture') + (f.src.maskId ? ' · with inpaint mask' : '') + ` · ${f.src.w}×${f.src.h}`),
+            f.src.maskId ? tgFillPick(f, re) : null,
             (() => { const r = h('input', { type: 'range', min: 0.05, max: 1, step: 0.05, value: f.src.denoise }); const l = h('span', { class: 'dim' }, 'Denoise ' + f.src.denoise); r.oninput = () => { f.src.denoise = Number(r.value); l.textContent = 'Denoise ' + r.value; sv(); }; return h('div', { class: 'col', style: { gap: '2px' } }, l, r); })()))
           : h('div', { class: 'row wrap', style: { gap: '8px' } },
             h('button', { onclick: async () => { try { const mk = await tgSourceFromEditor(); toast('Editor picture' + (mk ? ' + mask' : '') + ' is the Image source'); re(); } catch (e) { toast(e.message, 'err'); } } }, icon('brush', { cls: 'sm' }), 'From the editor'),
@@ -8420,6 +8516,21 @@ TG_PANES.gen = {
     });
   },
 };
+const tgFillName = k => (MASK_FILLS.find(x => x[0] === (k || 'keep')) || MASK_FILLS[0])[1];
+function tgFillPick(f, re) {
+  const sel = h('select', { 'aria-label': 'Masked area', onchange: () => { f.src.fill = SETTINGS.tgSrcFill = sel.value; TgForm.save(); saveSettings(); re(); } }, MASK_FILLS.map(([k, label]) => h('option', { value: k, selected: (f.src.fill || 'keep') === k }, label)));
+  const k = f.src.fill || 'keep';
+  return h('div', { class: 'col', style: { gap: '4px' } }, h('span', { class: 'dim', style: { fontSize: '12px' } }, 'Masked area'), h('div', { class: 'row', style: { gap: '6px' } }, sel,
+    k !== 'keep' ? h('button', { class: 'small', onclick: () => tgFillPreview(f) }, icon('eye', { cls: 'sm' }), 'Preview') : null),
+    h('span', { class: 'hint', style: { margin: 0 } }, k === 'keep' ? 'The model follows the colours you painted there (good for blob sketches).' : 'Filled only in the copy that is sent: the model decides freely what goes there, inside the mask\'s shape. Use a high denoise.'));
+}
+async function tgFillPreview(f) {
+  try { const [pic, mk] = await Promise.all([Blobs.get(f.src.blobId), Blobs.get(f.src.maskId)]); if (!pic?.blob || !mk?.blob) throw new Error('The Image source picture is gone');
+    const b = await maskFilledBlob(pic.blob, mk.blob, f.src.fill); const url = URL.createObjectURL(b);
+    const m = Modal.open({ title: 'What Tungsten gets', wide: true, onClose: () => URL.revokeObjectURL(url), body: h('div', { class: 'col', style: { gap: '8px' } }, h('img', { alt: '', src: url, style: { width: '100%', borderRadius: '10px' } }), h('div', { class: 'hint', style: { margin: 0 } }, tgFillName(f.src.fill) + ' in the masked area. Each Generate makes fresh noise.')) });
+    return m;
+  } catch (e) { toast(e.message, 'err'); }
+}
 function tgwGroups(list) {
   const m = new Map();
   for (const im of list) { const id = im.generation?.uuid || im.generation_uuid || im.uuid; let g = m.get(id); if (!g) { g = { id, items: [], gen: im.generation || {} }; m.set(id, g); } g.items.push(im); }
@@ -8620,7 +8731,7 @@ SCREENS.tungsten = {
     const acts = h('div', { class: 'tgh-acts' },
       act('sparkle', 'Generate', 'Studio\'s own Tungsten generator', () => tgOpenTab('gen')),
       act('gallery', 'Workspace & Library', 'Archive before the 14 days run out', () => tgOpenTab('ws')),
-      act('send', 'Send picture', d ? (Paint.maskHas() ? 'Editor picture + mask → Image Source' : 'Editor picture → Image Source') : 'Open a picture in the editor first', d ? tgNeed(() => TabLink.send()) : () => UI.go({ screen: 'paint' })),
+      act('send', 'Send picture', d ? (Paint.maskHas() ? 'Editor picture + mask → Image source (' + tgFillName(SETTINGS.tgSrcFill).toLowerCase() + ')' : 'Editor picture → Image source') : 'Open a picture in the editor first', d ? tgNeed(() => TabLink.send()) : () => UI.go({ screen: 'paint' })),
       act('palette', 'Plug in a style', TgStyles.all().length ? TgStyles.all().length + ' saved' : 'None saved yet', () => tgStyleMenu()),
       act('download', 'Save as a style', 'What is set on Tungsten now', tgNeed(() => tgSaveFlow())),
       act('gallery', 'Styles gallery', 'Pictures, tags, weights', () => UI.go({ screen: 'tgstyles' })),
@@ -8650,7 +8761,7 @@ SCREENS.paint = {
       d && { sep: true },
       d && { icon: 'copy', label: 'Copy the picture only', onClick: () => paintCopy(null, false) },
       d && Paint.maskHas() && { icon: 'copy', label: 'Copy picture + mask (for Tungsten)', onClick: () => paintCopy(null, true) },
-      d && { icon: 'send', label: Paint.maskHas() ? 'Send picture + mask to the Tungsten tab' : 'Send to the Tungsten tab', onClick: () => TabLink.send().catch(e => toast(e.message, 'err')) },
+      d && { icon: 'send', label: (Paint.maskHas() ? 'Picture + mask' : 'Picture') + (tgLight() ? ' → Tungsten generator (Image source)' : ' → the Tungsten tab'), meta: Paint.maskHas() ? 'Masked area: ' + tgFillName(SETTINGS.tgSrcFill) : '', onClick: () => TabLink.send().catch(e => toast(e.message, 'err')) },
       { icon: 'open', label: TabLink.alive() ? 'Go to the linked Tungsten tab' : 'Link / open the Tungsten tab', onClick: () => TabLink.ensure() },
       { icon: 'palette', label: 'Plug in a Tungsten style…', onClick: tgStyleMenu },
       d && { icon: 'mask', label: 'Inpaint mask…', onClick: paintMaskMenu },
@@ -8725,6 +8836,7 @@ SCREENS.paint = {
         else if (t === 'blur' || t === 'smudge') opts.append(rng('Size', 1, 300, 1, o.size, v => v + 'px', optSet('size'), true), rng('Strength', 0.05, 1, 0.05, o.fxStr ?? 0.5, v => Math.round(v * 100) + '%', optSet('fxStr'), true), rng('Hardness', 0, 1, 0.05, o.hard, v => Math.round(v * 100) + '%', optSet('hard'), true));
         else if (t === 'fill') opts.append(rng('Tolerance', 0, 255, 1, o.tol, v => String(v), optSet('tol')), toggle('Connected', 'contig'), note('Fills the mask where the picture has this colour'));
         else if (t === 'move') { if (Paint.float) opts.append(h('button', { class: 'small', onclick: () => Paint.cancelFloat() }, 'Cancel'), h('button', { class: 'small primary', onclick: () => Paint.commitFloat() }, icon('check', { cls: 'sm' }), 'Done')); else opts.append(note('Drag to move the mask')); }
+        else if (t === 'noise') opts.append(note('The noise brush paints the picture: stop editing the mask to use it'), Paint.maskHas() ? h('button', { class: 'small', onclick: () => paintFillMenu() }, icon('noise', { cls: 'sm' }), 'Fill the mask…') : null);
         else if (!d.sel) opts.append(note(t === 'wand' || t === 'rect' || t === 'lasso' || t === 'poly' ? 'Select an area, then Add to mask' : 'Brush paints the mask, eraser removes it'));
         if (t === 'wand' || t === 'rect' || t === 'lasso' || t === 'poly') opts.append(modeSeg());
         return;
@@ -8733,6 +8845,9 @@ SCREENS.paint = {
       if (t === 'brush' || t === 'eraser') opts.append(t === 'brush' ? colorPick() : null,
         rng('Size', 1, 300, 1, o.size, v => v + 'px', optSet('size'), true), rng('Opacity', 0.05, 1, 0.05, o.alpha, v => Math.round(v * 100) + '%', optSet('alpha'), true),
         rng('Hardness', 0, 1, 0.05, o.hard, v => Math.round(v * 100) + '%', optSet('hard'), true), ...[penBtn()].filter(Boolean));
+      else if (t === 'noise') opts.append(seg([['scene', 'Scene colours'], ['plain', 'Plain']], o.noiseKind === 'plain' ? 'plain' : 'scene', v => { o.noiseKind = v; saveSettings(); drawOpts(); }),
+        rng('Size', 1, 300, 1, o.size, v => v + 'px', optSet('size'), true), rng('Strength', 0.05, 1, 0.05, o.fxStr ?? 0.5, v => Math.round(v * 100) + '%', optSet('fxStr'), true), rng('Hardness', 0, 1, 0.05, o.hard, v => Math.round(v * 100) + '%', optSet('hard'), true),
+        note('Paint over what the model should invent freely when it redraws (inpaint / img2img)'));
       else if (t === 'blur' || t === 'smudge') opts.append(rng('Size', 1, 300, 1, o.size, v => v + 'px', optSet('size'), true), rng('Strength', 0.05, 1, 0.05, o.fxStr ?? 0.5, v => Math.round(v * 100) + '%', optSet('fxStr'), true), rng('Hardness', 0, 1, 0.05, o.hard, v => Math.round(v * 100) + '%', optSet('hard'), true));
       else if (t === 'fill') opts.append(colorPick(), rng('Tolerance', 0, 255, 1, o.tol, v => String(v), optSet('tol')), rng('Opacity', 0.05, 1, 0.05, o.alpha, v => Math.round(v * 100) + '%', optSet('alpha')), toggle('Connected', 'contig'), toggle('All layers', 'all'));
       else if (t === 'wand') opts.append(modeSeg(), rng('Tolerance', 0, 255, 1, o.tol, v => String(v), optSet('tol')), toggle('Connected', 'contig'), toggle('All layers', 'all'));
@@ -9563,7 +9678,7 @@ defTool({ name: 'poser.status', toolset: 'image', category: 'read', summary: 'Th
     if (back) UI.go(back);
     return { summary: `${text}\nSaved poses: ${saved.map(p => p.name).join(', ') || 'none'}.\nPresets: ${POSE_PRESETS.map(p => p[0]).join(', ')}.${seen}` };
   } });
-defTool({ name: 'editor.edit', brief: 'More image editor actions: undo / redo, crop, selection grow / shrink / feather / invert / delete / fill, mask grow / shrink / feather, move / scale / rotate / flip, magic wand, paint bucket, pick a colour, download, close.', toolset: 'image', category: 'write', summary: 'More image editor actions. action = undo | redo | crop (to the selection, or rect=[x,y,w,h]) | grow_selection / shrink_selection / feather_selection (px) | invert_selection | delete_selection (clears it on the active layer) | fill_selection (color) | mask_to_selection | grow_mask / shrink_mask / feather_mask (px) | show_mask / hide_mask | transform (moves / resizes / turns the active layer, or what is selected on it: dx, dy px, scale 0.05-10, rotate degrees, flip=true; on="mask" for the mask) | wand (selects similar colour at x, y: tolerance 0-255, contiguous, all_layers, mode new/add/subtract/intersect) | bucket (fills similar colour at x, y with color, tolerance) | pick_color (the colour at x, y) | download (saves a PNG to the device; with_mask=true = picture + mask for Tungsten) | close (discard=true if it has unsaved edits). units="%" for x, y, dx, dy, rect.',
+defTool({ name: 'editor.edit', brief: 'More image editor actions: undo / redo, crop, selection grow / shrink / feather / invert / delete / fill, mask grow / shrink / feather / fill with noise, move / scale / rotate / flip, magic wand, paint bucket, pick a colour, download, close.', toolset: 'image', category: 'write', summary: 'More image editor actions. action = undo | redo | crop (to the selection, or rect=[x,y,w,h]) | grow_selection / shrink_selection / feather_selection (px) | invert_selection | delete_selection (clears it on the active layer) | fill_selection (color) | mask_to_selection | grow_mask / shrink_mask / feather_mask (px) | fill_mask (mode = blur | noise | plain: the masked area filled from its surroundings, with grain, or random colours, as a new layer; so an inpaint has no colours to follow there) | show_mask / hide_mask | transform (moves / resizes / turns the active layer, or what is selected on it: dx, dy px, scale 0.05-10, rotate degrees, flip=true; on="mask" for the mask) | wand (selects similar colour at x, y: tolerance 0-255, contiguous, all_layers, mode new/add/subtract/intersect) | bucket (fills similar colour at x, y with color, tolerance) | pick_color (the colour at x, y) | download (saves a PNG to the device; with_mask=true = picture + mask for Tungsten) | close (discard=true if it has unsaved edits). units="%" for x, y, dx, dy, rect.',
   args: [{ n: 'action', t: 'string', req: true }, { n: 'px', t: 'number' }, { n: 'x', t: 'number' }, { n: 'y', t: 'number' }, { n: 'rect', t: 'json' }, { n: 'color', t: 'string' }, { n: 'tolerance', t: 'number' }, { n: 'contiguous', t: 'boolean' }, { n: 'all_layers', t: 'boolean' }, { n: 'mode', t: 'string' },
     { n: 'dx', t: 'number' }, { n: 'dy', t: 'number' }, { n: 'scale', t: 'number' }, { n: 'rotate', t: 'number' }, { n: 'flip', t: 'boolean' }, { n: 'on', t: 'string' }, { n: 'units', t: 'string' }, { n: 'with_mask', t: 'boolean' }, { n: 'discard', t: 'boolean' }],
   describe: a => a.action + (a.x != null ? ` ${a.x},${a.y}` : '') + (a.px ? ' ' + a.px + 'px' : ''),
@@ -9597,6 +9712,7 @@ defTool({ name: 'editor.edit', brief: 'More image editor actions: undo / redo, c
       case 'grow_mask': needMask(); Paint.growMask(px()); break;
       case 'shrink_mask': needMask(); Paint.growMask(-px()); break;
       case 'feather_mask': needMask(); Paint.featherMask(px()); break;
+      case 'fill_mask': { needMask(); const mode = String(a.mode || 'noise').toLowerCase(); if (!['blur', 'noise', 'plain'].includes(mode)) throw new Error('mode = blur, noise or plain.'); Paint.fillMask(mode); break; }
       case 'show_mask': case 'hide_mask': if (d.mask && d.mask.vis !== (act === 'show_mask')) Paint.toggleMaskVis(); break;
       case 'transform': case 'move': {
         if (a.dx == null && a.dy == null && a.scale == null && a.rotate == null && !a.flip) throw new Error('Give dx, dy, scale, rotate or flip.');
@@ -9844,13 +9960,13 @@ function edSmooth(pts) {
   }
   out.push(pts[pts.length - 1]); return out;
 }
-defTool({ name: 'editor.paint', brief: "Paint on the image editor's picture: freehand strokes and shapes (line, rect, ellipse, polygon, dot; filled or not) with the brush, eraser, blur or smudge, on a layer, a new layer or the inpaint mask.", toolset: 'image', category: 'write', summary: 'Paint on the picture in the image editor with its own brushes: tool = brush | eraser | blur | smudge. strokes = JSON list; each item is a freehand stroke (a list of points [x, y] or [x, y, pressure 0..1], drawn as a smooth curve), or a shape: {"line":[x1,y1,x2,y2]}, {"rect":[x,y,w,h]}, {"ellipse":[cx,cy,rx,ry]}, {"polygon":[[x,y],...]}, {"dot":[x,y]}; shapes take "fill": true (brush / eraser) and their own "color", "size", "opacity". Coordinates in pixels (editor.status gives the size) or units="%" (0-100 of width / height). on = the active layer (default) | a layer name / number | "mask" (paints the inpaint mask: eraser takes it away) | "new" (a new layer, name = its name). color #hex, size px, opacity / hardness / strength 0..100. Stays inside the selection if there is one. The whole call is one undo step. Use editor.look with grid=true first to find where things are.',
+defTool({ name: 'editor.paint', brief: "Paint on the image editor's picture: freehand strokes and shapes (line, rect, ellipse, polygon, dot; filled or not) with the brush, eraser, blur, smudge or noise (strength = how much), on a layer, a new layer or the inpaint mask.", toolset: 'image', category: 'write', summary: 'Paint on the picture in the image editor with its own brushes: tool = brush | eraser | blur | smudge. strokes = JSON list; each item is a freehand stroke (a list of points [x, y] or [x, y, pressure 0..1], drawn as a smooth curve), or a shape: {"line":[x1,y1,x2,y2]}, {"rect":[x,y,w,h]}, {"ellipse":[cx,cy,rx,ry]}, {"polygon":[[x,y],...]}, {"dot":[x,y]}; shapes take "fill": true (brush / eraser) and their own "color", "size", "opacity". Coordinates in pixels (editor.status gives the size) or units="%" (0-100 of width / height). on = the active layer (default) | a layer name / number | "mask" (paints the inpaint mask: eraser takes it away) | "new" (a new layer, name = its name). color #hex, size px, opacity / hardness / strength 0..100. Stays inside the selection if there is one. The whole call is one undo step. Use editor.look with grid=true first to find where things are.',
   args: [{ n: 'strokes', t: 'json', req: true }, { n: 'tool', t: 'string' }, { n: 'color', t: 'string' }, { n: 'size', t: 'number' }, { n: 'opacity', t: 'number' }, { n: 'hardness', t: 'number' }, { n: 'strength', t: 'number' }, { n: 'on', t: 'string' }, { n: 'name', t: 'string' }, { n: 'units', t: 'string' }],
   describe: a => [a.tool || 'brush', a.color, a.size && a.size + 'px', a.on && 'on ' + a.on].filter(Boolean).join(' '),
   async run(a) {
     const d = await edDoc(); if (Paint.adj) throw new Error('The user has the Adjust colours panel open: they apply or cancel it first.');
     if (Paint.stroke) throw new Error('The user is drawing right now: try again in a moment.');
-    const tool = String(a.tool || 'brush').toLowerCase(); if (!Paint.brushy(tool)) throw new Error('tool = brush, eraser, blur or smudge.');
+    const tool = String(a.tool || 'brush').toLowerCase(); if (!Paint.brushy(tool)) throw new Error('tool = brush, eraser, blur, smudge or noise.');
     const units = /%|percent/i.test(a.units || '') ? '%' : 'px';
     const shapes = edShapes(a.strokes, units);
     let color = null; if (a.color) { color = String(a.color).trim(); if (/^#?[0-9a-f]{3}$/i.test(color)) color = '#' + color.replace('#', '').split('').map(c => c + c).join(''); if (!/^#?[0-9a-f]{6}$/i.test(color)) throw new Error('color = #rrggbb'); if (color[0] !== '#') color = '#' + color; color = color.toLowerCase(); }
