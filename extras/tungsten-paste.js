@@ -1,5 +1,21 @@
 (() => {
-  const V = 15;
+  const V = 16;
+  const LIGHT = document.contentType === 'text/plain' || /\/robots\.txt$/.test(location.pathname);
+  const API = 'https://api.tungsten.run/v1', FPK = '__tgFp';
+  try { const o0 = XMLHttpRequest.prototype.setRequestHeader; if (!o0.__tg) { const w = function (k, v) { if (/^x-fingerprint$/i.test(k) && v) { try { localStorage.setItem(FPK, String(v)); } catch (e) { } } return o0.apply(this, arguments); }; w.__tg = 1; XMLHttpRequest.prototype.setRequestHeader = w; } } catch (e) { }
+  let relayN = 0, relayLast = '';
+  const api = async m => {
+    const u = new URL(API + String(m.path || '/'));
+    for (const [k, v] of Object.entries(m.params || {})) if (v != null && v !== '') (Array.isArray(v) ? v : [v]).forEach(x => u.searchParams.append(k, String(x)));
+    const o = { method: m.method || 'GET', credentials: 'include', headers: {} };
+    if (m.upload && m.upload.blob instanceof Blob) { const fd = new FormData(); fd.append('file', new File([m.upload.blob], m.upload.name || 'image.png', { type: m.upload.blob.type || 'image/png' })); o.body = fd; }
+    else if (m.body !== undefined) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(m.body); }
+    if (m.fp) { let fp = null; try { fp = localStorage.getItem(FPK); } catch (e) { } if (fp) o.headers['x-fingerprint'] = fp; }
+    const r = await fetch(u.href, o); const txt = await r.text(); let data = null; try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt.slice(0, 2000); }
+    const headers = {}; for (const k of ['x-next-cursor', 'x-next-page', 'x-total', 'x-total-pages', 'x-page']) { const v = r.headers.get(k); if (v != null) headers[k] = v; }
+    relayN++; relayLast = (o.method + ' ' + m.path).slice(0, 60) + ' → ' + r.status; if (LIGHT) drawRelay();
+    return { ok: r.ok, status: r.status, data, headers };
+  };
   if (window.__tgPaste) { if (window.__tgPaste.dataset.v === String(V)) { window.__tgPaste.style.display = ''; return; } window.__tgPaste.style.display = 'none'; }
   const LIMIT = 2 * 1024 * 1024 - 20000;
   const say = (t, bad, warn) => {
@@ -345,6 +361,10 @@
     studio = e.source; studioOrigin = e.origin; grabTop(e.source); toS.style.display = '';
     const m = e.data;
     if (m.type === 'answer') { const w = asked.get(m.id); if (w) w(m); return; }
+    if (LIGHT) drawRelay();
+    if (m.type === 'api') { try { toStudioPost({ type: 'prompt', id: m.id, ...(await api(m)) }); } catch (er) { toStudioPost({ type: 'prompt', id: m.id, error: 'could not reach Tungsten (' + (er && er.message || er) + ')' }); } return; }
+    if (m.type === 'fetchBlob') { try { const b = await picBlob(m.url); relayN++; if (LIGHT) drawRelay(); toStudioPost({ type: 'prompt', id: m.id, blob: b }); } catch (er) { toStudioPost({ type: 'prompt', id: m.id, error: 'could not read the picture (' + (er && er.message || er) + ')' }); } return; }
+    if (m.type === 'relayInfo') { let fp = null; try { fp = localStorage.getItem(FPK); } catch (e) { } toStudioPost({ type: 'prompt', id: m.id, v: V, light: LIGHT, fp: !!fp, page: location.pathname }); return; }
     if (m.type === 'getPrompt' || m.type === 'setPrompt' || m.type === 'getAll' || m.type === 'applyStyle') {
       try { toStudioPost({ type: 'prompt', id: m.id, ...(m.type === 'setPrompt' ? await writePrompts(m) : m.type === 'applyStyle' ? await applyStyle(m) : m.type === 'getAll' ? readAll() : readPrompts()) }); }
       catch (er) { if (m.type === 'setPrompt' || m.type === 'applyStyle') say(er.message, true); toStudioPost({ type: 'prompt', id: m.id, error: er.message }); }
@@ -497,6 +517,26 @@
     e.preventDefault(); take(f, to).catch(er => say(er.message, true));
   });
   bub.title = 'Paste helper v' + V + ' · ' + KEYS;
+  let card = null, who = '…';
+  function drawRelay() {
+    if (!card) return; const ok = linked();
+    card.innerHTML = '';
+    const line = (t, c, b) => { const d = document.createElement('div'); d.textContent = t; d.style.cssText = 'color:' + (c || '#cccccc') + (b ? ';font-weight:600;font-size:16px' : ';font-size:13px;line-height:1.45'); card.append(d); };
+    line('Studio relay (helper v' + V + ')', '#e7e7e7', true);
+    line(ok ? '● Linked to Studio' : '○ Not linked: open this from Studio (Tungsten → Link), then tap the bookmark here', ok ? '#89d185' : '#e2c08d');
+    line('Tungsten login: ' + who, /^not/.test(who) ? '#f48771' : '#cccccc');
+    line(relayN ? relayN + ' request' + (relayN === 1 ? '' : 's') + ' relayed. Last: ' + relayLast : 'No requests yet.', '#9d9d9d');
+    line('Leave this tab open and switch back to Studio: everything happens there. If Android closes this tab, Studio opens it again; tap the bookmark once.', '#9d9d9d');
+  }
+  if (LIGHT) {
+    bar.style.display = 'none';
+    document.documentElement.style.cssText = 'background:#1b1b1c;color-scheme:dark';
+    document.body.innerHTML = ''; document.body.style.cssText = 'margin:0;padding:16px;background:#1b1b1c;font:14px Inter,system-ui,sans-serif';
+    card = document.createElement('div'); card.style.cssText = 'max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:14px;background:#252526;border:1px solid #333336';
+    document.body.append(card); document.title = 'Studio relay';
+    api({ path: '/user' }).then(r => { who = r.ok && r.data ? (r.data.username || r.data.display_name || 'yes') : r.status === 401 ? 'not logged in: log in on tungsten.run in this browser, then reload this page and tap the bookmark' : 'unknown (' + r.status + ')'; relayN = 0; relayLast = ''; drawRelay(); }, () => { who = 'not reachable'; drawRelay(); });
+    setInterval(drawRelay, 5000); drawRelay();
+  }
   if (window.opener) toStudioPost({ type: 'ping' });
-  say('Paste helper v' + V + (window.opener ? ': ready, linked to Studio' : ': ready, tap the bubble') + (matchMedia('(any-pointer: fine)').matches ? '. Keys: ' + KEYS : ''));
+  if (!LIGHT) say('Paste helper v' + V + (window.opener ? ': ready, linked to Studio' : ': ready, tap the bubble') + (matchMedia('(any-pointer: fine)').matches ? '. Keys: ' + KEYS : ''));
 })();
