@@ -530,7 +530,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.25.0: noise brush and see-through masked area for inpainting">
+<meta name="publish-note" content="v0.25.1: smudge drags paint like Photoshop, even blur brush">
 </head>
 <body>
 <div id="app">
@@ -553,7 +553,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.25.0';
+const APP_VERSION = '0.25.1';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -6664,6 +6664,23 @@ const PaintColor = {
     }
   },
 };
+function paintBlurred(c, sigma) {
+  const W = c.width, H = c.height, pad = Math.ceil(sigma * 3) + 2;
+  const t = mkCanvas(1, 1).getContext('2d'); t.filter = 'blur(2px)';
+  if (t.filter === 'blur(2px)') {
+    const P = mkCanvas(W + pad * 2, H + pad * 2), g = P.getContext('2d');
+    g.drawImage(c, pad, pad);
+    g.drawImage(c, 0, 0, 1, H, 0, pad, pad, H); g.drawImage(c, W - 1, 0, 1, H, pad + W, pad, pad, H); g.drawImage(c, 0, 0, W, 1, pad, 0, W, pad); g.drawImage(c, 0, H - 1, W, 1, pad, pad + H, W, pad);
+    g.drawImage(c, 0, 0, 1, 1, 0, 0, pad, pad); g.drawImage(c, W - 1, 0, 1, 1, pad + W, 0, pad, pad); g.drawImage(c, 0, H - 1, 1, 1, 0, pad + H, pad, pad); g.drawImage(c, W - 1, H - 1, 1, 1, pad + W, pad + H, pad, pad);
+    const o = mkCanvas(W, H), go = o.getContext('2d', { willReadFrequently: true }); go.filter = `blur(${sigma}px)`; go.drawImage(P, -pad, -pad); go.filter = 'none';
+    return go.getImageData(0, 0, W, H).data;
+  }
+  const d = c.getContext('2d').getImageData(0, 0, W, H).data, a = new Float32Array(W * H * 4), b = new Float32Array(W * H * 4);
+  for (let i = 0; i < d.length; i += 4) { const al = d[i + 3] / 255; a[i] = d[i] * al; a[i + 1] = d[i + 1] * al; a[i + 2] = d[i + 2] * al; a[i + 3] = d[i + 3]; }
+  const kb = Math.max(1, Math.round(sigma * 0.9)); for (let n = 0; n < 3; n++) paintBoxBlur(a, b, W, H, kb);
+  const out = new Uint8ClampedArray(d.length); for (let i = 0; i < d.length; i += 4) { const al = a[i + 3]; out[i + 3] = al; if (al > 0.5) { out[i] = a[i] * 255 / al; out[i + 1] = a[i + 1] * 255 / al; out[i + 2] = a[i + 2] * 255 / al; } }
+  return out;
+}
 function paintBoxBlur(a, b, ww, hh, kb) {
   const pass = (src, dst, horiz) => {
     const n = horiz ? ww : hh, m = horiz ? hh : ww;
@@ -6938,14 +6955,16 @@ const Paint = {
     const d = this.doc, o = this.opt(), l = this.target(), W = d.w, H = d.h;
     const img = l.c.getContext('2d').getImageData(0, 0, W, H);
     const sel = d.sel ? d.sel.getContext('2d').getImageData(0, 0, W, H).data : null;
-    this.stroke = { fx: this.tool, l, img, orig: new Uint8ClampedArray(img.data), sel, str: clamp(o.fxStr ?? 0.5, 0.05, 1), kind: o.noiseKind === 'plain' ? 'plain' : 'scene', hard: o.hard, size: o.size, last: null, carry: 0, load: null, dirty: null, box: [Infinity, Infinity, -Infinity, -Infinity] };
+    const str = clamp(o.fxStr ?? 0.5, 0.05, 1);
+    this.stroke = { fx: this.tool, l, img, orig: new Uint8ClampedArray(img.data), sel, str, kind: o.noiseKind === 'plain' ? 'plain' : 'scene', hard: o.hard, size: o.size, last: null, carry: 0, prev: null, dirty: null, box: [Infinity, Infinity, -Infinity, -Infinity] };
+    if (this.tool === 'blur') { this.stroke.blur = paintBlurred(l.c, Math.max(0.6, 0.6 + 9 * str * str)); this.stroke.cov = new Float32Array(W * H); }
     this.fxTo(p, e);
   },
   fxTo(p, e) {
     const st = this.stroke;
     const pn = this.penOf(e), o = this.opt(), lo = clamp(o.penMin ?? 0.15, 0, 1);
     const pr = pn && o.penSize !== false ? lo + (1 - lo) * pn.p : 1;
-    const r = Math.max(1, st.size / 2 * pr), step = Math.max(1, r * (st.fx === 'blur' || st.fx === 'noise' ? 0.25 : 0.12));
+    const r = Math.max(1, st.size / 2 * pr), step = st.fx === 'smudge' ? clamp(r * 0.08, 1, 3) : Math.max(1, r * (st.fx === 'blur' ? 0.15 : 0.25));
     if (!st.last) this.fxDab(st, p.x, p.y, r);
     else {
       const dx = p.x - st.last.x, dy = p.y - st.last.y, dist = Math.hypot(dx, dy);
@@ -6960,55 +6979,53 @@ const Paint = {
   fxDab(st, cx, cy, r) {
     const W = st.img.width, H = st.img.height, D = st.img.data, S = st.sel;
     const x1 = Math.max(0, Math.floor(cx - r)), y1 = Math.max(0, Math.floor(cy - r)), x2 = Math.min(W, Math.ceil(cx + r)), y2 = Math.min(H, Math.ceil(cy + r));
-    const w = x2 - x1, h = y2 - y1; if (w <= 0 || h <= 0) { st.load = null; return; }
+    const w = x2 - x1, h = y2 - y1; if (w <= 0 || h <= 0) { st.prev = null; return; }
     const hard = Math.min(st.hard, 0.95), wt = new Float32Array(w * h);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const dd = Math.hypot(x1 + x + 0.5 - cx, y1 + y + 0.5 - cy) / r; let k = dd >= 1 ? 0 : dd <= hard ? 1 : 1 - (dd - hard) / (1 - hard);
       if (k && S) k *= S[((y1 + y) * W + x1 + x) * 4 + 3] / 255; wt[y * w + x] = k * k * (3 - 2 * k);
     }
+    const mark = () => { const B = st.box; B[0] = Math.min(B[0], x1); B[1] = Math.min(B[1], y1); B[2] = Math.max(B[2], x2); B[3] = Math.max(B[3], y2);
+      const dr = st.dirty || [x1, y1, x2, y2]; st.dirty = [Math.min(dr[0], x1), Math.min(dr[1], y1), Math.max(dr[2], x2), Math.max(dr[3], y2)]; };
+    if (st.fx === 'blur') {
+      const O = st.orig, Bl = st.blur, C = st.cov;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const k = wt[y * w + x]; const p = (y1 + y) * W + x1 + x; if (k <= C[p]) continue; C[p] = k; const i = p * 4;
+        const ao = O[i + 3], ab = Bl[i + 3], a = ao + (ab - ao) * k; D[i + 3] = a;
+        if (a > 0.5) for (let c = 0; c < 3; c++) D[i + c] = (O[i + c] * ao + (Bl[i + c] * ab - O[i + c] * ao) * k) / a;
+      }
+      mark(); return;
+    }
     const pm = (x0, y0, ww, hh) => { const o = new Float32Array(ww * hh * 4); for (let y = 0; y < hh; y++) for (let x = 0; x < ww; x++) { const i = ((y0 + y) * W + x0 + x) * 4, j = (y * ww + x) * 4, a = D[i + 3] / 255; o[j] = D[i] * a; o[j + 1] = D[i + 1] * a; o[j + 2] = D[i + 2] * a; o[j + 3] = D[i + 3]; } return o; };
     const put = (src) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = wt[y * w + x]; if (!k) continue; const j = (y * w + x) * 4, i = ((y1 + y) * W + x1 + x) * 4, a = src[j + 3]; D[i + 3] = a; if (a > 0.5) { D[i] = src[j] * 255 / a; D[i + 1] = src[j + 1] * 255 / a; D[i + 2] = src[j + 2] * 255 / a; } } };
-    const cur = pm(x1, y1, w, h);
-    if (st.fx === 'noise') {
-      const f = st.str, plain = st.kind === 'plain';
-      let mean = null;
-      if (!plain) { const kb = Math.max(2, Math.round(r / 2)), mx1 = Math.max(0, x1 - kb * 2), my1 = Math.max(0, y1 - kb * 2), mx2 = Math.min(W, x2 + kb * 2), my2 = Math.min(H, y2 + kb * 2), ww = mx2 - mx1, hh = my2 - my1;
-        let a = pm(mx1, my1, ww, hh), b = new Float32Array(a.length); paintBoxBlur(a, b, ww, hh, kb); paintBoxBlur(a, b, ww, hh, kb); mean = { a, mx1, my1, ww }; }
+    if (st.fx === 'smudge') {
+      const pv = st.prev; st.prev = { x: cx, y: cy }; if (!pv) return;
+      const dx = cx - pv.x, dy = cy - pv.y, dist = Math.hypot(dx, dy); if (dist < 0.01) return;
+      const keep = st.str >= 0.99 ? 1 : Math.exp(-dist / (r * (0.15 + 4 * st.str * st.str)));
+      const m = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))) + 1, sx1 = Math.max(0, x1 - m), sy1 = Math.max(0, y1 - m), sx2 = Math.min(W, x2 + m), sy2 = Math.min(H, y2 + m), sw = sx2 - sx1, sh = sy2 - sy1;
+      const src = pm(sx1, sy1, sw, sh), cur = new Float32Array(w * h * 4);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const k = wt[y * w + x] * f; if (!k) continue; const j = (y * w + x) * 4; let R, G, B;
-        if (plain) { R = Math.random() * 255; G = Math.random() * 255; B = Math.random() * 255; }
-        else { const i = ((y1 - mean.my1 + y) * mean.ww + x1 - mean.mx1 + x) * 4, al = Math.max(1, mean.a[i + 3]) / 255, lum = (Math.random() - 0.5) * 70;
-          R = mean.a[i] / al + lum + (Math.random() - 0.5) * 90; G = mean.a[i + 1] / al + lum + (Math.random() - 0.5) * 90; B = mean.a[i + 2] / al + lum + (Math.random() - 0.5) * 90; }
-        R = R < 0 ? 0 : R > 255 ? 255 : R; G = G < 0 ? 0 : G > 255 ? 255 : G; B = B < 0 ? 0 : B > 255 ? 255 : B;
-        cur[j] += (R - cur[j]) * k; cur[j + 1] += (G - cur[j + 1]) * k; cur[j + 2] += (B - cur[j + 2]) * k; cur[j + 3] += (255 - cur[j + 3]) * k;
+        const j = (y * w + x) * 4, oi = ((y1 - sy1 + y) * sw + x1 - sx1 + x) * 4; for (let c = 0; c < 4; c++) cur[j + c] = src[oi + c];
+        const k = wt[y * w + x] * keep; if (!k) continue;
+        const fx = clamp(x1 + x - dx - sx1, 0, sw - 1), fy = clamp(y1 + y - dy - sy1, 0, sh - 1), ix = Math.floor(fx), iy = Math.floor(fy), jx = Math.min(sw - 1, ix + 1), jy = Math.min(sh - 1, iy + 1), tx = fx - ix, ty = fy - iy;
+        const a00 = (iy * sw + ix) * 4, a10 = (iy * sw + jx) * 4, a01 = (jy * sw + ix) * 4, a11 = (jy * sw + jx) * 4;
+        for (let c = 0; c < 4; c++) { const v = (src[a00 + c] * (1 - tx) + src[a10 + c] * tx) * (1 - ty) + (src[a01 + c] * (1 - tx) + src[a11 + c] * tx) * ty; cur[j + c] += (v - cur[j + c]) * k; }
       }
-    } else if (st.fx === 'blur') {
-      const kb = Math.max(1, Math.round(r / 5)), mx1 = Math.max(0, x1 - kb * 2), my1 = Math.max(0, y1 - kb * 2), mx2 = Math.min(W, x2 + kb * 2), my2 = Math.min(H, y2 + kb * 2);
-      const ww = mx2 - mx1, hh = my2 - my1; let a = pm(mx1, my1, ww, hh), b = new Float32Array(a.length);
-      const pass = (src, dst, horiz) => {
-        const n = horiz ? ww : hh, m = horiz ? hh : ww;
-        for (let q = 0; q < m; q++) { let s0 = 0, s1 = 0, s2 = 0, s3 = 0, cnt = 0; const at = t => ((horiz ? q * ww + t : t * ww + q) * 4);
-          for (let t = 0; t < Math.min(n, kb); t++) { const i = at(t); s0 += src[i]; s1 += src[i + 1]; s2 += src[i + 2]; s3 += src[i + 3]; cnt++; }
-          for (let t = 0; t < n; t++) {
-            if (t + kb < n) { const i = at(t + kb); s0 += src[i]; s1 += src[i + 1]; s2 += src[i + 2]; s3 += src[i + 3]; cnt++; }
-            if (t - kb - 1 >= 0) { const i = at(t - kb - 1); s0 -= src[i]; s1 -= src[i + 1]; s2 -= src[i + 2]; s3 -= src[i + 3]; cnt--; }
-            const o = at(t); dst[o] = s0 / cnt; dst[o + 1] = s1 / cnt; dst[o + 2] = s2 / cnt; dst[o + 3] = s3 / cnt;
-          } }
-      };
-      pass(a, b, true); pass(b, a, false); pass(a, b, true); pass(b, a, false);
-      const f = st.str * 0.6;
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = wt[y * w + x] * f; if (!k) continue; const j = (y * w + x) * 4, i = ((y1 - my1 + y) * ww + x1 - mx1 + x) * 4; for (let c = 0; c < 4; c++) cur[j + c] += (a[i + c] - cur[j + c]) * k; }
-    } else {
-      const L = st.load, keep = Math.pow(0.3 + st.str * 0.68, 0.12), mix = Math.min(1, 0.4 + 0.6 * st.str);
-      if (L && L.w === w && L.h === h) {
-        const pick = new Float32Array(cur);
-        for (let i = 0; i < w * h; i++) { const k = wt[i] * mix; if (!k) continue; const j = i * 4; for (let c = 0; c < 4; c++) cur[j + c] += (L.d[j + c] - cur[j + c]) * k; }
-        for (let i = 0; i < w * h * 4; i++) L.d[i] = L.d[i] * keep + pick[i] * (1 - keep);
-      } else st.load = { w, h, d: new Float32Array(cur) };
+      put(cur); mark(); return;
     }
-    put(cur);
-    const B = st.box; B[0] = Math.min(B[0], x1); B[1] = Math.min(B[1], y1); B[2] = Math.max(B[2], x2); B[3] = Math.max(B[3], y2);
-    const dr = st.dirty || [x1, y1, x2, y2]; st.dirty = [Math.min(dr[0], x1), Math.min(dr[1], y1), Math.max(dr[2], x2), Math.max(dr[3], y2)];
+    const cur = pm(x1, y1, w, h), f = st.str, plain = st.kind === 'plain';
+    let mean = null;
+    if (!plain) { const kb = Math.max(2, Math.round(r / 2)), mx1 = Math.max(0, x1 - kb * 2), my1 = Math.max(0, y1 - kb * 2), mx2 = Math.min(W, x2 + kb * 2), my2 = Math.min(H, y2 + kb * 2), ww = mx2 - mx1, hh = my2 - my1;
+      const a = pm(mx1, my1, ww, hh), b = new Float32Array(a.length); paintBoxBlur(a, b, ww, hh, kb); paintBoxBlur(a, b, ww, hh, kb); mean = { a, mx1, my1, ww }; }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = wt[y * w + x] * f; if (!k) continue; const j = (y * w + x) * 4; let R, G, B;
+      if (plain) { R = Math.random() * 255; G = Math.random() * 255; B = Math.random() * 255; }
+      else { const i = ((y1 - mean.my1 + y) * mean.ww + x1 - mean.mx1 + x) * 4, al = Math.max(1, mean.a[i + 3]) / 255, lum = (Math.random() - 0.5) * 70;
+        R = mean.a[i] / al + lum + (Math.random() - 0.5) * 90; G = mean.a[i + 1] / al + lum + (Math.random() - 0.5) * 90; B = mean.a[i + 2] / al + lum + (Math.random() - 0.5) * 90; }
+      R = R < 0 ? 0 : R > 255 ? 255 : R; G = G < 0 ? 0 : G > 255 ? 255 : G; B = B < 0 ? 0 : B > 255 ? 255 : B;
+      cur[j] += (R - cur[j]) * k; cur[j + 1] += (G - cur[j + 1]) * k; cur[j + 2] += (B - cur[j + 2]) * k; cur[j + 3] += (255 - cur[j + 3]) * k;
+    }
+    put(cur); mark();
   },
   fxEnd(st) {
     const [x1, y1, x2, y2] = st.box, w = x2 - x1, h = y2 - y1, g = st.l.c.getContext('2d');
