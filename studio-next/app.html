@@ -108,6 +108,16 @@ a { color: var(--accent); }
 .wstep input { width: 70px; text-align: center; font-variant-numeric: tabular-nums; }
 .wstep button { min-width: 40px; padding: 0; }
 
+.sugs { display: flex; flex-direction: column; gap: 2px; }
+.sugs:empty { display: none; }
+.sug { justify-content: flex-start; gap: 8px; min-height: 38px; padding: 4px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); text-align: left; font-weight: 400; }
+.sug.hi { border-color: var(--accent-bg); }
+.sug .sx { font: 13px var(--mono); color: var(--fg2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sug .sv { font-size: 11px; color: var(--dim); white-space: nowrap; }
+.sug .sm { margin-left: auto; font-size: 11px; color: var(--dim); white-space: nowrap; flex: none; }
+.sug .sm.c4 { color: var(--green); } .sug .sm.c3 { color: var(--purple); } .sug .sm.c1 { color: var(--orange); } .sug .sm.c5 { color: #777; }
+.sug .sm.trigger { color: #e9a700; } .sug .sm.mine { color: var(--accent); }
+.sug.new .sx { color: var(--fg); } .sug.new { border-style: dashed; }
 .mv { display: flex; align-items: center; gap: 8px; min-height: 40px; }
 .mv-cov { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; flex: none; display: inline-flex; align-items: center; justify-content: center; background: var(--bg4); color: var(--dim); }
 .mv-n { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
@@ -183,7 +193,7 @@ a { color: var(--accent); }
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="1.0.0-a1: first preview of the new Studio (Generate, Gallery, projects)">
+<meta name="publish-note" content="1.0.0-a2: comma adds a tag as you type, tag suggestions">
 </head>
 <body>
 <div id="app"></div>
@@ -191,7 +201,7 @@ a { color: var(--accent); }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.0.0-a1';
+const APP_VERSION = '1.0.0-a2';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -795,26 +805,121 @@ async function generate() {
   return Gen.add(res, { kind: 'gen', label: trunc(fin.posTags.slice(0, 8).join(', '), 90), sub: [TgMv.label(f.ck), ...f.loras.map(l => TgMv.label(l.mv) + ' ' + fmtW(l.weight))].join(' · '), recipe: extra });
 }
 
-function tagEditor(list, changed, { placeholder = 'Add tags…', mark } = {}) {
-  const wrap = h('div', { class: 'stack' });
-  const draw = () => {
-    const lines = list.map((x, i) => {
+const TAGDB_URL = 'https://raw.githubusercontent.com/DominikDoom/a1111-sd-webui-tagcomplete/main/tags/danbooru.csv';
+const TAG_CATS = { 1: 'artist', 3: 'series', 4: 'character', 5: 'meta' };
+const tagNorm = s => String(s || '').toLowerCase().replace(/\\/g, '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+const tagSKey = n => n.replace(/[()\[\]{}'"]/g, '').replace(/\s+/g, ' ').trim();
+function tagForPrompt(t) { let s = String(t); if (/[a-z]{2}/i.test(s)) s = s.replace(/_/g, ' '); return s.replace(/(?<!\\)([()])/g, '\\$1'); }
+const TagDB = {
+  list: null, loading: null, err: null,
+  ensure() { if (!this.list && !this.loading) this.loading = this.load().catch(e => { this.err = e.message; this.loading = null; }); return this.loading; },
+  async load() {
+    let rec = await DB.get('kv', 'tagdb');
+    if (!rec || !rec.v || Date.now() - rec.v.at > 30 * 864e5) {
+      try {
+        const r = await fetch(TAGDB_URL); if (!r.ok) throw new Error('HTTP ' + r.status);
+        const out = [];
+        for (const line of (await r.text()).split('\n')) {
+          const m = /^([^,]+),(\d+),(\d+),?(?:"([^"]*)")?/.exec(line); if (!m) continue;
+          const cat = +m[2], n = +m[3]; if (n < (cat === 0 || cat === 5 ? 30 : 100)) continue;
+          out.push(m[1] + '\t' + cat + '\t' + n + '\t' + (m[4] || ''));
+        }
+        rec = { k: 'tagdb', v: { at: Date.now(), text: out.join('\n') } }; await DB.put('kv', rec);
+      } catch (e) { if (!rec) throw e; }
+    }
+    this.list = rec.v.text.split('\n').map(l => { const [t, c, n, a] = l.split('\t'); const nn = tagNorm(t); return { t, n: nn, s: tagSKey(nn), c: +c, k: +n, a: a ? ',' + a.split(',').map(x => tagSKey(tagNorm(x))).join(',') + ',' : '' }; });
+    this.byKey = new Map(this.list.map(e => [e.n, e]));
+  },
+  has(t) { return !!this.byKey?.has(tagNorm(tagParse(t).name)); },
+  mine() {
+    if (this._mine && this._mineAt === Data.pics.size) return this._mine;
+    const m = new Map(); for (const p of Data.pics.values()) for (const t of [...(p.recipe?.tags || []), ...(p.recipe?.negTags || [])]) { const name = tagParse(t).name, k = tagNorm(name); const o = m.get(k) || { t: name, n: k, uses: 0 }; o.uses++; m.set(k, o); }
+    this._mine = m; this._mineAt = Data.pics.size; return m;
+  },
+  search(q, { extra = [], skip = new Set(), max = 8 } = {}) {
+    const qx = tagNorm(q); if (!qx || /^[(\[{]/.test(q.trim())) return []; const qn = tagSKey(qx); if (!qn) return [];
+    const out = new Map();
+    const score = s => s === qn ? 5 : s.startsWith(qn) ? 4 : s.includes(' ' + qn) ? 3 : qn.length >= 3 && s.includes(qn) ? 1.5 : 0;
+    const put = (k, o) => { if (skip.has(k)) return; const old = out.get(k); if (!old || old.s < o.s) out.set(k, { ...old, ...o, s: Math.max(o.s, old?.s || 0) }); };
+    for (const x of extra) { const s = score(tagSKey(x.n)); if (s) put(x.n, { t: x.t, s: s * 6 + 20, kind: 'trigger', from: x.from }); }
+    for (const x of this.mine().values()) { const s = score(tagSKey(x.n)); if (s) put(x.n, { t: x.t, s: s * 6 + 6 + Math.min(4, Math.log10(x.uses + 1) * 3), kind: 'mine', uses: x.uses }); }
+    if (this.list) {
+      for (const e of this.list) {
+        let s = score(e.s), via = null;
+        if (!s && e.a && e.a.includes(',' + qn)) { s = 2.5; const i = e.a.indexOf(',' + qn); via = e.a.slice(i + 1, e.a.indexOf(',', i + 1)); }
+        if (!s) continue;
+        const k = e.n, mine = out.get(k);
+        put(k, { t: mine?.t || tagForPrompt(e.t), s: s * 6 + Math.log10(e.k + 1) * 1.5, cat: e.c, count: e.k, via, kind: mine?.kind });
+      }
+      if (out.size < 4 && qn.length >= 4) {
+        const lim = qn.length >= 7 ? 2 : 1;
+        for (const e of this.list) { if (Math.abs(e.s.length - qn.length) > lim || e.s[0] !== qn[0] || out.has(e.n)) continue; if (lev(e.s, qn) <= lim) put(e.n, { t: tagForPrompt(e.t), s: 8 + Math.log10(e.k + 1) * 1.5, cat: e.c, count: e.k, typo: true }); }
+      }
+    }
+    return [...out.entries()].sort((a, b) => b[1].s - a[1].s).slice(0, max).map(([k, v]) => ({ k, ...v }));
+  },
+};
+function lev(a, b) {
+  if (a === b) return 0; if (!a.length) return b.length; if (!b.length) return a.length;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const cur = [i]; for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
+  return prev[b.length];
+}
+const fmtCount = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(n);
+
+function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', mark, extra } = {}) {
+  const wrap = h('div', { class: 'stack' }), lines = h('div', { class: 'tags' }), sugs = h('div', { class: 'sugs' });
+  const inp = h('input', { type: 'text', placeholder, enterkeyhint: 'enter', autocapitalize: 'off', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' });
+  let hi = -1, shown = [];
+  const drawLines = () => {
+    lines.replaceChildren(...(list.length ? list.map((x, i) => {
       const p = tagParse(x.t), m = mark ? mark(x) : '';
       return h('div', { class: 'tl' + (x.off ? ' off' : '') + (m ? ' ' + m : '') },
-        h('button', { class: 'tl-t', onclick: () => tagSheet(list, i, () => { changed(); draw(); }) }, h('span', { class: 'x' }, p.name), p.w !== 1 ? h('span', { class: 'tl-w' + (p.w < 1 ? ' lo' : '') }, fmtW(p.w)) : null),
-        h('button', { class: 'tl-del ghost', 'aria-label': 'Remove ' + p.name, onclick: () => { list.splice(i, 1); changed(); draw(); } }, icon('x', { cls: 'sm' })));
-    });
-    const inp = h('input', { type: 'text', placeholder, enterkeyhint: 'done', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
-    const add = () => { const tags = splitTags(inp.value); if (!tags.length) return; const have = new Set(list.map(x => tagKey(x.t))); for (const t of tags) if (!have.has(tagKey(t))) { list.push({ t }); have.add(tagKey(t)); } inp.value = ''; changed(); draw(); const n = wrap.querySelector('input'); if (n) n.focus(); };
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
-    inp.addEventListener('paste', () => setTimeout(() => { if (/[,\n]/.test(inp.value)) add(); }, 0));
-    wrap.replaceChildren(list.length ? h('div', { class: 'tags' }, lines) : h('div', { class: 'hint' }, 'No tags yet.'),
-      h('div', { class: 'tadd' }, inp, h('button', { class: 'tonal icon', 'aria-label': 'Add', onclick: add }, icon('plus'))),
-      h('div', { class: 'row wrap' }, h('button', { class: 'small ghost', onclick: () => tagTextSheet(list, () => { changed(); draw(); }) }, icon('lines', { cls: 'sm' }), 'Edit as text'),
-        h('button', { class: 'small ghost', onclick: () => copyText(tagsText(list.filter(x => !x.off).map(x => x.t)), 'Tags copied') }, icon('copy', { cls: 'sm' }), 'Copy'),
-        list.length ? h('button', { class: 'small ghost', onclick: async () => { if (await Modal.confirm('Remove all ' + list.length + ' tags?', { okLabel: 'Remove all', danger: true })) { list.splice(0); changed(); draw(); } } }, icon('trash', { cls: 'sm' }), 'Clear') : null));
+        h('button', { class: 'tl-t', onclick: () => tagSheet(list, i, () => { changed(); drawLines(); }) }, h('span', { class: 'x' }, p.name.replace(/\\([()])/g, '$1')), p.w !== 1 ? h('span', { class: 'tl-w' + (p.w < 1 ? ' lo' : '') }, fmtW(p.w)) : null),
+        h('button', { class: 'tl-del ghost', 'aria-label': 'Remove ' + p.name, onclick: () => { list.splice(i, 1); changed(); drawLines(); } }, icon('x', { cls: 'sm' })));
+    }) : [h('div', { class: 'hint' }, 'No tags yet.')]));
   };
-  draw(); return wrap;
+  const add = tags => {
+    const have = new Set(list.map(x => tagKey(x.t))); let n = 0;
+    for (const t of tags) { const k = tagKey(t); if (!t || have.has(k)) continue; list.push({ t }); have.add(k); n++; }
+    if (n) { changed(); drawLines(); }
+  };
+  const cut = () => {
+    const v = inp.value; let depth = 0, at = -1;
+    for (let i = 0; i < v.length; i++) { const ch = v[i]; if ('([{'.includes(ch)) depth++; else if (')]}'.includes(ch) && depth > 0) depth--; else if ((ch === ',' || ch === '\n') && depth === 0) at = i; }
+    if (at < 0) return; add(splitTags(v.slice(0, at))); inp.value = v.slice(at + 1).replace(/^\s+/, '');
+  };
+  const suggest = () => {
+    const q = inp.value; hi = -1;
+    if (!q.trim()) { shown = []; sugs.replaceChildren(); return; }
+    shown = TagDB.search(q, { extra: extra ? extra() : [], skip: new Set(list.map(x => tagKey(x.t))), max: 6 });
+    const exact = shown.some(s => s.k === tagNorm(q)) || list.some(x => tagKey(x.t) === tagNorm(q));
+    const row = (s, i) => h('button', { class: 'sug' + (i === hi ? ' hi' : ''), onpointerdown: e => e.preventDefault(), onclick: () => pick(s.t) },
+      h('span', { class: 'sx' }, s.t.replace(/\\/g, '')), s.via ? h('span', { class: 'sv' }, '← ' + s.via) : null, s.typo ? h('span', { class: 'sv' }, 'typo?') : null,
+      h('span', { class: 'sm ' + (s.kind || 'c' + (s.cat || 0)) }, s.kind === 'trigger' ? 'trigger · ' + trunc(s.from, 18) : s.kind === 'mine' ? (s.count ? fmtCount(s.count) + ' · ' : '') + 'used ' + (s.uses || '') : [TAG_CATS[s.cat], s.count ? fmtCount(s.count) : ''].filter(Boolean).join(' · ')));
+    sugs.replaceChildren(...shown.map(row), !exact ? h('button', { class: 'sug new', onpointerdown: e => e.preventDefault(), onclick: () => pick(q.trim()) }, h('span', { class: 'sx' }, q.trim()), h('span', { class: 'sm' }, TagDB.list && !TagDB.has(q.trim()) ? 'new tag: add as typed' : 'add')) : null,
+      !TagDB.list ? h('div', { class: 'hint', style: { margin: '2px 4px' } }, TagDB.err ? 'Tag list not loaded (' + TagDB.err + '): only your own tags are suggested' : 'Loading the tag list…') : null);
+  };
+  const pick = t => { add([t]); inp.value = ''; suggest(); inp.focus(); keep(); };
+  const keep = () => { const sc = inp.closest('.pscroll'); if (!sc || document.activeElement !== inp) return; const d = inp.getBoundingClientRect().top - (sc.getBoundingClientRect().top + 64); if (Math.abs(d) > 24) sc.scrollTop += d; };
+  const go = debounce(suggest, 70);
+  inp.addEventListener('focus', () => { setTimeout(keep, 350); TagDB.ensure()?.then(() => { if (document.activeElement === inp && inp.value) suggest(); }); });
+  const typed = e => { if (e && e.isComposing) { go(); return; } if (/^\s/.test(inp.value)) inp.value = inp.value.replace(/^\s+/, ''); if (/[,\n]/.test(inp.value)) { cut(); suggest(); keep(); } else go(); };
+  inp.addEventListener('input', typed); inp.addEventListener('compositionend', () => setTimeout(typed, 0));
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); if (hi >= 0 && shown[hi]) pick(shown[hi].t); else if (inp.value.trim()) { add(splitTags(inp.value)); inp.value = ''; suggest(); } }
+    else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && shown.length) { e.preventDefault(); hi = e.key === 'ArrowDown' ? (hi + 1 >= shown.length ? -1 : hi + 1) : (hi - 1 < -1 ? shown.length - 1 : hi - 1); [...sugs.querySelectorAll('.sug')].forEach((b, i) => b.classList.toggle('hi', i === hi)); }
+    else if (e.key === 'Tab' && shown.length && inp.value.trim()) { e.preventDefault(); pick(shown[Math.max(0, hi)].t); }
+    else if (e.key === 'Escape') { inp.value = ''; suggest(); }
+  });
+  inp.addEventListener('blur', () => { if (inp.value.trim()) { add(splitTags(inp.value)); inp.value = ''; } sugs.replaceChildren(); shown = []; });
+  drawLines();
+  wrap.append(lines, h('div', { class: 'tadd' }, inp), sugs,
+    h('div', { class: 'row wrap' }, h('button', { class: 'small ghost', onclick: () => tagTextSheet(list, () => { changed(); drawLines(); }) }, icon('lines', { cls: 'sm' }), 'Edit as text'),
+      h('button', { class: 'small ghost', onclick: () => copyText(tagsText(list.filter(x => !x.off).map(x => x.t)), 'Tags copied') }, icon('copy', { cls: 'sm' }), 'Copy'),
+      h('button', { class: 'small ghost', onclick: async () => { if (list.length && await Modal.confirm('Remove all ' + list.length + ' tags?', { okLabel: 'Remove all', danger: true })) { list.splice(0); changed(); drawLines(); } } }, icon('trash', { cls: 'sm' }), 'Clear')));
+  wrap.redraw = drawLines; wrap.input = inp;
+  return wrap;
 }
 function tagSheet(list, i, done) {
   const x = list[i], p = tagParse(x.t); let w = p.w;
@@ -907,23 +1012,28 @@ const GenPane = {
         h('div', { class: 'row wrap' }, h('button', { class: 'small', onclick: () => add('embedding') }, icon('plus', { cls: 'sm' }), 'Add an embedding'),
           f.embeddings.length ? h('button', { class: 'small ghost', onclick: () => { SETTINGS.defNeg = f.embeddings.map(x => ({ ...x })); saveSettings(); toast('New prompts start with these embeddings'); } }, 'Make these the default') : null)] });
   },
+  badge(k, text, cls) { const b = this.boxes[k]?.querySelector('.sec-h .badge'); if (b) { b.textContent = text; b.className = 'badge' + (cls ? ' ' + cls : ''); } },
   s_prompt() {
-    const f = Form.get(), miss = Form.missing(), on = Form.on(f.pos).length;
-    const trig = new Set(f.loras.flatMap(l => (TgMv.of(l.mv)?.trigger || []).flatMap(splitTags)).map(tagKey));
-    return section('prompt', 'Prompt', { open: true, re: () => this.re('prompt'), badge: miss.length ? plural(miss.length, 'trigger word') + ' missing' : on ? plural(on, 'tag') : 'empty', badgeCls: miss.length ? 'warn' : '',
+    const f = Form.get();
+    const trigs = () => f.loras.flatMap(l => (TgMv.of(l.mv)?.trigger || []).flatMap(splitTags).map(t => ({ t, n: tagNorm(t), from: TgMv.label(l.mv) })));
+    const badge = () => { const miss = Form.missing(), on = Form.on(f.pos).length; return [miss.length ? plural(miss.length, 'trigger word') + ' missing' : on ? plural(on, 'tag') : 'empty', miss.length ? 'warn' : '']; };
+    let ed = null; const missBox = h('div');
+    const drawMiss = () => { const miss = Form.missing(); missBox.replaceChildren(...(miss.length ? [h('div', { class: 'tmiss' }, 'Trigger words:', ...miss.map(m => h('button', { class: 'chip', title: m.from, onclick: () => { f.pos.unshift({ t: m.t }); after(); ed.redraw(); } }, icon('plus', { cls: 'sm' }), m.t)),
+      miss.length > 1 ? h('button', { class: 'small ghost', onclick: () => { f.pos.unshift(...miss.map(m => ({ t: m.t }))); after(); ed.redraw(); } }, 'Add all') : null)] : [])); };
+    const after = () => { Form.save(); drawMiss(); this.badge('prompt', ...badge()); };
+    const [bt, bc] = badge();
+    return section('prompt', 'Prompt', { open: true, re: () => this.re('prompt'), badge: bt, badgeCls: bc,
       preview: () => h('div', { class: 'ptext' }, Form.on(f.pos).join(', ') || '—'),
-      body: () => [
-        miss.length ? h('div', { class: 'tmiss' }, 'Trigger words:', ...miss.map(m => h('button', { class: 'chip', title: m.from, onclick: () => { f.pos.unshift({ t: m.t }); this.changed('prompt'); } }, icon('plus', { cls: 'sm' }), m.t)),
-          miss.length > 1 ? h('button', { class: 'small ghost', onclick: () => { f.pos.unshift(...miss.map(m => ({ t: m.t }))); this.changed('prompt'); } }, 'Add all') : null) : null,
-        tagEditor(f.pos, () => { Form.save(); this.re('prompt'); }, { placeholder: 'Add tags (a whole prompt works too)', mark: x => trig.has(tagKey(x.t)) ? 'trig' : '' })] });
+      body: () => { const tk = new Set(trigs().map(x => x.n)); ed = tagEditor(f.pos, after, { placeholder: 'Type tags, comma adds…', extra: trigs, mark: x => tk.has(tagKey(x.t)) ? 'trig' : '' }); drawMiss(); return [missBox, ed]; } });
   },
   s_neg() {
     const f = Form.get(), sp = Form.spec();
     if (!sp.neg) return null;
     const embs = f.embeddings.filter(e => TgMv.of(e.mv)?.negative).map(e => TgMv.of(e.mv).name);
-    return section('neg', 'Negative', { open: false, re: () => this.re('neg'), badge: (embs.length ? embs.join(', ') + ' + ' : '') + plural(Form.on(f.neg).length, 'tag'),
+    const bt = () => (embs.length ? embs.join(', ') + ' + ' : '') + plural(Form.on(f.neg).length, 'tag');
+    return section('neg', 'Negative', { open: false, re: () => this.re('neg'), badge: bt(),
       preview: () => h('div', { class: 'ptext neg' }, [...embs, ...Form.on(f.neg)].join(', ') || '—'),
-      body: () => [embs.length ? h('div', { class: 'hint' }, 'Embeddings go first: ' + embs.join(', ')) : null, tagEditor(f.neg, () => { Form.save(); this.re('neg'); }, { placeholder: 'Add negative tags' })] });
+      body: () => [embs.length ? h('div', { class: 'hint' }, 'Embeddings go first: ' + embs.join(', ')) : null, tagEditor(f.neg, () => { Form.save(); this.badge('neg', bt()); }, { placeholder: 'Type negative tags, comma adds…' })] });
   },
   s_settings() {
     const f = Form.get(), sp = Form.spec();
