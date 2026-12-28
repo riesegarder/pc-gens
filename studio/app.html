@@ -102,6 +102,8 @@ a { color: var(--accent); }
 .tgm-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 6px 10px; border-radius: 12px; text-align: left; justify-content: flex-start; background: var(--bg2); }
 .tgm-row b { color: var(--fg2); font-weight: 600; max-width: 100%; } .tgm-row .dim { font-size: 11.5px; max-width: 100%; }
 .tgm-base { flex: 1; min-width: 0; }
+.tgm-ver { flex: none; max-width: 42%; min-height: 36px; }
+.tgm-row { cursor: pointer; }
 .tgg-addon { padding: 8px 10px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); }
 .tgg-w { width: 74px; flex: none; }
 .tgg-p { min-height: 120px; line-height: 1.5; }
@@ -111,7 +113,7 @@ a { color: var(--accent); }
 .tgg-strip { display: flex; gap: 6px; overflow-x: auto; margin-top: 6px; scrollbar-width: none; }
 .tgg-th { flex: 0 0 76px; width: 76px; height: 100px; border-radius: 10px; overflow: hidden; }
 .tgg-wait { display: flex; align-items: center; justify-content: center; background: var(--bg4); color: var(--dim); font-size: 12px; } .tgg-wait.bad { color: var(--red); }
-.tgg-bar { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 0 -2px; padding: 8px 4px; border-radius: 12px 12px 0 0; background: color-mix(in srgb, var(--bg) 92%, transparent); border-top: 1px solid var(--border); z-index: 5; }
+.tgg-bar { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 8px -12px 0; padding: 10px 12px; border-radius: 0; box-shadow: 0 -8px 16px #0008; background: var(--bg); border-top: 1px solid var(--border); z-index: 5; }
 .tgg-go { min-height: 44px; padding: 0 22px; font-weight: 600; }
 .tgw-tile { position: relative; padding: 0; border: 0; border-radius: 10px; overflow: hidden; aspect-ratio: 3 / 4; background: var(--bg4); min-height: 0; }
 .tgw-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -474,7 +476,7 @@ details.box > .in { padding: 0 14px 14px; }
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 </style>
-<meta name="publish-note" content="v0.23.0: own Tungsten generator, Workspace archive, gallery search, one tag per ">
+<meta name="publish-note" content="v0.23.1: models grouped with their versions, browse all models, clearer bottom b">
 </head>
 <body>
 <div id="app">
@@ -497,7 +499,7 @@ details.box > .in { padding: 0 14px 14px; }
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '0.23.0';
+const APP_VERSION = '0.23.1';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -7907,7 +7909,7 @@ const TgMv = {
   all() { if (!SETTINGS.tgMv || typeof SETTINGS.tgMv !== 'object') SETTINGS.tgMv = {}; return SETTINGS.tgMv; },
   slim(mv) {
     if (!mv || !mv.uuid) return null;
-    const o = { uuid: mv.uuid, name: mv.name || '', model_name: mv.model_name || '', model_base: mv.model_base || mv.base || '', model_type: mv.model_type || mv.type || '' };
+    const o = { uuid: mv.uuid, name: mv.name || '', model_name: mv.model_name || '', model_base: mv.model_base || mv.base || '', model_type: mv.model_type || mv.type || '' }; if (mv.model_uuid) o.model_uuid = mv.model_uuid; if (mv.created_at) o.created_at = mv.created_at;
     const c = mv.sm_cover_url || mv.cover_url || mv.cover; if (c) o.cover = c;
     if (mv.extra && typeof mv.extra === 'object') { if (Array.isArray(mv.extra.trigger_words)) o.trigger = mv.extra.trigger_words.map(String).filter(Boolean); if ('negative' in mv.extra) o.negative = !!mv.extra.negative; o.full = 1; }
     if (Array.isArray(mv.trigger)) { o.trigger = mv.trigger; } if ('negative' in mv && typeof mv.negative === 'boolean') o.negative = mv.negative; if (mv.full) o.full = 1;
@@ -8053,38 +8055,69 @@ const TgGen = {
   },
 };
 const TG_BASES = [['', 'Any base'], ['ilxl', 'Illustrious'], ['noobai', 'NoobAI'], ['pdxl', 'Pony'], ['sdxl', 'SDXL'], ['anima', 'Anima'], ['flux1d', 'Flux'], ['flux_krea', 'Flux Krea'], ['flux_chroma', 'Chroma'], ['qwen_image', 'Qwen'], ['z_image_turbo', 'Z-Image Turbo'], ['krea2', 'Krea 2'], ['sd35', 'SD 3.5']];
+const TG_BROWSE = [['recent', 'Recently used'], ['top_week', 'Top this week'], ['top_month', 'Top this month'], ['top_all_time', 'Top all time'], ['newest', 'Newest']];
+const tgBaseName = b => (TG_BASES.find(x => x[0] === b) || [0, b || ''])[1];
+function tgGroup(data) {
+  const out = new Map();
+  for (const x of (Array.isArray(data) ? data : data?.data || [])) {
+    const vs = x.versions ? x.versions.map(v => ({ ...v, model_uuid: v.model_uuid || x.uuid, model_type: v.model_type || x.type, model_base: v.model_base || x.base, model_name: v.model_name || x.name, sm_cover_url: v.sm_cover_url || x.sm_cover_url || x.cover_url })) : [x];
+    for (const v of vs) {
+      const k = v.model_uuid || v.uuid; let g = out.get(k);
+      if (!g) { g = { key: k, name: v.model_name || v.name, base: v.model_base, type: v.model_type, cover: v.sm_cover_url || v.cover_url || v.cover, versions: [] }; out.set(k, g); }
+      if (!g.versions.some(y => y.uuid === v.uuid)) g.versions.push(v);
+    }
+  }
+  for (const g of out.values()) g.versions.sort((a, b) => (Date.parse(b.created_at || '') || 0) - (Date.parse(a.created_at || '') || 0));
+  return [...out.values()];
+}
+const tgSiblings = mv => { const k = TgMv.of(mv); if (!k?.model_uuid) return []; return Object.values(TgMv.all()).filter(x => x.model_uuid === k.model_uuid).sort((a, b) => (Date.parse(b.created_at || '') || 0) - (Date.parse(a.created_at || '') || 0)); };
 async function tgPickModel(type, base) {
   return new Promise(resolve => {
-    const P0 = SETTINGS.tgPick = SETTINGS.tgPick || {}; const st = { liked: !!P0[type + 'Liked'], q: '', base: base && type !== 'checkpoint' ? base : (P0[type + 'Base'] ?? '') };
-    let m, seq = 0;
+    const P0 = SETTINGS.tgPick = SETTINGS.tgPick || {};
+    const st = { liked: !!P0[type + 'Liked'], q: '', base: base && type !== 'checkpoint' ? base : (P0[type + 'Base'] ?? ''), browse: P0[type + 'Browse'] || 'recent', page: 1 };
+    let m, seq = 0, groups = [], next = false;
     const list = h('div', { class: 'col', style: { gap: '6px', minHeight: '140px' } });
-    const row = mv => { const k = TgMv.of(mv) || mv; const img = h('img', { alt: '', loading: 'lazy', class: 'tgm-cov' }); if (k.cover) img.src = k.cover;
-      return h('button', { class: 'tgm-row', onclick: () => { TgMv.remember(mv); saveSettings(); resolve(TgMv.of(mv)); m.close(); } }, img, h('div', { class: 'col', style: { gap: '2px', minWidth: 0, alignItems: 'flex-start' } }, h('b', { class: 'ellipsis' }, k.model_name || k.name), h('span', { class: 'dim ellipsis' }, [k.name, (TG_BASES.find(b => b[0] === k.model_base) || [0, k.model_base])[1], k.model_type === 'embedding' ? (k.negative ? 'negative' : 'positive') : ''].filter(Boolean).join(' · ')))); };
-    const flat = data => (Array.isArray(data) ? data : data?.data || []).flatMap(x => x.versions ? x.versions.map(v => ({ ...v, model_type: v.model_type || x.type, model_base: v.model_base || x.base, model_name: v.model_name || x.name, sm_cover_url: v.sm_cover_url || x.sm_cover_url })) : [x]);
-    const match = mv => (!type || (mv.model_type || mv.type) === type) && (!st.base || mv.model_base === st.base) && (!st.q || ((mv.model_name || '') + ' ' + (mv.name || '')).toLowerCase().includes(st.q.toLowerCase()));
-    const what = () => [st.liked ? 'liked' : '', st.base ? (TG_BASES.find(b => b[0] === st.base) || [0, st.base])[1] : '', type === 'checkpoint' ? 'models' : type + 's', st.q ? `with “${st.q}”` : ''].filter(Boolean).join(' ');
-    const load = async () => {
-      const my = ++seq; P0[type + 'Liked'] = st.liked; if (type === 'checkpoint' || !base) P0[type + 'Base'] = st.base; saveSettings();
-      list.replaceChildren(h('div', { class: 'hint' }, 'Loading ' + what() + '…'));
-      const common = { type, base: st.base || undefined };
-      let got = [], err = null;
+    const pick = mv => { for (const g of groups) if (g.versions.includes(mv)) g.versions.forEach(v => TgMv.remember(v)); TgMv.remember(mv); saveSettings(); resolve(TgMv.of(mv)); m.close(); };
+    const row = g => {
+      const img = h('img', { alt: '', loading: 'lazy', class: 'tgm-cov' }); if (g.cover) img.src = g.cover;
+      let cur = g.versions[0];
+      const vsel = g.versions.length > 1 ? h('select', { class: 'tgm-ver', 'aria-label': 'Version', onclick: e => e.stopPropagation(), onchange: e => { e.stopPropagation(); cur = g.versions.find(v => v.uuid === vsel.value) || cur; } }, g.versions.map((v, j) => h('option', { value: v.uuid }, (v.name || '?') + (j === 0 ? ' (latest)' : '')))) : null;
+      const sub = [g.versions.length === 1 ? cur.name : g.versions.length + ' versions', tgBaseName(g.base), g.type === 'embedding' ? (cur.extra?.negative ? 'negative' : 'positive') : ''].filter(Boolean).join(' · ');
+      return h('div', { class: 'tgm-row', role: 'button', tabindex: 0, onclick: () => pick(cur) }, img, h('div', { class: 'col grow', style: { gap: '2px', minWidth: 0 } }, h('b', { class: 'ellipsis' }, g.name), h('span', { class: 'dim ellipsis' }, sub)), vsel);
+    };
+    const match = v => (!type || v.model_type === type) && (!st.base || v.model_base === st.base) && (!st.q || ((v.model_name || '') + ' ' + (v.name || '')).toLowerCase().includes(st.q.toLowerCase()));
+    const what = () => [st.liked ? 'liked' : '', st.base ? tgBaseName(st.base) : '', type === 'checkpoint' ? 'models' : type + 's', st.q ? `with “${st.q}”` : ''].filter(Boolean).join(' ');
+    const draw = (err) => list.replaceChildren(...(groups.length ? groups.map(row) : [h('div', { class: 'hint' }, err || 'No ' + what())]), ...(err && groups.length ? [h('div', { class: 'hint' }, err)] : []),
+      ...(next ? [h('button', { style: { alignSelf: 'center', marginTop: '4px' }, onclick: e => { e.currentTarget.textContent = 'Loading…'; st.page++; load(true); } }, 'Load more')] : []));
+    const load = async more => {
+      const my = ++seq; if (!more) { st.page = 1; groups = []; }
+      P0[type + 'Liked'] = st.liked; P0[type + 'Browse'] = st.browse; if (type === 'checkpoint' || !base) P0[type + 'Base'] = st.base; saveSettings();
+      browseSel.style.display = st.liked || st.q ? 'none' : '';
+      if (!more) list.replaceChildren(h('div', { class: 'hint' }, 'Loading ' + what() + '…'));
+      const common = { type, base: st.base || undefined, page: st.page };
+      let got = [], err = null; next = false;
       try {
-        if (st.liked) { const me = await TgApi.me(); for (let page = 1; page <= 5; page++) { const r = flat(await TgApi.get('/users/' + me.uuid + '/models/liked', { ...common, page, per_page: 50 })); got.push(...r); if (r.length < 50) break; } }
-        else if (st.q) got = flat(await TgApi.get('/search/models', { ...common, q: st.q, page: 1, per_page: 40 }));
-        else { const me = await TgApi.me(); got = flat(await TgApi.get('/users/' + me.uuid + '/models/recently_used', { ...common, page: 1, per_page: 30 })); }
+        let r;
+        if (st.liked) { const me = await TgApi.me(); r = await TgApi.get('/users/' + me.uuid + '/models/liked', { ...common, per_page: 100 }, { full: true }); }
+        else if (st.q) r = await TgApi.get('/search/models', { ...common, q: st.q, per_page: 30 }, { full: true });
+        else if (st.browse === 'recent') { const me = await TgApi.me(); r = await TgApi.get('/users/' + me.uuid + '/models/recently_used', { ...common, per_page: 30 }, { full: true }); }
+        else r = await TgApi.get('/models', { ...common, sort: st.browse, per_page: 30 }, { full: true });
+        got = tgGroup(r.data); next = !!r.headers?.['x-next-page'];
       } catch (e) { err = e.message; }
       if (my !== seq) return;
-      got = got.filter(match); const seen = new Set(got.map(x => x.uuid));
-      if (!st.liked && !st.q || err) got.push(...Object.values(TgMv.all()).filter(x => match(x) && !seen.has(x.uuid)));
-      list.replaceChildren(...(got.length ? got.map(row) : [h('div', { class: 'hint' }, err || 'No ' + what())]), ...(err && got.length ? [h('div', { class: 'hint' }, err)] : []));
+      got = got.map(g => ({ ...g, versions: g.versions.filter(match) })).filter(g => g.versions.length);
+      const have = new Set(groups.map(g => g.key)); groups.push(...got.filter(g => !have.has(g.key)));
+      if (!more && (err || (!st.liked && !st.q && st.browse === 'recent'))) { const seen = new Set(groups.flatMap(g => g.versions.map(v => v.uuid))); groups.push(...tgGroup(Object.values(TgMv.all()).filter(x => match(x) && !seen.has(x.uuid)).map(x => ({ ...x, sm_cover_url: x.cover })))); }
+      draw(err);
     };
     const likedBtn = h('button', { class: 'chip' + (st.liked ? ' on' : ''), 'aria-pressed': String(st.liked), onclick: () => { st.liked = !st.liked; likedBtn.className = 'chip' + (st.liked ? ' on' : ''); likedBtn.setAttribute('aria-pressed', String(st.liked)); load(); } }, icon('star', { cls: 'sm' }), 'Liked');
     const baseSel = h('select', { 'aria-label': 'Base model', class: 'tgm-base', onchange: () => { st.base = baseSel.value; load(); } }, TG_BASES.map(([k, l]) => h('option', { value: k, selected: k === st.base }, l)));
+    const browseSel = h('select', { 'aria-label': 'Show', class: 'tgm-base', onchange: () => { st.browse = browseSel.value; load(); } }, TG_BROWSE.map(([k, l]) => h('option', { value: k, selected: k === st.browse }, l)));
     const q = h('input', { type: 'search', placeholder: 'Search by name…', enterkeyhint: 'search' });
     q.addEventListener('input', debounce(() => { st.q = q.value.trim(); load(); }, 450));
     q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); st.q = q.value.trim(); load(); } });
     m = Modal.open({ title: type === 'checkpoint' ? 'Model' : type === 'lora' ? 'Add a LoRA' : 'Add an embedding', wide: true, onClose: () => resolve(null),
-      body: h('div', { class: 'col', style: { gap: '10px' } }, q, h('div', { class: 'row', style: { gap: '8px', alignItems: 'center' } }, likedBtn, baseSel), list) });
+      body: h('div', { class: 'col', style: { gap: '10px' } }, q, h('div', { class: 'row', style: { gap: '8px', alignItems: 'center' } }, likedBtn, baseSel), browseSel, list) });
     load();
   });
 }
@@ -8119,6 +8152,8 @@ SCREENS.tgen = {
     const ckRow = h('button', { class: 'tgg-ck', onclick: async () => { const mv = await tgPickModel('checkpoint'); if (mv) { f.ck = TgMv.slim(mv); sv(); re(); } } },
       f.ck?.cover ? h('img', { alt: '', class: 'tgm-cov', src: TgMv.of(f.ck)?.cover || f.ck.cover }) : h('span', { class: 'tgm-cov tgm-none' }, icon('image')),
       h('div', { class: 'col grow', style: { gap: '2px', minWidth: 0, alignItems: 'flex-start' } }, h('span', { class: 'dim', style: { fontSize: '11px' } }, 'Model'), h('b', { class: 'ellipsis' }, f.ck ? TgStyles.mvName(f.ck) : 'Pick a model'), f.ck ? h('span', { class: 'dim', style: { fontSize: '11px' } }, (f.ck.model_base || '') + ' · ' + tgType(f.ck.model_base)) : null), icon('down', { cls: 'sm' }));
+    const verSel = (mv, set) => { const sib = tgSiblings(mv); if (sib.length < 2) return null; const s2 = h('select', { class: 'tgm-ver', 'aria-label': 'Version', onclick: e => e.stopPropagation(), onchange: () => { const v = sib.find(x => x.uuid === s2.value); if (v) { set(TgMv.slim(v)); sv(); re(); } } }, sib.map((v, j) => h('option', { value: v.uuid, selected: v.uuid === mv.uuid }, v.name + (j === 0 ? ' (latest)' : '')))); return s2; };
+    const ckVer = f.ck ? verSel(f.ck, v => { f.ck = v; }) : null;
     const styleRow = h('div', { class: 'row', style: { gap: '8px' } },
       h('button', { class: 'grow', onclick: () => tgFormStyleMenu() }, icon('palette', { cls: 'sm' }), 'Load style'),
       h('button', { class: 'grow', onclick: () => tgFormSaveStyle() }, icon('download', { cls: 'sm' }), 'Save as style'));
@@ -8128,7 +8163,7 @@ SCREENS.tgen = {
       const inPrompt = t => new RegExp('(^|[,\\n])\\s*' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*($|[,\\n])', 'i').test(f.prompt);
       return h('div', { class: 'tgg-addon' }, h('div', { class: 'row', style: { alignItems: 'center', gap: '6px' } },
         h('div', { class: 'grow col', style: { gap: '1px', minWidth: 0 } }, h('span', { class: 'ellipsis', style: { color: 'var(--fg2)', fontWeight: 600 } }, (kind === 'embedding' ? k.name : k.model_name) || k.name || l.mv.uuid), h('span', { class: 'dim ellipsis', style: { fontSize: '11px' } }, kind === 'embedding' ? `word: ${k.name}${k.negative ? ' · goes in the negative' : ' · goes in the prompt'} (added for you)` : (k.name || '') + (k.full && !trig.length ? ' · no trigger words' : ''))),
-        w, ib('x', 'Remove', () => { arr.splice(j, 1); sv(); re(); })),
+        verSel(l.mv, v => { l.mv = v; }), w, ib('x', 'Remove', () => { arr.splice(j, 1); sv(); re(); })),
         trig.length ? h('div', { class: 'row wrap', style: { gap: '6px', marginTop: '6px' } }, trig.map(t => h('button', { class: 'chip' + (inPrompt(t) ? ' on' : ''), onclick: () => { if (!inPrompt(t)) { f.prompt = tgAddTags(f.prompt, [t]); sv(); re(); } } }, (inPrompt(t) ? '✓ ' : '+ ') + t))) : null);
     }));
     const need = [...f.loras, ...f.embeddings].filter(l => !TgMv.of(l.mv)?.full);
@@ -8170,8 +8205,9 @@ SCREENS.tgen = {
         h('div', { class: 'tgg-strip' }, r.images.map(i => { const n = i.nodeId && FS.get(i.nodeId);
           if (n) { const el = thumbEl(n.id, { list: r.images.map(x => x.nodeId).filter(Boolean) }); el.classList.add('tgg-th'); return el; }
           return h('div', { class: 'tgg-th tgg-wait' + (/failed|gone/.test(i.status) ? ' bad' : '') }, /failed|gone/.test(i.status) ? h('span', { title: i.reason || '' }, 'failed') : h('span', { 'data-tggen': i.gen || '' }, i.status === 'running' ? '…' : 'queued')); }))))) : null;
-    screenWrap(main, h('div', { class: 'tgg' }, relay, h('div', { class: 'card col', style: { gap: '10px' } }, ckRow, styleRow), prompts, loraBox, setBox, srcBox, runBox,
+    screenWrap(main, h('div', { class: 'tgg' }, relay, h('div', { class: 'card col', style: { gap: '10px' } }, ckRow, ckVer ? h('div', { class: 'row', style: { gap: '8px' } }, h('span', { class: 'dim' }, 'Version'), ckVer) : null, styleRow), prompts, loraBox, setBox, srcBox, runBox,
       h('div', { class: 'tgg-bar' }, dest, go)));
+    const scr = main.querySelector('.screen'); if (scr) { scr.style.paddingBottom = '0'; scr.querySelector('.screen-inner').style.paddingBottom = '0'; }
     if (TgGen.pending().length) TgGen.poll();
   },
 };
