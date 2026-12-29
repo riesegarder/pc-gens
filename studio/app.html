@@ -168,7 +168,8 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 .tadd input { font-family: var(--mono); font-size: 13px; }
 .tmiss { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: #e9a700; }
 .wstep { display: flex; align-items: center; gap: 4px; }
-.wstep input { width: 70px; text-align: center; font-variant-numeric: tabular-nums; }
+.wstep input { width: 70px; text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+.wstep input::-webkit-inner-spin-button, .wstep input::-webkit-outer-spin-button { -webkit-appearance: none; display: none; margin: 0; }
 .wstep button { min-width: 40px; padding: 0; }
 
 .sugs { display: flex; flex-direction: column; gap: 2px; }
@@ -354,7 +355,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v1.1.1: Tag box no longer scrolls the page on a PC">
+<meta name="publish-note" content="v1.1.2: No extra arrows in the strength boxes">
 </head>
 <body>
 <div id="app"></div>
@@ -362,7 +363,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.1.1';
+const APP_VERSION = '1.1.2';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
