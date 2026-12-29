@@ -264,6 +264,10 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 .pt-recent .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 .mv { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+a.tgl { color: inherit; text-decoration: none; } a.tgl .lk { flex: none; color: var(--dim); opacity: .8; } a.mv { border-radius: 9px; cursor: pointer; } a.mv:active { filter: brightness(1.3); }
+@media (hover: hover) { a.tgl:hover b, a.tgl.tx:hover { text-decoration: underline; text-underline-offset: 3px; } a.tgl:hover .lk { color: var(--accent); opacity: 1; } }
+a.tgl.tx { color: var(--accent); } a.tgl.tx .lk { width: 12px; height: 12px; margin-left: 4px; vertical-align: -1px; color: inherit; }
+.mvp-row a.tgl { flex: none; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 9px; }
 .mv-cov { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; flex: none; display: inline-flex; align-items: center; justify-content: center; background: var(--bg4); color: var(--dim); }
 .mv-n { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .mv-n b { font-size: 13px; font-weight: 600; color: var(--fg2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -355,7 +359,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v1.1.3: Previews in the shape of the picture">
+<meta name="publish-note" content="v1.1.4: Models and LoRAs open their Tungsten page">
 </head>
 <body>
 <div id="app"></div>
@@ -363,7 +367,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.1.3';
+const APP_VERSION = '1.1.4';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -863,7 +867,8 @@ function tgPickModel(type, base) {
       let cur = g.versions[0];
       const vsel = g.versions.length > 1 ? h('select', { class: 'mvp-ver', 'aria-label': 'Version', onclick: e => e.stopPropagation(), onchange: e => { e.stopPropagation(); cur = g.versions.find(v => v.uuid === vsel.value) || cur; } }, g.versions.map((v, j) => h('option', { value: v.uuid }, (v.name || '?') + (j === 0 ? ' (latest)' : '')))) : null;
       const sub = [g.versions.length === 1 ? cur.name : g.versions.length + ' versions', tgBaseName(g.base), g.type === 'embedding' ? (cur.extra?.negative ?? cur.negative ? 'negative' : 'positive') : '', type === 'lora' ? loraNoteLine(g.key, cur.uuid) : ''].filter(Boolean).join(' · ');
-      return h('div', { class: 'mvp-row', role: 'button', tabindex: 0, onclick: () => pick(cur) }, img, h('div', { class: 'col grow', style: { gap: '2px', minWidth: 0 } }, h('b', { class: 'ellipsis' }, g.name), h('span', { class: 'dim ellipsis' }, sub)), vsel);
+      const lk = h('span'); const drawLk = () => lk.replaceChildren(tgLink({ ...cur, model_uuid: cur.model_uuid || (g.versions.some(v => v.uuid === g.key) ? '' : g.key) }, '', icon('open', { cls: 'sm lk' }))); drawLk(); vsel?.addEventListener('change', drawLk);
+      return h('div', { class: 'mvp-row', role: 'button', tabindex: 0, onclick: () => pick(cur) }, img, h('div', { class: 'col grow', style: { gap: '2px', minWidth: 0 } }, h('b', { class: 'ellipsis' }, g.name), h('span', { class: 'dim ellipsis' }, sub)), vsel, lk);
     };
     const match = v => (!type || v.model_type === type) && (!st.base || v.model_base === st.base) && (!st.q || ((v.model_name || '') + ' ' + (v.name || '')).toLowerCase().includes(st.q.toLowerCase()));
     const what = () => [st.liked ? 'liked' : '', st.base ? tgBaseName(st.base) : '', type === 'checkpoint' ? 'models' : type + 's', st.q ? `with “${st.q}”` : ''].filter(Boolean).join(' ');
@@ -1362,9 +1367,23 @@ function section(key, title, { open: dflt, preview, body, badge, badgeCls, re, e
     eye ? h('div', { class: 'sec-hw' }, hd, h('button', { class: 'ghost sec-eye', 'aria-pressed': String(!eye.off), 'aria-label': (eye.off ? 'Turn on: ' : 'Turn off: ') + title, onclick: () => { eye.set(!eye.off); re(); } }, icon(eye.off ? 'eyeoff' : 'eye'))) : hd,
     open ? h('div', { class: 'sec-b' }, body()) : h('div', { class: 'sec-p', role: 'button', tabindex: 0, onclick: toggle }, preview()));
 }
-function mvLine(mv, weight, kind) {
-  const k = TgMv.of(mv) || mv || {};
-  return h('div', { class: 'mv' }, k.cover ? h('img', { alt: '', class: 'mv-cov', loading: 'lazy', src: k.cover }) : h('span', { class: 'mv-cov' }, icon(kind === 'checkpoint' ? 'image' : kind === 'lora' ? 'layers' : 'hash', { cls: 'sm' })),
+const tgModelUrl = k => k?.model_uuid ? 'https://tungsten.run/model/' + encodeURIComponent(k.model_uuid) + '?model_version=' + encodeURIComponent(k.uuid) : '';
+function tgLink(mv, cls, ...kids) {
+  const id = mv.uuid, url = () => tgModelUrl(TgMv.get(id)) || tgModelUrl(mv); let asked = null;
+  const ask = () => asked = asked || TgApi.get('/model_versions/' + id).then(d => { TgMv.remember({ ...d, uuid: id, model_uuid: d.model_uuid || d.model?.uuid }); const u = url(); if (u) a.href = u; return u; }, e => { asked = null; throw e; });
+  const a = h('a', { class: 'tgl ' + (cls || ''), target: '_blank', rel: 'noopener', title: 'Open on Tungsten', ...(url() ? { href: url() } : { role: 'link', tabindex: 0 }) }, ...kids);
+  const early = () => { if (!a.href && TgApi.linked()) ask().catch(() => {}); };
+  a.addEventListener('pointerenter', early); a.addEventListener('pointerdown', early);
+  const open = async e => {
+    e.stopPropagation(); if (a.href) return; e.preventDefault();
+    if (!TgApi.linked()) return toast('Link Tungsten first: Studio has to ask for this page\'s address once', 'err');
+    try { const u = await ask(); if (!u) throw new Error('Tungsten did not say which page it is'); if (!window.open(u, '_blank')) toast('The browser blocked the new tab: tap it again'); } catch (er) { toast('Could not open the page: ' + er.message, 'err'); }
+  };
+  a.addEventListener('click', open); a.addEventListener('keydown', e => { if (e.key === 'Enter' && !a.href) open(e); }); return a;
+}
+function mvLine(mv, weight, kind, link) {
+  const k = TgMv.of(mv) || mv || {}, box = (...kids) => link && k.uuid ? tgLink(k, 'mv', ...kids, icon('open', { cls: 'sm lk' })) : h('div', { class: 'mv' }, ...kids);
+  return box( k.cover ? h('img', { alt: '', class: 'mv-cov', loading: 'lazy', src: k.cover }) : h('span', { class: 'mv-cov' }, icon(kind === 'checkpoint' ? 'image' : kind === 'lora' ? 'layers' : 'hash', { cls: 'sm' })),
     h('div', { class: 'mv-n' }, h('b', null, TgMv.label(mv)), h('span', null, [TgMv.version(mv), kind === 'embedding' ? (k.negative ? 'negative' : 'positive') : '', kind === 'checkpoint' ? tgBaseName(k.model_base) : ''].filter(Boolean).join(' · '))),
     weight != null ? h('span', { class: 'mv-w' }, fmtW(weight)) : null);
 }
@@ -1414,7 +1433,7 @@ const GenPane = {
     const ck = f.ck;
     const pickCk = async () => { const mv = await tgPickModel('checkpoint'); if (!mv) return; if (!('models' in (SETTINGS.fold || {}))) setOpen('models', true); f.ck = TgMv.slim(mv); const sp = Form.spec(); if (!sp.samplers.includes(f.sampler)) f.sampler = sp.samplers[0]; this.changed('models', 'prompt', 'neg', 'settings'); };
     const verSel = (mv, set) => { const sib = tgSiblings(mv); if (sib.length < 2) return null; return h('select', { 'aria-label': 'Version', onchange: e => { set(TgMv.slim(TgMv.get(e.target.value))); Form.save(); re(); } }, sib.map((v, j) => h('option', { value: v.uuid, selected: v.uuid === mv.uuid }, (v.name || '?') + (j === 0 ? ' (latest)' : '')))); };
-    const addOn = (kind, arr, l, i) => h('div', { class: 'mv-row' }, mvLine(l.mv, null, kind),
+    const addOn = (kind, arr, l, i) => h('div', { class: 'mv-row' }, mvLine(l.mv, null, kind, true),
       h('div', { class: 'acts' }, weightStep(() => l.weight, v => { l.weight = v; Form.save(); }), verSel(l.mv, mv => { l.mv = mv; }),
         kind === 'lora' && (TgMv.of(l.mv)?.trigger || []).length ? h('span', { class: 'badge' }, plural(TgMv.of(l.mv).trigger.length, 'trigger')) : null,
         kind === 'lora' && Loras.note(l.mv.uuid) ? h('button', { class: 'badge lnote', onclick: () => loraSheet(l.mv.uuid) }, Loras.note(l.mv.uuid)) : null,
@@ -1430,7 +1449,7 @@ const GenPane = {
     return section('models', 'Model & LoRAs', { open: !ck, re: () => this.re('models'), badge: ck ? (n ? n + ' add-on' + (n > 1 ? 's' : '') : '') : 'pick a model', badgeCls: ck ? '' : 'warn',
       preview: () => [ck ? mvLine(ck, null, 'checkpoint') : h('div', { class: 'hint' }, 'No model yet'), ...f.loras.map(l => mvLine(l.mv, l.weight, 'lora')), ...f.embeddings.map(l => mvLine(l.mv, l.weight, 'embedding'))],
       body: () => [
-        h('div', { class: 'mv-row' }, ck ? mvLine(ck, null, 'checkpoint') : h('div', { class: 'hint' }, 'No model yet'), h('div', { class: 'acts' }, h('button', { class: 'small', onclick: pickCk }, ck ? 'Change model' : 'Pick a model'), ck ? verSel(ck, mv => { f.ck = mv; }) : null)),
+        h('div', { class: 'mv-row' }, ck ? mvLine(ck, null, 'checkpoint', true) : h('div', { class: 'hint' }, 'No model yet'), h('div', { class: 'acts' }, h('button', { class: 'small', onclick: pickCk }, ck ? 'Change model' : 'Pick a model'), ck ? verSel(ck, mv => { f.ck = mv; }) : null)),
         h('div', { class: 'label', style: { margin: '6px 0 0' } }, 'LoRAs'), ...f.loras.map((l, i) => addOn('lora', f.loras, l, i)),
         h('button', { class: 'small', onclick: () => add('lora') }, icon('plus', { cls: 'sm' }), 'Add a LoRA'),
         h('div', { class: 'label', style: { margin: '6px 0 0' } }, 'Embeddings'), ...f.embeddings.map((l, i) => addOn('embedding', f.embeddings, l, i)),
@@ -1694,8 +1713,9 @@ function openViewer(id, ids) {
     let x0 = null; big.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true }); big.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60) go(dx < 0 ? 1 : -1); });
     const onTg = p.tg && !p.tg.deleted, left = onTg && !p.tg.saved ? tgDaysLeft(p.tg.created, false) : null;
     const act = (ic, label, fn, cls = '') => h('button', { class: 'small ' + cls, onclick: fn }, icon(ic, { cls: 'sm' }), label);
-    const kv = []; const add = (k, v) => { if (v != null && v !== '') kv.push(h('span', null, k), h('span', null, String(v))); };
-    if (r) { add('Model', r.model ? r.model.name + (r.model.version ? ' · ' + r.model.version : '') : ''); for (const l of r.loras || []) add('LoRA', l.name + (l.version ? ' · ' + l.version : '') + ' — ' + fmtW(l.weight)); for (const l of r.embeddings || []) add('Embedding', l.name + ' — ' + fmtW(l.weight)); add('Size', p.w + '×' + p.h); add('Steps', r.steps); add('CFG', r.cfg); add('Sampler', [r.sampler, r.scheduler].filter(Boolean).join(' · ')); add('Seed', r.seed); add('Clip skip', r.clip_skip); add('Strength', r.denoise); }
+    const kv = []; const add = (k, v) => { if (v != null && v !== '') kv.push(h('span', null, k), h('span', null, v instanceof Node || Array.isArray(v) ? v : String(v))); };
+    const pg = (x, text) => x.uuid ? tgLink(TgMv.get(x.uuid) || { uuid: x.uuid }, 'tx', text, icon('open', { cls: 'lk' })) : text;
+    if (r) { add('Model', r.model ? pg(r.model, r.model.name + (r.model.version ? ' · ' + r.model.version : '')) : ''); for (const l of r.loras || []) add('LoRA', [pg(l, l.name + (l.version ? ' · ' + l.version : '')), ' — ' + fmtW(l.weight)]); for (const l of r.embeddings || []) add('Embedding', [pg(l, l.name), ' — ' + fmtW(l.weight)]); add('Size', p.w + '×' + p.h); add('Steps', r.steps); add('CFG', r.cfg); add('Sampler', [r.sampler, r.scheduler].filter(Boolean).join(' · ')); add('Seed', r.seed); add('Clip skip', r.clip_skip); add('Strength', r.denoise); }
     add('Project', Projects.name(p.project)); add('Made', new Date(p.created).toLocaleString()); add('On Tungsten', !p.tg ? '' : p.tg.deleted ? 'deleted there' : p.tg.saved ? 'in its Library' : left != null ? (left > 0 ? `expires in ${left} days` : 'expired') : '');
     body.replaceChildren(
       ...present([h('div', { class: 'vnav' }, h('button', { class: 'ghost icon', 'aria-label': 'Previous', disabled: i <= 0, onclick: () => go(-1) }, icon('back')), h('span', { class: 'dim', style: { fontSize: '12px' } }, ids.length > 1 ? `${i + 1} / ${ids.length}` : ''), h('button', { class: 'ghost icon', 'aria-label': 'Next', disabled: i >= ids.length - 1, onclick: () => go(1) }, icon('right'))),
@@ -3402,7 +3422,7 @@ function styleSheet(s) {
         return h('div', { class: 'pic' }, img, h('button', { class: 'pic-x', 'aria-label': 'Remove example', onclick: async () => { s.pics.splice(i, 1); await save(); Blobs.gc([b]); draw(); } }, icon('x', { cls: 'sm' }))); }),
         h('button', { class: 'pic pic-add', 'aria-label': 'Add an example picture', onclick: () => pickPicture('Example picture', async p => { if (!s.pics.includes(p.blobId)) s.pics.push(p.blobId); await save(); draw(); }) }, icon('plus'))]),
       h('div', { class: 'label' }, 'Model and LoRAs'),
-      mvLine(s.ck, null, 'checkpoint'), ...s.loras.map(l => h('button', { class: 'mv-btn', onclick: () => loraSheet(l.mv.uuid) }, mvLine(l.mv, l.weight, 'lora'))), ...s.embeddings.map(l => mvLine(l.mv, l.weight, 'embedding')),
+      mvLine(s.ck, null, 'checkpoint', true), ...s.loras.map(l => h('button', { class: 'mv-btn', onclick: () => loraSheet(l.mv.uuid) }, mvLine(l.mv, l.weight, 'lora'))), ...s.embeddings.map(l => mvLine(l.mv, l.weight, 'embedding', true)),
       h('div', { class: 'pchips' }, [set.width && set.height ? set.width + '×' + set.height : '', set.steps ? set.steps + ' steps' : '', set.cfg ? 'CFG ' + set.cfg : '', set.sampler || '', set.clip_skip ? 'clip ' + set.clip_skip : ''].filter(Boolean).map(t => h('span', { class: 'pchip' }, t))),
       h('div', { class: 'label' }, 'Style tags (added to the prompt with the style)'), tagEditor(s.pos, save, { placeholder: 'e.g. flat color, thick outlines… comma adds', sections: false }),
       h('div', { class: 'label' }, 'Style negative tags'), tagEditor(s.neg, save, { placeholder: 'Negative tags for this style…', sections: false }),
@@ -3438,7 +3458,7 @@ function loraSheet(uuid) {
     const uses = o.uses.filter(u => wsel == null || fmtW(u.w) === wsel).sort((a, b) => b.p.created - a.p.created), ids = uses.map(u => u.p.id);
     const f = Form.get(), inForm = f.loras.find(l => l.mv.uuid === uuid);
     body.replaceChildren(
-      ...present([mvLine(mv, null, 'lora'),
+      ...present([mvLine(mv, null, 'lora', true),
       h('div', { class: 'row wrap' },
         h('button', { class: 'primary', onclick: () => { const w = r.lo != null && r.hi != null ? Math.round((r.lo + r.hi) * 50) / 100 : 1; if (inForm) inForm.weight = w; else { const sp = Form.spec(); if (f.loras.length + f.embeddings.length >= sp.addons) return toast(`Tungsten takes up to ${sp.addons} LoRAs + embeddings with this model`, 'err'); f.loras.push({ mv: TgMv.slim(mv), weight: w }); } Form.save(); App.redraw('gen'); m.close(); App.show('gen'); toast(TgMv.label(mv) + ' at ' + fmtW(w) + ' in Generate'); } }, icon('zap', { cls: 'sm' }), inForm ? 'Set its weight in Generate' : 'Use in Generate'),
         o.uses.length ? h('button', { onclick: () => { SETTINGS.galQ = 'lora:"' + (o.name || '').replace(/"/g, '') + '"'; saveSettings(); m.close(); App.redraw('gal'); App.show('gal'); } }, icon('gallery', { cls: 'sm' }), 'In the Gallery') : null),
@@ -3615,7 +3635,7 @@ function compareSheet(preset = {}) {
       h('input', { type: 'number', step: String(step), min: lo, max: hi, placeholder: 'add', inputmode: 'decimal', style: { width: '84px' }, onchange: e => { const v = Number(e.target.value); if (e.target.value !== '' && !isNaN(v)) { const c = clamp(Math.round(v / step) * step, lo, hi); const x = Math.round(c * 100) / 100; if (!vals.includes(x)) { vals.push(x); vals.sort((a, b) => a - b); } } draw(); upd(); } })); };
     if (!vals.length) vals.push(...def); draw(); return wrap;
   };
-  const mvList = (kind) => h('div', { class: 'stack' }, ...st.mvs.map((mv, i) => h('div', { class: 'mv-row' }, h('div', { class: 'row' }, h('div', { class: 'grow' }, mvLine(mv, kind === 'lora' ? loraMid(mv.uuid) : null, kind)), ib('x', 'Remove', () => { st.mvs.splice(i, 1); draw(); })))),
+  const mvList = (kind) => h('div', { class: 'stack' }, ...st.mvs.map((mv, i) => h('div', { class: 'mv-row' }, h('div', { class: 'row' }, h('div', { class: 'grow' }, mvLine(mv, kind === 'lora' ? loraMid(mv.uuid) : null, kind, true)), ib('x', 'Remove', () => { st.mvs.splice(i, 1); draw(); })))),
     st.mvs.length < CMP_MAX ? h('button', { class: 'small', onclick: async () => { const mv = await tgPickModel(kind, kind === 'lora' ? f.ck?.model_base : undefined); if (!mv) return; if (!st.mvs.some(x => x.uuid === mv.uuid)) st.mvs.push(TgMv.slim(mv)); if (kind === 'lora') TgMv.details(mv).then(draw); draw(); } }, icon('plus', { cls: 'sm' }), kind === 'lora' ? 'Add a LoRA to try' : 'Add a model') : null);
   const plan = () => ({ axis: st.axis, lora: st.lora, vals: st.vals || [], mvs: st.mvs, ids: st.ids, without: st.without, seed: P.same ? (f.seed !== '' && f.seed != null ? Number(f.seed) : (st.seed ??= Math.floor(Math.random() * 2 ** 31))) : '' });
   const upd = () => {
