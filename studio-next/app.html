@@ -89,6 +89,25 @@ a { color: var(--accent); }
 .ptext { font: 12px/1.45 var(--mono); color: var(--fg); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
 .ptext.neg { color: var(--dim); -webkit-line-clamp: 2; }
 .pchips { display: flex; flex-wrap: wrap; gap: 5px; }
+#poser { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #1b1b1c; }
+.po-stage { display: flex; align-items: center; justify-content: center; }
+.po-cv { display: block; touch-action: none; border-radius: 4px; box-shadow: 0 0 0 1px #333336; }
+.po-msg { color: #9d9d9d; font-size: 13px; padding: 20px; text-align: center; } .po-msg.err { color: #f48771; }
+.po-bar { gap: 6px; }
+.po-bar .seg { flex: 1.4; } .po-bar .seg button { flex: 1; min-height: 40px; padding: 0 6px; font-size: 13px; }
+.po-btn { flex: 1; min-height: 48px; padding: 2px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: #cccccc; }
+.po-btn:disabled { opacity: .35; }
+.po-place { flex: 1; min-height: 44px; }
+.po-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.po-grid button { min-height: 40px; font-size: 13px; padding: 0 8px; }
+.po-sl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 8px; }
+.po-sl .pt-rng { width: auto; } .po-sl .pt-rng input { min-height: 30px; }
+.po-top .pt-rng { width: 108px; }
+#poser-ov { position: fixed; inset: 0; z-index: 40; background: #1b1b1c; display: flex; flex-direction: column; }
+.po-head { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--border); min-height: 52px; }
+.po-t { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; } .po-t b { color: var(--fg2); font-size: 14px; } .po-t span { color: var(--dim); font-size: 12px; }
+.po-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pic .bdg.warn { background: #5a3d00; color: #ffcc66; }
 .lib-seg { display: flex; margin-bottom: 4px; } .lib-seg button { flex: 1; padding: 0 4px; font-size: 13px; }
 .cmp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .cmp-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -293,7 +312,7 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="1.0.0-a6: Compare runs side by side, inpaint test with LoRAs">
+<meta name="publish-note" content="1.0.0-a7: pose figure in Edit, On Tungsten browser in the Gallery">
 </head>
 <body>
 <div id="app"></div>
@@ -301,7 +320,7 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.0.0-a6';
+const APP_VERSION = '1.0.0-a7';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -331,6 +350,7 @@ function fmtAgo(ts) {
   return new Date(ts).toLocaleDateString();
 }
 function fmtBytes(n) { if (n < 1024) return n + ' B'; if (n < 1048576) return (n / 1024).toFixed(1) + ' KB'; if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB'; return (n / 1073741824).toFixed(2) + ' GB'; }
+const present = a => a.flat().filter(x => x != null && x !== false);
 function trunc(s, n) { s = String(s ?? ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 function toast(msg, kind) {
@@ -1053,8 +1073,8 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
     const row = (s, i) => h('button', { class: 'sug' + (i === hi ? ' hi' : ''), onpointerdown: e => e.preventDefault(), onclick: () => pick(s.t) },
       h('span', { class: 'sx' }, s.t.replace(/\\/g, '')), s.via ? h('span', { class: 'sv' }, '← ' + s.via) : null, s.typo ? h('span', { class: 'sv' }, 'typo?') : null,
       h('span', { class: 'sm ' + (s.kind || 'c' + (s.cat || 0)) }, s.kind === 'trigger' ? 'trigger · ' + trunc(s.from, 18) : s.kind === 'mine' ? (s.count ? fmtCount(s.count) + ' · ' : '') + 'used ' + (s.uses || '') : [TAG_CATS[s.cat], s.count ? fmtCount(s.count) : ''].filter(Boolean).join(' · ')));
-    sugs.replaceChildren(...shown.map(row), !exact ? h('button', { class: 'sug new', onpointerdown: e => e.preventDefault(), onclick: () => pick(q.trim()) }, h('span', { class: 'sx' }, q.trim()), h('span', { class: 'sm' }, TagDB.list && !TagDB.has(q.trim()) ? 'new tag: add as typed' : 'add')) : null,
-      !TagDB.list ? h('div', { class: 'hint', style: { margin: '2px 4px' } }, TagDB.err ? 'Tag list not loaded (' + TagDB.err + '): only your own tags are suggested' : 'Loading the tag list…') : null);
+    sugs.replaceChildren(...present([...shown.map(row), !exact ? h('button', { class: 'sug new', onpointerdown: e => e.preventDefault(), onclick: () => pick(q.trim()) }, h('span', { class: 'sx' }, q.trim()), h('span', { class: 'sm' }, TagDB.list && !TagDB.has(q.trim()) ? 'new tag: add as typed' : 'add')) : null,
+      !TagDB.list ? h('div', { class: 'hint', style: { margin: '2px 4px' } }, TagDB.err ? 'Tag list not loaded (' + TagDB.err + '): only your own tags are suggested' : 'Loading the tag list…') : null]));
   };
   const pick = t => { add([t]); inp.value = ''; suggest(); inp.focus(); keep(); };
   const keep = () => { const sc = inp.closest('.pscroll'); if (!sc || document.activeElement !== inp) return; const d = inp.getBoundingClientRect().top - (sc.getBoundingClientRect().top + 64); if (Math.abs(d) > 24) sc.scrollTop += d; };
@@ -1330,7 +1350,7 @@ const GalPane = {
     p.inner.replaceChildren(
       h('div', { class: 'gbar' }, q, h('button', { class: 'chip' + (SETTINGS.galAll ? ' on' : ''), onclick: () => { SETTINGS.galAll = !SETTINGS.galAll; saveSettings(); this.limit = 120; App.redraw('gal'); } }, 'All projects'),
         h('button', { class: 'chip' + (SETTINGS.galTakes ? ' on' : ''), title: 'Inpaint takes', onclick: () => { SETTINGS.galTakes = !SETTINGS.galTakes; saveSettings(); this.limit = 120; App.redraw('gal'); } }, 'Takes')),
-      h('div', { class: 'row' }, this.count, h('span', { class: 'spacer' }), h('button', { class: 'small ghost', onclick: () => { this.sel = this.sel ? null : new Set(); App.redraw('gal', true); } }, this.sel ? 'Done' : 'Select'), h('button', { class: 'small ghost', 'aria-label': 'Search help', onclick: galHelp }, icon('search', { cls: 'sm' }), 'Help')),
+      h('div', { class: 'row' }, this.count, h('span', { class: 'spacer' }), h('button', { class: 'small ghost', onclick: tgBrowseSheet }, icon('download', { cls: 'sm' }), 'On Tungsten'), h('button', { class: 'small ghost', onclick: () => { this.sel = this.sel ? null : new Set(); App.redraw('gal', true); } }, this.sel ? 'Done' : 'Select'), h('button', { class: 'small ghost', 'aria-label': 'Search help', onclick: galHelp }, icon('search', { cls: 'sm' }), 'Help')),
       this.grid);
     this.fillGrid(list); this.foot(p, list);
   },
@@ -1397,7 +1417,7 @@ function openViewer(id, ids) {
     if (r) { add('Model', r.model ? r.model.name + (r.model.version ? ' · ' + r.model.version : '') : ''); for (const l of r.loras || []) add('LoRA', l.name + (l.version ? ' · ' + l.version : '') + ' — ' + fmtW(l.weight)); for (const l of r.embeddings || []) add('Embedding', l.name + ' — ' + fmtW(l.weight)); add('Size', p.w + '×' + p.h); add('Steps', r.steps); add('CFG', r.cfg); add('Sampler', [r.sampler, r.scheduler].filter(Boolean).join(' · ')); add('Seed', r.seed); add('Clip skip', r.clip_skip); add('Strength', r.denoise); }
     add('Project', Projects.name(p.project)); add('Made', new Date(p.created).toLocaleString()); add('On Tungsten', !p.tg ? '' : p.tg.deleted ? 'deleted there' : p.tg.saved ? 'in its Library' : left != null ? (left > 0 ? `expires in ${left} days` : 'expired') : '');
     body.replaceChildren(
-      h('div', { class: 'vnav' }, h('button', { class: 'ghost icon', 'aria-label': 'Previous', disabled: i <= 0, onclick: () => go(-1) }, icon('back')), h('span', { class: 'dim', style: { fontSize: '12px' } }, ids.length > 1 ? `${i + 1} / ${ids.length}` : ''), h('button', { class: 'ghost icon', 'aria-label': 'Next', disabled: i >= ids.length - 1, onclick: () => go(1) }, icon('right'))),
+      ...present([h('div', { class: 'vnav' }, h('button', { class: 'ghost icon', 'aria-label': 'Previous', disabled: i <= 0, onclick: () => go(-1) }, icon('back')), h('span', { class: 'dim', style: { fontSize: '12px' } }, ids.length > 1 ? `${i + 1} / ${ids.length}` : ''), h('button', { class: 'ghost icon', 'aria-label': 'Next', disabled: i >= ids.length - 1, onclick: () => go(1) }, icon('right'))),
       big,
       h('div', { class: 'acts' },
         r ? act('retry', 'Tweak', () => { m.close(); Form.load(r); }) : null,
@@ -1418,7 +1438,7 @@ function openViewer(id, ids) {
       kv.length ? h('div', { class: 'kv' }, kv) : null,
       p.note ? h('div', { class: 'hint' }, p.note) : null,
       r?.pos ? h('div', null, h('div', { class: 'label', style: { margin: '2px 0 6px' } }, 'Prompt'), h('div', { class: 'ptag' }, r.pos)) : null,
-      r?.neg ? h('div', null, h('div', { class: 'label', style: { margin: '2px 0 6px' } }, 'Negative'), h('div', { class: 'ptag' }, r.neg)) : null);
+      r?.neg ? h('div', null, h('div', { class: 'label', style: { margin: '2px 0 6px' } }, 'Negative'), h('div', { class: 'ptag' }, r.neg)) : null]));
   };
   m = Modal.open({ title: 'Picture', wide: true, body }); draw();
 }
@@ -2558,6 +2578,7 @@ function editMore() {
     { icon: 'clipboard', label: 'Paste as a new layer', onClick: () => paintPaste() },
     { icon: 'upload', label: 'Add a picture from this device as a layer', onClick: () => pickLocalImage(f => paintReceive(f, f.name.replace(/\.\w+$/, ''))) },
     { icon: 'plus', label: 'New blank canvas…', onClick: paintNewBlank },
+    { icon: 'user', label: 'Pose a 3D figure…', meta: 'a guide layer', onClick: () => openPoser() },
     { sep: true },
     { icon: 'mask', label: 'Inpaint mask…', onClick: paintMaskMenu },
     has && { icon: 'zap', label: 'Generate here…', meta: 'quick, without leaving Edit', onClick: () => inpaintSheet() },
@@ -2590,10 +2611,10 @@ function inpaintSheet() {
   const drawPrompt = () => {
     const trigs = () => f.loras.flatMap(l => (TgMv.of(l.mv)?.trigger || []).flatMap(splitTags).map(t => ({ t, n: tagNorm(t), from: TgMv.label(l.mv) })));
     promptBox.replaceChildren(
-      seg([[false, 'Generate\'s prompt'], [true, 'Own prompt']], !!o.own, v => { o.own = v; if (v && !o.pos.length) o.pos = f.pos.filter(x => !x.off).map(x => ({ t: x.t })); saveSettings(); drawPrompt(); }),
+      ...present([seg([[false, 'Generate\'s prompt'], [true, 'Own prompt']], !!o.own, v => { o.own = v; if (v && !o.pos.length) o.pos = f.pos.filter(x => !x.off).map(x => ({ t: x.t })); saveSettings(); drawPrompt(); }),
       o.own ? tagEditor(o.pos, () => saveSettings(), { placeholder: 'What goes in the masked area… comma adds', extra: trigs })
         : h('div', { class: 'ptext' }, Form.on(f.pos).join(', ') || '— (empty: add tags in Generate)'),
-      o.own ? h('div', { class: 'hint' }, 'Tip: describe the whole picture, with what should be in the masked area. Keep the LoRAs\' trigger words in.') : null);
+      o.own ? h('div', { class: 'hint' }, 'Tip: describe the whole picture, with what should be in the masked area. Keep the LoRAs\' trigger words in.') : null]));
   };
   drawPrompt();
   const rng = h('input', { type: 'range', min: 0.1, max: 1, step: 0.01, value: o.denoise, style: { flex: 1 } });
@@ -2785,7 +2806,8 @@ const EditPane = {
       tools.innerHTML = '';
       tools.append(h('button', { class: 'pt-tool pt-mtool' + (Paint.maskMode ? ' on' : ''), 'aria-label': 'Inpaint mask', title: 'Inpaint mask (Q)', 'aria-pressed': String(!!Paint.maskMode), onclick: () => Paint.setMaskMode(!Paint.maskMode) }, icon('mask')), h('span', { class: 'pt-sep' }));
       for (const [k, label, key] of PAINT_TOOLS) tools.append(h('button', { class: 'pt-tool' + (Paint.tool === k ? ' on' : ''), 'aria-label': label, title: `${label} (${key.toUpperCase()})`, 'aria-pressed': String(Paint.tool === k), onclick: () => Paint.setTool(k) }, icon(PAINT_ICON[k])));
-      tools.append(h('span', { class: 'pt-sep' }), h('button', { class: 'pt-tool', 'aria-label': 'Adjust colours', title: 'Adjust colours (U)', onclick: () => Paint.adjOpen() }, icon('sliders')));
+      tools.append(h('span', { class: 'pt-sep' }), h('button', { class: 'pt-tool', 'aria-label': 'Adjust colours', title: 'Adjust colours (U)', onclick: () => Paint.adjOpen() }, icon('sliders')),
+        h('button', { class: 'pt-tool', 'aria-label': 'Pose figure', title: 'Pose a 3D figure', onclick: () => openPoser() }, icon('user')));
     };
     let actsKey = '';
     const drawActs = force => {
@@ -2871,7 +2893,8 @@ const EditPane = {
         h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
           h('button', { onclick: () => paintPaste() }, icon('clipboard', { cls: 'sm' }), 'Paste'),
           h('button', { onclick: () => pickLocalImage(f => paintReceive(f, f.name.replace(/\.\w+$/, ''))) }, icon('upload', { cls: 'sm' }), 'Device'),
-          h('button', { onclick: paintNewBlank }, icon('plus', { cls: 'sm' }), 'Blank')),
+          h('button', { onclick: paintNewBlank }, icon('plus', { cls: 'sm' }), 'Blank'),
+          h('button', { onclick: () => openPoser() }, icon('user', { cls: 'sm' }), 'Pose a figure')),
         pasteBox(b => paintReceive(b), 'Or long-press here, then tap Paste')));
     };
     const layout = () => {
@@ -2923,7 +2946,7 @@ const EditPane = {
     const holdStart = (name, e) => { if (holdKey || e.repeat || !['brush', 'fill', 'eraser'].includes(Paint.tool) || Paint.stroke) return false; e.preventDefault(); holdKey = name; Paint.holdPick = true; Paint.setTool('picker'); cursor(); return true; };
     const holdEnd = () => { const back = Paint.prevTool; holdKey = null; Paint.holdPick = false; if (Paint.tool === 'picker') { if (Paint.pick) Paint.pickEnd(); Paint.setTool(['fill', 'eraser'].includes(back) ? back : 'brush'); } cursor(); };
     const onKey = e => {
-      if (App.tab !== v || !Paint.doc || $('#modal-root').children.length || typing()) return;
+      if (App.tab !== v || !Paint.doc || $('#modal-root').children.length || $('#poser-ov') || typing()) return;
       const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey, sh = e.shiftKey;
       if (k === ' ') { e.preventDefault(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); if (!Paint.space) { Paint.space = true; cursor(); } return; }
       if (Paint.adj) {
@@ -2985,7 +3008,7 @@ const EditPane = {
     const onBlur = () => { if (Paint.space) { Paint.space = false; cursor(); } if (holdKey) holdEnd(); };
     window.addEventListener('blur', onBlur);
     const onPaste = e => {
-      if (App.tab !== v || $('#modal-root').children.length) return;
+      if (App.tab !== v || $('#modal-root').children.length || $('#poser-ov')) return;
       if (/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) return;
       const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith('image/'));
       if (f) { e.preventDefault(); paintReceive(f); }
@@ -3085,7 +3108,7 @@ function styleSheet(s) {
     const made = Styles.pictures(s), set = s.set || {};
     const exIds = made.map(p => p.id);
     body.replaceChildren(
-      h('div', { class: 'row' }, h('button', { class: 'primary grow', onclick: () => { m.close(); useStyle(s); } }, icon('zap', { cls: 'sm' }), 'Use in Generate'),
+      ...present([h('div', { class: 'row' }, h('button', { class: 'primary grow', onclick: () => { m.close(); useStyle(s); } }, icon('zap', { cls: 'sm' }), 'Use in Generate'),
         ib('more', 'More', () => Modal.menu(s.name, [
           { icon: 'pen', label: 'Rename', onClick: async () => { const t = await Modal.prompt({ title: 'Style name', value: s.name }); if (t && t.trim()) { s.name = t.trim(); await save(); draw(); } } },
           { icon: 'retry', label: 'Replace with Generate\'s setup', meta: 'model, LoRAs, settings', onClick: async () => { try { const n = Styles.fromForm(s.name); Object.assign(s, { ck: n.ck, loras: n.loras, embeddings: n.embeddings, set: n.set }); await save(); draw(); toast('Updated from Generate', 'ok'); } catch (e) { toast(e.message, 'err'); } } },
@@ -3101,7 +3124,7 @@ function styleSheet(s) {
       h('div', { class: 'label' }, 'Style tags (added to the prompt with the style)'), tagEditor(s.pos, save, { placeholder: 'e.g. flat color, thick outlines… comma adds' }),
       h('div', { class: 'label' }, 'Style negative tags'), tagEditor(s.neg, save, { placeholder: 'Negative tags for this style…' }),
       h('div', { class: 'label' }, 'Notes'), noteBox(s, save),
-      made.length ? h('div', null, h('div', { class: 'label' }, 'Made with this style (' + made.length + ')'), h('div', { class: 'ggrid' }, made.slice(0, 30).map(p => h('button', { class: 'pic', onclick: () => openViewer(p.id, exIds) }, picImg(p))))) : null);
+      made.length ? h('div', null, h('div', { class: 'label' }, 'Made with this style (' + made.length + ')'), h('div', { class: 'ggrid' }, made.slice(0, 30).map(p => h('button', { class: 'pic', onclick: () => openViewer(p.id, exIds) }, picImg(p))))) : null]));
   };
   m = Modal.open({ title: s.name, wide: true, body }); draw();
 }
@@ -3132,7 +3155,7 @@ function loraSheet(uuid) {
     const uses = o.uses.filter(u => wsel == null || fmtW(u.w) === wsel).sort((a, b) => b.p.created - a.p.created), ids = uses.map(u => u.p.id);
     const f = Form.get(), inForm = f.loras.find(l => l.mv.uuid === uuid);
     body.replaceChildren(
-      mvLine(mv, null, 'lora'),
+      ...present([mvLine(mv, null, 'lora'),
       h('div', { class: 'row wrap' },
         h('button', { class: 'primary', onclick: () => { const w = r.lo != null && r.hi != null ? Math.round((r.lo + r.hi) * 50) / 100 : 1; if (inForm) inForm.weight = w; else { const sp = Form.spec(); if (f.loras.length + f.embeddings.length >= sp.addons) return toast(`Tungsten takes up to ${sp.addons} LoRAs + embeddings with this model`, 'err'); f.loras.push({ mv: TgMv.slim(mv), weight: w }); } Form.save(); App.redraw('gen'); m.close(); App.show('gen'); toast(TgMv.label(mv) + ' at ' + fmtW(w) + ' in Generate'); } }, icon('zap', { cls: 'sm' }), inForm ? 'Set its weight in Generate' : 'Use in Generate'),
         o.uses.length ? h('button', { onclick: () => { SETTINGS.galQ = 'lora:"' + (o.name || '').replace(/"/g, '') + '"'; SETTINGS.galTakes = true; saveSettings(); m.close(); App.redraw('gal'); App.show('gal'); } }, icon('gallery', { cls: 'sm' }), 'In the Gallery') : null),
@@ -3146,7 +3169,7 @@ function loraSheet(uuid) {
       h('div', { class: 'label' }, o.uses.length ? `Pictures with it (${o.uses.length})` : 'No pictures with it yet'),
       ws.length > 1 ? h('div', { class: 'row wrap' }, h('button', { class: 'chip' + (wsel == null ? ' on' : ''), onclick: () => { wsel = null; draw(); } }, 'All weights'), ...ws.map(w => h('button', { class: 'chip' + (wsel === w ? ' on' : ''), onclick: () => { wsel = w; draw(); } }, w))) : null,
       uses.length ? h('div', { class: 'ggrid' }, uses.slice(0, 60).map(u => h('button', { class: 'pic', onclick: () => openViewer(u.p.id, ids) }, picImg(u.p), h('span', { class: 'bdg' }, fmtW(u.w) + (u.p.take ? ' · take' : u.p.recipe?.src?.masked || u.p.recipe?.inpaint ? ' · inpaint' : ''))))) : null,
-      r.manual || Data.loras.has(uuid) ? h('button', { class: 'small ghost', style: { color: 'var(--red)' }, onclick: async () => { if (!await Modal.confirm('Delete your notes on this LoRA? Its pictures stay.', { okLabel: 'Delete notes', danger: true })) return; await Data.remove('loras', uuid); App.redraw('lib'); App.redraw('gen', true); m.close(); } }, icon('trash', { cls: 'sm' }), 'Delete my notes') : null);
+      r.manual || Data.loras.has(uuid) ? h('button', { class: 'small ghost', style: { color: 'var(--red)' }, onclick: async () => { if (!await Modal.confirm('Delete your notes on this LoRA? Its pictures stay.', { okLabel: 'Delete notes', danger: true })) return; await Data.remove('loras', uuid); App.redraw('lib'); App.redraw('gen', true); m.close(); } }, icon('trash', { cls: 'sm' }), 'Delete my notes') : null]));
     if (!k.full && TgApi.linked() && !draw._asked) { draw._asked = 1; TgMv.details(mv).then(() => { if (body.isConnected) draw(); }).catch(() => { }); }
   };
   m = Modal.open({ title: 'LoRA', wide: true, body }); draw();
@@ -3178,7 +3201,7 @@ function charSheet(c) {
     const made = Chars.pictures(c), ids = made.map(p => p.id), st = c.style && Data.styles.get(c.style);
     const name = h('input', { type: 'text', value: c.name, 'aria-label': 'Name', onchange: () => { c.name = name.value.trim() || c.name; save(); m.el.querySelector('.sheet-head .t').textContent = c.name; } });
     body.replaceChildren(
-      h('div', { class: 'row' }, h('button', { class: 'primary grow', onclick: () => { m.close(); charUseMenu(c); } }, icon('zap', { cls: 'sm' }), 'Use in Generate'),
+      ...present([h('div', { class: 'row' }, h('button', { class: 'primary grow', onclick: () => { m.close(); charUseMenu(c); } }, icon('zap', { cls: 'sm' }), 'Use in Generate'),
         ib('more', 'More', () => Modal.menu(c.name, [
           { icon: 'copy', label: 'Duplicate', onClick: async () => { const d = { ...structuredClone(c), id: uid('ch_'), name: c.name + ' copy', created: Date.now() }; await Data.put('chars', d); App.redraw('lib'); m.close(); charSheet(d); } },
           { icon: 'folder', label: 'Move to another project', onClick: () => Modal.menu('Move to', Projects.all().map(pr => ({ icon: 'folder', label: pr.name, on: pr.id === c.project, onClick: async () => { c.project = pr.id; await save(); toast('Moved to ' + pr.name); } }))) },
@@ -3201,7 +3224,7 @@ function charSheet(c) {
       ...c.loras.map((l, i) => h('div', { class: 'mv-row' }, h('button', { class: 'mv-btn', onclick: () => loraSheet(l.mv.uuid) }, mvLine(l.mv, null, 'lora')), h('div', { class: 'acts' }, weightStep(() => l.weight, v => { l.weight = v; save(); }), h('span', { class: 'spacer' }), ib('x', 'Remove', async () => { c.loras.splice(i, 1); await save(); draw(); })))),
       h('button', { class: 'small', onclick: async () => { const mv = await tgPickModel('lora', st?.ck?.model_base || Form.get().ck?.model_base); if (!mv) return; if (!c.loras.some(x => x.mv.uuid === mv.uuid)) c.loras.push({ mv: TgMv.slim(mv), weight: 1 }); await save(); draw(); } }, icon('plus', { cls: 'sm' }), 'Add a LoRA'),
       h('div', { class: 'label' }, 'Notes'), noteBox(c, save),
-      made.length ? h('div', null, h('div', { class: 'label' }, 'Pictures of ' + c.name + ' (' + made.length + ')'), h('div', { class: 'ggrid' }, made.slice(0, 30).map(p => h('button', { class: 'pic', onclick: () => openViewer(p.id, ids) }, picImg(p))))) : null);
+      made.length ? h('div', null, h('div', { class: 'label' }, 'Pictures of ' + c.name + ' (' + made.length + ')'), h('div', { class: 'ggrid' }, made.slice(0, 30).map(p => h('button', { class: 'pic', onclick: () => openViewer(p.id, ids) }, picImg(p))))) : null]));
   };
   m = Modal.open({ title: c.name, wide: true, body }); draw();
 }
@@ -3387,6 +3410,543 @@ function compareCard(c) {
     h('button', { class: 'run-h', onclick: () => openCompare(c) }, h('span', { class: 'chev dim' }, icon('flask', { cls: 'sm' })),
       h('span', { class: 'ti' }, h('b', null, 'Compare · ' + cmpAxisName(c.axis) + (c.what ? ' · ' + c.what : '') + (c.inpaint ? ' · inpaint' : '')), h('span', null, [fmtAgo(c.at), wait ? wait + ' coming' : plural(done, 'picture'), plural(c.variants.length, 'variant')].join(' · '))), icon('right', { cls: 'sm' })),
     h('div', { class: 'run-b' }, h('div', { class: 'cmp-mini' }, rows.map(x => h('div', { class: 'cmp-cell' }, cmpTile(x.items[0], ids), h('div', { class: 'cmp-l' }, h('b', null, x.v.label)))))));
+}
+
+const tgPicCache = new Map(); let tgPicBusy = 0; const tgPicQueue = [];
+function tgPicNext() { while (tgPicBusy < 4 && tgPicQueue.length) { const [url, ok, no] = tgPicQueue.shift(); tgPicBusy++; TgApi.blob(url).then(b => ok(URL.createObjectURL(b)), no).finally(() => { tgPicBusy--; tgPicNext(); }); } }
+function tgPicVia(url) { let p = tgPicCache.get(url); if (!p) { p = new Promise((ok, no) => { tgPicQueue.push([url, ok, no]); tgPicNext(); }); tgPicCache.set(url, p); p.catch(() => tgPicCache.delete(url)); } return p; }
+function tgImg(im) {
+  const img = h('img', { alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' });
+  const have = Pics.byTg().get(im.uuid); if (have?.blobId) { setImgSrc(img, have.blobId, 'thumb'); return img; }
+  const url = tgUrl(im, false); if (url) tgPicVia(url).then(u => { img.src = u; }, () => { img.alt = '×'; });
+  return img;
+}
+const TgBrowse = {
+  st: { ws: { tab: 'ws' }, lib: { tab: 'lib' } },
+  async load(st, more) {
+    if (st._busy) return; st._busy = true; st.err = null; this.draw?.();
+    try {
+      const params = { limit: 60, sort: 'newest' }; if (more && st.next) params.cursor = st.next;
+      if (st.tab === 'lib') { if (st.tag === '-') params.untagged = true; else if (st.tag) params.tag = st.tag; }
+      const r = await TgApi.get(st.tab === 'lib' ? '/generated_images/saved' : '/generated_images/unsaved', params, { full: true });
+      const got = Array.isArray(r.data) ? r.data : r.data?.data || [];
+      st.items = more ? [...(st.items || []), ...got] : got; st.next = r.headers?.['x-next-cursor'] || null;
+      for (const im of got) for (const mv of im.generation?.model_versions || []) TgMv.remember(mv);
+      if (st.tab === 'lib' && !st.tags) { try { const t = await TgApi.get('/user/private_tags'); st.tags = (Array.isArray(t) ? t : t?.data || []).map(x => typeof x === 'string' ? x : x.name || x.tag).filter(Boolean); } catch (e) { st.tags = []; } }
+    } catch (e) { st.err = e.message; if (!st.items) st.items = []; }
+    st._busy = false; this.draw?.();
+  },
+};
+const tgCreated = im => Date.parse(im.created_at || '') || Date.now();
+function tgBrowseSheet() {
+  if (!TgApi.linked()) return relaySheet();
+  let m, tab = SETTINGS.tgbTab === 'lib' ? 'lib' : 'ws', sel = new Set(), picking = false;
+  const body = h('div', { class: 'stack' }), foot = h('div', { class: 'row grow', style: { gap: '8px', flexWrap: 'wrap' } });
+  const draw = TgBrowse.draw = () => {
+    if (!m?.el.isConnected && m) return;
+    const st = TgBrowse.st[tab], have = Pics.byTg(), items = st.items || [];
+    const notIn = items.filter(im => !have.has(im.uuid));
+    const soon = tab === 'ws' ? notIn.filter(im => (tgDaysLeft(tgCreated(im), false) ?? 99) <= 3).length : 0;
+    body.replaceChildren(
+      ...present([h('div', { class: 'seg lib-seg' }, [['ws', 'Workspace'], ['lib', 'Library']].map(([k, l]) => h('button', { class: k === tab ? 'on' : '', onclick: () => { tab = k; SETTINGS.tgbTab = k; saveSettings(); sel.clear(); if (!TgBrowse.st[k].items) TgBrowse.load(TgBrowse.st[k]); draw(); } }, l))),
+      h('div', { class: 'hint', style: { marginTop: 0 } }, tab === 'ws' ? 'Tungsten deletes Workspace pictures after 14 days unless they are saved to its Library.' + (soon ? ` ${plural(soon, 'picture')} not in Studio go within 3 days.` : '') : 'Pictures saved to Tungsten\'s Library stay there.'),
+      tab === 'lib' && st.tags?.length ? h('div', { class: 'row wrap' }, [['', 'All'], ...st.tags.map(t => [t, t]), ['-', 'Untagged']].map(([k, l]) => h('button', { class: 'chip' + ((st.tag || '') === k ? ' on' : ''), onclick: () => { st.tag = k; st.items = null; sel.clear(); TgBrowse.load(st); draw(); } }, l))) : null,
+      h('div', { class: 'row' }, h('span', { class: 'dim grow', style: { fontSize: '12px' } }, st._busy && !items.length ? 'Loading…' : st.err ? st.err : `${plural(items.length, 'picture')}${st.next ? '+' : ''} · ${notIn.length} not in Studio`),
+        notIn.length ? h('button', { class: 'small ghost', onclick: () => { const all = notIn.every(im => sel.has(im.uuid)); for (const im of notIn) all ? sel.delete(im.uuid) : sel.add(im.uuid); draw(); } }, notIn.every(im => sel.has(im.uuid)) ? 'Unselect' : 'Select all not in Studio') : null,
+        h('button', { class: 'small ghost', onclick: () => { picking = !picking; if (!picking) sel.clear(); draw(); } }, picking ? 'Done' : 'Select'),
+        ib('retry', 'Reload', () => { st.items = null; sel.clear(); TgBrowse.load(st); draw(); })),
+      h('div', { class: 'ggrid' }, items.map(im => {
+        const p = have.get(im.uuid), left = tab === 'ws' && !im.saved ? tgDaysLeft(tgCreated(im), false) : null, on = sel.has(im.uuid);
+        return h('button', { class: 'pic' + (on ? ' sel' : ''), onclick: () => { if (p && !sel.size && !picking) return openViewer(p.id, items.map(x => have.get(x.uuid)?.id).filter(Boolean)); on ? sel.delete(im.uuid) : sel.add(im.uuid); draw(); } }, tgImg(im),
+          sel.size || on || picking ? h('span', { class: 'ck' }, on ? icon('check', { cls: 'sm' }) : null) : null,
+          h('span', { class: 'bdg' + (left != null && left <= 3 && !p ? ' warn' : '') }, p ? 'in Studio' : left != null ? (left > 0 ? left + 'd left' : 'expiring') : im.saved || tab === 'lib' ? 'Library' : ''));
+      })),
+      st.next ? h('button', { onclick: () => TgBrowse.load(st, true), disabled: st._busy }, st._busy ? 'Loading…' : 'Load more') : null]));
+    const picked = items.filter(im => sel.has(im.uuid));
+    foot.replaceChildren(...(picked.length ? [
+      h('button', { class: 'primary grow', onclick: e => busy(e.currentTarget, 'Bringing…', async () => {
+        let n = 0, bad = 0; for (const im of picked) { try { if (!have.has(im.uuid)) { await tgArchive(im, { project: Projects.cur()?.id }); n++; } } catch (er) { bad++; } }
+        sel.clear(); App.redraw('gal'); App.redraw('lib', true); draw(); toast(`${plural(n, 'picture')} in ${Projects.cur()?.name || 'Studio'}` + (bad ? `, ${bad} failed` : ''), bad ? 'err' : 'ok');
+      }) }, icon('download', { cls: 'sm' }), `Bring ${picked.length} into Studio`),
+      ib('more', 'More', () => Modal.menu(plural(picked.length, 'picture'), [
+        tab === 'ws' ? { icon: 'bookmark', label: 'Save to Tungsten\'s Library', onClick: async () => { const tags = []; try { for (const im of picked) { await TgApi.post('/generated_images/' + im.uuid + '/save', { tags }); im.saved = true; const p = have.get(im.uuid); if (p?.tg) { p.tg.saved = true; await Data.put('pics', p); } } toast('Saved to Tungsten\'s Library', 'ok'); } catch (er) { toast(er.message, 'err'); } sel.clear(); draw(); } } : null,
+        { icon: 'trash', label: 'Delete on Tungsten', danger: true, onClick: async () => {
+          const kept = picked.filter(im => have.has(im.uuid)).length;
+          if (!await Modal.confirm({ title: 'Delete on Tungsten?', body: `${plural(picked.length, 'picture')} go from Tungsten for good.` + (kept < picked.length ? ` ${picked.length - kept} of them are not in Studio either.` : ' Studio keeps its copies.'), okLabel: 'Delete', danger: true })) return;
+          let bad = 0; for (const im of picked) { try { await TgApi.del('/generated_images/' + im.uuid); } catch (er) { if (er.status !== 404) { bad++; continue; } } const p = have.get(im.uuid); if (p?.tg) { p.tg.deleted = true; await Data.put('pics', p); } }
+          const gone = new Set(picked.map(im => im.uuid)); TgBrowse.st[tab].items = items.filter(im => !gone.has(im.uuid)); sel.clear(); draw(); toast(bad ? bad + ' could not be deleted' : 'Deleted on Tungsten', bad ? 'err' : 'ok');
+        } }])), h('button', { onclick: () => { sel.clear(); picking = false; draw(); } }, 'Cancel')] : [h('span', { class: 'dim grow', style: { fontSize: '12px' } }, 'Tap pictures to pick them (Select for ones already in Studio)'), h('button', { onclick: () => m.close() }, 'Close')]));
+  };
+  m = Modal.open({ title: 'On Tungsten', wide: true, body, foot, onClose: () => { TgBrowse.draw = null; } });
+  const st = TgBrowse.st[tab]; if (!st.items || Date.now() - (st._at || 0) > 60000) { st._at = Date.now(); TgBrowse.load(st); } draw();
+}
+
+const POSE_THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
+let poseThreeP = null;
+const loadThree = () => poseThreeP || (poseThreeP = import(POSE_THREE_URL).catch(e => { poseThreeP = null; throw new Error('Could not load the 3D engine: ' + (e.message || e)); }));
+const POSE_BODY = { sex: 'f', height: 165, heads: 7.5, build: 1, shoulders: 1, chest: 1, waist: 1, hips: 1, legs: 1, arms: 1, head: 1 };
+const POSE_SLIDERS = [['height', 'Height', 120, 210, 1, v => v + ' cm'], ['heads', 'Heads tall', 5, 9, 0.25, v => v.toFixed(2).replace(/0$/, '')], ['build', 'Build', 0.7, 1.5, 0.05], ['shoulders', 'Shoulders', 0.75, 1.3, 0.05],
+  ['chest', 'Chest', 0.6, 1.6, 0.05], ['waist', 'Waist', 0.7, 1.4, 0.05], ['hips', 'Hips', 0.75, 1.4, 0.05], ['legs', 'Leg length', 0.85, 1.2, 0.01], ['arms', 'Arm length', 0.85, 1.15, 0.01], ['head', 'Head size', 0.8, 1.25, 0.01]];
+const POSE_JOINTS = { root: 'Hips (whole body)', spine: 'Waist', chest: 'Chest', neck: 'Neck', head: 'Head', shoulderL: 'Left upper arm', elbowL: 'Left forearm', handL: 'Left hand', shoulderR: 'Right upper arm', elbowR: 'Right forearm', handR: 'Right hand',
+  hipL: 'Left thigh', kneeL: 'Left shin', footL: 'Left foot', hipR: 'Right thigh', kneeR: 'Right shin', footR: 'Right foot' };
+const POSE_HINGE = { elbowL: [-155, 0], elbowR: [-155, 0], kneeL: [0, 155], kneeR: [0, 155] };
+const POSE_PRESETS = [
+  ['Standing', { shoulderL: [0, 0, 8], shoulderR: [0, 0, -8], elbowL: [-8, 0, 0], elbowR: [-8, 0, 0] }],
+  ['Relaxed', { root: [0, 0, 4], spine: [0, 0, -3], chest: [0, 0, -3], head: [0, 0, 4], shoulderL: [4, 0, 10], shoulderR: [0, 0, -7], elbowL: [-18, 0, 0], elbowR: [-10, 0, 0], hipL: [-8, 0, 5], kneeL: [14, 0, 0], footL: [-6, 0, 0], hipR: [0, 0, -2] }],
+  ['Walking', { root: [0, 6, 0], chest: [0, -8, 0], shoulderL: [22, 0, 6], elbowL: [-12, 0, 0], shoulderR: [-24, 0, -6], elbowR: [-28, 0, 0], hipL: [-24, 0, 0], kneeL: [8, 0, 0], footL: [10, 0, 0], hipR: [18, 0, 0], kneeR: [28, 0, 0], footR: [-14, 0, 0] }],
+  ['Running', { spine: [10, 0, 0], chest: [8, -12, 0], head: [-14, 0, 0], shoulderL: [50, 0, 10], elbowL: [-95, 0, 0], shoulderR: [-60, 0, -10], elbowR: [-95, 0, 0], hipL: [-65, 0, 0], kneeL: [80, 0, 0], footL: [10, 0, 0], hipR: [28, 0, 0], kneeR: [95, 0, 0], footR: [-25, 0, 0] }],
+  ['Sitting (chair)', { spine: [-4, 0, 0], shoulderL: [-12, 0, 10], elbowL: [-55, 0, 0], shoulderR: [-12, 0, -10], elbowR: [-55, 0, 0], hipL: [-88, 0, 6], kneeL: [88, 0, 0], hipR: [-88, 0, -6], kneeR: [88, 0, 0] }],
+  ['Sitting (floor)', { spine: [6, 0, 0], shoulderL: [10, 0, 18], elbowL: [-10, 0, 0], shoulderR: [10, 0, -18], elbowR: [-10, 0, 0], hipL: [-85, 0, 8], kneeL: [10, 0, 0], hipR: [-85, 0, -8], kneeR: [10, 0, 0] }],
+  ['Kneeling', { shoulderL: [0, 0, 10], shoulderR: [0, 0, -10], elbowL: [-15, 0, 0], elbowR: [-15, 0, 0], hipL: [-80, 0, 4], kneeL: [85, 0, 0], footL: [-5, 0, 0], hipR: [2, 0, -4], kneeR: [92, 0, 0], footR: [40, 0, 0] }],
+  ['Crouching', { spine: [22, 0, 0], chest: [12, 0, 0], head: [-20, 0, 0], shoulderL: [-30, 0, 14], elbowL: [-60, 0, 0], shoulderR: [-30, 0, -14], elbowR: [-60, 0, 0], hipL: [-115, 0, 12], kneeL: [140, 0, 0], footL: [-25, 0, 0], hipR: [-115, 0, -12], kneeR: [140, 0, 0], footR: [-25, 0, 0] }],
+  ['Arms up', { chest: [-6, 0, 0], head: [-10, 0, 0], shoulderL: [0, 0, 168], elbowL: [-10, 0, 0], shoulderR: [0, 0, -168], elbowR: [-10, 0, 0] }],
+  ['Hands on hips', { shoulderL: [0, 0, 45], elbowL: [-60, 0, 0], hipL: [0, 0, 4], _ik: { handL: 'hip' } }],
+  ['Reaching forward', { spine: [8, 0, 0], chest: [6, 0, 0], shoulderL: [-85, 0, 4], elbowL: [-6, 0, 0], shoulderR: [-10, 0, -8], elbowR: [-20, 0, 0], hipR: [10, 0, 0] }],
+  ['Jumping', { chest: [-8, 0, 0], head: [-10, 0, 0], shoulderL: [0, 0, 150], elbowL: [-20, 0, 0], shoulderR: [0, 0, -150], elbowR: [-20, 0, 0], hipL: [-50, 0, 6], kneeL: [95, 0, 0], footL: [30, 0, 0], hipR: [-20, 0, -6], kneeR: [70, 0, 0], footR: [30, 0, 0] }],
+  ['Fighting stance', { root: [0, 25, 0], chest: [6, -20, 0], head: [0, -10, 0], shoulderL: [-60, 0, 18], elbowL: [-120, 0, 0], shoulderR: [-45, 0, -25], elbowR: [-130, 0, 0], hipL: [-25, 0, 10], kneeL: [25, 0, 0], hipR: [18, 0, -10], kneeR: [22, 0, 0], footR: [-6, 0, 0] }],
+  ['Lying on the back', { root: [-90, 0, 0], shoulderL: [0, 0, 12], shoulderR: [0, 0, -12], elbowL: [-10, 0, 0], elbowR: [-10, 0, 0], footL: [30, 0, 0], footR: [30, 0, 0] }],
+];
+const POSE_CAMS = [['Front', 0, 6], ['¾ left', 35, 8], ['Side', 90, 6], ['¾ back', 145, 8], ['Back', 180, 6], ['Low angle', 20, -22], ['High angle', 20, 38], ['Top down', 0, 80]];
+
+const Poser = {
+  T: null, st: null, listeners: new Set(),
+  emit(k) { for (const f of [...this.listeners]) { try { f(k); } catch (e) { console.error(e); } } },
+  async state() {
+    if (this.st) return this.st;
+    const r = await DB.get('kv', 'poser').catch(() => null);
+    this.st = { body: { ...POSE_BODY }, bodyName: '', charId: null, pose: null, cam: { yaw: 0, pitch: 6, zoom: 1, lens: 50, tx: 0, ty: 0 }, look: 'shaded', frame: '832x1216', ...(r && r.v || {}) };
+    this.st.body = { ...POSE_BODY, ...this.st.body };
+    return this.st;
+  },
+  save: debounce(() => { if (Poser.st) DB.put('kv', { k: 'poser', v: Poser.st }).catch(e => console.warn(e)); }, 400),
+  dims(b) {
+    const H = b.height / 100, f = b.sex === 'f', hu = H / b.heads, bw = b.build;
+    const headH = hu * b.head, neck = hu * 0.3 * (f ? 1.05 : 1), chin = H - headH, neckBase = chin - neck;
+    const ankle = H * 0.042, hipY = Math.min(neckBase - H * 0.2, H * (0.475 + (b.heads - 7.5) * 0.014) * b.legs);
+    const T = neckBase - hipY, leg = hipY - ankle;
+    return {
+      H, f, bw, headH, headW: headH * 0.76, headD: headH * 0.88, chin, neckBase, neck, ankle, hipY, T,
+      rootY: hipY + T * 0.1, spineY: hipY + T * 0.34, chestY: hipY + T * 0.56, shoulderY: neckBase - T * 0.06,
+      thigh: leg * 0.53, shin: leg * 0.47, foot: H * 0.15,
+      upper: H * 0.172 * b.arms, fore: H * 0.152 * b.arms, hand: H * 0.105 * b.arms,
+      shHalf: H * (f ? 0.093 : 0.107) * b.shoulders * (0.85 + 0.15 * bw), hipHalf: H * (f ? 0.056 : 0.05) * b.hips,
+    };
+  },
+  build(T, b, mat) {
+    const d = this.dims(b), bw = d.bw, H = d.H, f = d.f;
+    const J = {}; const meshes = [];
+    const joint = (name, parent, x, y, z = 0) => { const g = new T.Group(); g.name = name; g.position.set(x, y, z); if (parent) parent.add(g); J[name] = g; return g; };
+    const add = (j, geo, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.userData.joint = j.name; j.add(m); meshes.push(m); return m; };
+    const sph = new T.SphereGeometry(1, 28, 18);
+    const limb = (j, len, r1, r2, down = true) => { const g = new T.CylinderGeometry(r1, r2, len, 20, 1, true); add(j, g, 0, down ? -len / 2 : len / 2, 0); add(j, sph, 0, 0, 0, r1, r1, r1); add(j, sph, 0, down ? -len : len, 0, r2, r2, r2); };
+    const root = joint('root', null, 0, d.rootY);
+    const pw = d.hipHalf * (f ? 1.85 : 1.75) * (0.9 + 0.1 * bw), pd = H * (f ? 0.064 : 0.06) * (0.85 + 0.15 * bw);
+    add(root, sph, 0, -(d.rootY - d.hipY) * 0.35, -pd * 0.05, pw, (d.rootY - d.hipY) * 1.25 + H * 0.03, pd);
+    const spine = joint('spine', root, 0, d.spineY - d.rootY);
+    add(spine, sph, 0, -(d.spineY - d.rootY) * 0.45, 0, H * (f ? 0.066 : 0.078) * bw * b.waist, (d.spineY - d.rootY) * 0.85, H * 0.054 * (0.8 + 0.2 * bw) * b.waist);
+    const chest = joint('chest', spine, 0, d.chestY - d.spineY);
+    const cw = d.shHalf * 0.9, ch = (d.neckBase - d.chestY) * 0.78, cd = H * (f ? 0.058 : 0.068) * (0.8 + 0.2 * bw) * (f ? 1 : b.chest);
+    add(chest, sph, 0, ch * 0.55, -cd * 0.05, cw, ch * 1.05, cd);
+    add(chest, sph, 0, -ch * 0.05, 0, cw * 0.78, ch * 0.7, cd * 0.92);
+    if (f) { const r = H * 0.036 * b.chest; for (const s of [1, -1]) add(chest, sph, s * cw * 0.42, ch * 0.42, cd * 0.62, r * 1.05, r, r * 0.95); }
+    const neck = joint('neck', chest, 0, d.neckBase - d.chestY);
+    limb(neck, d.neck * 1.1, H * 0.029, H * 0.027, false);
+    const head = joint('head', neck, 0, d.chin - d.neckBase + d.headH * 0.12);
+    add(head, sph, 0, d.headH * 0.38, d.headD * 0.06, d.headW / 2, d.headH / 2, d.headD / 2);
+    for (const [s, L] of [[1, 'L'], [-1, 'R']]) {
+      const sh = joint('shoulder' + L, chest, s * d.shHalf, d.shoulderY - d.chestY);
+      add(sh, sph, 0, 0, 0, H * 0.034 * bw, H * 0.034 * bw, H * 0.034 * bw);
+      limb(sh, d.upper, H * 0.031 * bw, H * 0.023 * bw);
+      const el = joint('elbow' + L, sh, 0, -d.upper);
+      limb(el, d.fore, H * 0.023 * bw, H * 0.017 * bw);
+      const hd = joint('hand' + L, el, 0, -d.fore);
+      add(hd, sph, 0, -d.hand * 0.48, 0, H * 0.026, d.hand * 0.5, H * 0.011);
+      const hp = joint('hip' + L, root, s * d.hipHalf, d.hipY - d.rootY);
+      limb(hp, d.thigh, H * (f ? 0.058 : 0.053) * bw * (f ? b.hips : 1), H * 0.037 * bw);
+      const kn = joint('knee' + L, hp, 0, -d.thigh);
+      limb(kn, d.shin, H * 0.036 * bw, H * 0.023 * bw);
+      const ft = joint('foot' + L, kn, 0, -d.shin);
+      add(ft, sph, 0, -d.ankle * 0.55, d.foot * 0.33, H * 0.03, d.ankle * 0.62, d.foot * 0.55);
+    }
+    return { root, J, meshes, d };
+  },
+  getPose(fig) { const o = {}; for (const [k, j] of Object.entries(fig.J)) o[k] = j.quaternion.toArray(); o._pos = [fig.root.position.x, fig.root.position.y, fig.root.position.z]; return o; },
+  setPose(fig, p) {
+    for (const [k, j] of Object.entries(fig.J)) { if (p && p[k]) j.quaternion.fromArray(p[k]); else j.quaternion.identity(); }
+    const ps = p && p._pos; fig.root.position.set(ps ? ps[0] : 0, ps ? ps[1] : fig.d.rootY, ps ? ps[2] : 0); fig.root.updateMatrixWorld(true);
+  },
+  presetPose(T, def) {
+    const o = {}; const e = new T.Euler(); const q = new T.Quaternion(); const R = Math.PI / 180;
+    const put = (k, v) => { e.set(v[0] * R, v[1] * R, v[2] * R, 'XYZ'); o[k] = q.setFromEuler(e).toArray(); };
+    for (const [k, v] of Object.entries(def)) { if (k[0] === '_') continue; put(k, v); if (/L$/.test(k) && !def[k.slice(0, -1) + 'R']) put(k.slice(0, -1) + 'R', [v[0], -v[1], -v[2]]); }
+    return o;
+  },
+  applyPreset(T, fig, def) {
+    this.setPose(fig, this.presetPose(T, def)); fig.root.updateMatrixWorld(true);
+    const d = fig.d;
+    for (const [eff, spot] of Object.entries(def._ik || {})) for (const [L, s] of [['L', 1], ['R', -1]]) {
+      const name = eff.slice(0, -1) + L, arm = name.startsWith('hand');
+      const local = spot === 'hip' ? new T.Vector3(s * (d.hipHalf * 2.05 + d.H * 0.01), d.hipY - d.rootY + d.H * 0.075, d.H * 0.005) : new T.Vector3();
+      const target = fig.root.localToWorld(local), pole = spot === 'hip' ? fig.root.localToWorld(new T.Vector3(s * d.H, d.hipY - d.rootY + d.H * 0.2, -d.H * 0.25)) : null;
+      poseIK(T, fig, fig.J[(arm ? 'shoulder' : 'hip') + L], fig.J[(arm ? 'elbow' : 'knee') + L], fig.J[name], target, pole);
+    }
+  },
+  mirrorQ(a) { return [a[0], -a[1], -a[2], a[3]]; },
+};
+
+function poseIK(T, fig, ball, hinge, eff, target, pole) {
+  const V = () => new T.Vector3();
+  fig.root.updateMatrixWorld(true);
+  const S = ball.getWorldPosition(V()), E0 = hinge.getWorldPosition(V()), P0 = eff.getWorldPosition(V());
+  const a = hinge.position.length(), b = eff.position.length(), knee = hinge.name.startsWith('knee');
+  const rq = fig.root.getWorldQuaternion(new T.Quaternion()), side = ball.name.endsWith('L') ? 1 : -1;
+  const P = target.clone(); let d = P.clone().sub(S).length();
+  const dmax = (a + b) * 0.9995, dmin = Math.abs(a - b) + 1e-4;
+  const dir = d > 1e-6 ? P.clone().sub(S).normalize() : new T.Vector3(0, -1, 0); d = clamp(d, dmin, dmax); P.copy(S).addScaledVector(dir, d);
+  let u = null;
+  const perp = v => { const w = v.clone().addScaledVector(dir, -v.dot(dir)); return w.lengthSq() > 1e-8 ? w.normalize() : null; };
+  if (pole) u = perp(pole.clone().sub(S));
+  if (!u) { const cur = E0.clone().sub(S); const l = P0.clone().sub(S); const bend = cur.clone().addScaledVector(l.lengthSq() > 1e-10 ? l.clone().normalize() : dir, -cur.dot(l.lengthSq() > 1e-10 ? l.clone().normalize() : dir)); if (bend.length() > a * 0.03) u = perp(bend); }
+  if (!u) u = perp((knee ? new T.Vector3(0, 0, 1) : new T.Vector3(side * 0.35, 0, -1)).applyQuaternion(rq)) || perp(new T.Vector3(0, 0, 1)) || perp(new T.Vector3(1, 0, 0));
+  const cosA = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), sinA = Math.sqrt(1 - cosA * cosA);
+  const E = S.clone().addScaledVector(dir, a * cosA).addScaledVector(u, a * sinA);
+  const bdir = E.clone().sub(S).normalize(), fdir = P.clone().sub(E).normalize();
+  let z = fdir.clone().addScaledVector(bdir, -fdir.dot(bdir)); if (z.lengthSq() < 1e-8) z = u.clone().negate(); z.normalize(); if (knee) z.negate();
+  const y = bdir.clone().negate(), x = new T.Vector3().crossVectors(y, z).normalize(); z.crossVectors(x, y).normalize();
+  const qw = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z));
+  const pq = ball.parent.getWorldQuaternion(new T.Quaternion());
+  ball.quaternion.copy(pq.invert().multiply(qw));
+  const ang = Math.acos(clamp(bdir.dot(fdir), -1, 1)), [lo, hi] = POSE_HINGE[hinge.name].map(v => v * Math.PI / 180);
+  hinge.rotation.set(clamp(knee ? ang : -ang, lo, hi), 0, 0);
+  fig.root.updateMatrixWorld(true);
+}
+
+function poseBend(T, fig, chain, effObj, effLocal, target) {
+  const v = new T.Vector3(), e = new T.Vector3(), id = new T.Quaternion(), pq = new T.Quaternion(), eu = new T.Euler(), R = Math.PI / 180;
+  const lim = { neck: 28, head: 40, chest: 40, spine: 45, root: 180 };
+  for (let it = 0; it < 10; it++) for (const j of chain) {
+    j.getWorldPosition(v); e.copy(effLocal); effObj.localToWorld(e);
+    const a = e.sub(v), b = target.clone().sub(v); if (a.lengthSq() < 1e-10 || b.lengthSq() < 1e-10) continue;
+    const q = id.clone().slerp(new T.Quaternion().setFromUnitVectors(a.normalize(), b.normalize()), 0.35);
+    j.parent.getWorldQuaternion(pq); j.quaternion.premultiply(pq.clone().invert().multiply(q).multiply(pq));
+    const L = (lim[j.name] || 60) * R; eu.setFromQuaternion(j.quaternion, 'XYZ'); eu.set(clamp(eu.x, -L, L), clamp(eu.y, -L, L), clamp(eu.z, -L, L), 'XYZ'); j.quaternion.setFromEuler(eu);
+    fig.root.updateMatrixWorld(true);
+  }
+}
+
+const PoserScreen = {
+  title() { const s = Poser.st; return { t1: 'Pose figure', t2: s ? (s.bodyName || (s.body.sex === 'f' ? 'Female' : 'Male')) + ` · ${s.body.height} cm` : 'Loading…' }; },
+  context() { return 'Pose figure (3D mannequin for the image editor)'; },
+  more() {
+    return [
+      { icon: 'brush', label: 'Back to the image editor', onClick: () => PoserUI.close() },
+      { icon: 'retry', label: 'Reset the pose', onClick: () => PoserScreen._api?.preset(0) },
+    ];
+  },
+  render(v, main) {
+    const wrap = h('div', { id: 'poser' }); main.append(wrap);
+    const top = h('div', { class: 'pt-opts po-top' });
+    const stage = h('div', { class: 'pt-stage po-stage' });
+    const bar1 = h('div', { class: 'pt-acts po-bar' }), bar2 = h('div', { class: 'pt-acts po-bar' });
+    const msg = h('div', { class: 'po-msg' }, 'Loading the 3D engine…');
+    stage.append(msg); wrap.append(top, stage, bar1, bar2);
+    let alive = true, T = null, R = null, scene, cam, fig = null, mats, grid, sel = null, hist = [], raf = 0;
+    const st0 = Poser.st;
+    const frameSize = () => { const d = Paint.doc; if (d) return [d.w, d.h]; const [w, hh] = (Poser.st?.frame || '832x1216').split('x').map(Number); return [w, hh]; };
+    const draw = () => { if (!raf && alive) raf = requestAnimationFrame(() => { raf = 0; if (alive && R) R.render(scene, cam); }); };
+    const placeCam = () => {
+      const s = Poser.st, c = s.cam, d = fig.d, Rd = Math.PI / 180;
+      cam.fov = 2 * Math.atan(12 / c.lens) / Rd;
+      const [w, hh] = frameSize(); cam.aspect = w / hh;
+      const fitH = d.H * 1.12, fitW = d.H * 0.7 / cam.aspect;
+      const dist = Math.max(fitH, fitW) / 2 / Math.tan(cam.fov * Rd / 2) / c.zoom;
+      const tgt = new T.Vector3(c.tx, (fig.cy || d.H * 0.52) + c.ty, c.tz || 0);
+      const yaw = c.yaw * Rd, pit = clamp(c.pitch, -85, 89) * Rd;
+      cam.position.set(tgt.x + dist * Math.sin(yaw) * Math.cos(pit), tgt.y + dist * Math.sin(pit), tgt.z + dist * Math.cos(yaw) * Math.cos(pit));
+      if (cam.position.y < 0.03) cam.position.y = 0.03;
+      cam.near = Math.max(0.01, dist / 100); cam.far = dist * 20; cam.lookAt(tgt); cam.updateProjectionMatrix(); draw();
+    };
+    const fitCanvas = () => {
+      if (!R) return; const [w, hh] = frameSize(); const W = stage.clientWidth, Hh = stage.clientHeight; if (!W || !Hh) return;
+      const s = Math.min((W - 12) / w, (Hh - 12) / hh); const cw = Math.max(1, Math.floor(w * s)), ch = Math.max(1, Math.floor(hh * s));
+      R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); R.setSize(cw, ch); placeCam();
+    };
+    const ground = () => {
+      fig.root.updateMatrixWorld(true);
+      const box = new T.Box3(); for (const m of fig.meshes) box.expandByObject(m);
+      fig.root.position.y -= box.min.y; fig.root.updateMatrixWorld(true);
+      fig.cy = (box.max.y - box.min.y) / 2; if (cam) placeCam();
+    };
+    const looks = { shaded: () => new T.MeshStandardMaterial({ color: 0xb9b9bd, roughness: 0.75, metalness: 0 }), skin: () => new T.MeshStandardMaterial({ color: 0xe6b89a, roughness: 0.7, metalness: 0 }), silhouette: () => new T.MeshBasicMaterial({ color: 0x202024 }) };
+    const rebuild = keepPose => {
+      const s = Poser.st; const pose = keepPose && fig ? Poser.getPose(fig) : s.pose;
+      if (fig) scene.remove(fig.root);
+      fig = Poser.build(T, s.body, mats[s.look]);
+      scene.add(fig.root); if (pose) Poser.setPose(fig, pose); else Poser.applyPreset(T, fig, POSE_PRESETS[0][1]); ground(); highlight(); placeCam();
+    };
+    const commit = () => { const s = Poser.st; s.pose = Poser.getPose(fig); Poser.save(); };
+    const snapshot = () => { hist.push(JSON.stringify(Poser.getPose(fig))); if (hist.length > 60) hist.shift(); drawBars(); };
+    const undo = () => { const p = hist.pop(); if (!p) return toast('Nothing to undo'); Poser.setPose(fig, JSON.parse(p)); ground(); commit(); drawTop(); drawBars(); draw(); };
+    const highlight = () => {
+      if (!fig) return;
+      const hl = mats.hl; for (const m of fig.meshes) m.material = sel && m.userData.joint === sel ? hl[Poser.st.look] : mats[Poser.st.look];
+      draw();
+    };
+    const select = j => { sel = j; highlight(); drawTop(); };
+    const drawTop = () => {
+      top.innerHTML = ''; if (!fig) return;
+      if (!sel) { top.append(h('span', { class: 'pt-note' }, 'Drag hands / feet to move limbs, elbows / knees to swing them, hips to move the body (feet stay), head / chest to bend · tap a part for sliders · drag empty space to orbit · two fingers (or right-drag) to pan')); return; }
+      const j = fig.J[sel]; const e = new T.Euler().setFromQuaternion(j.quaternion, 'XYZ'); const D = 180 / Math.PI;
+      const hinge = POSE_HINGE[sel];
+      const sl = (label, i, lo, hi) => {
+        const val = Math.round([e.x, e.y, e.z][i] * D); const out = h('span', null, val + '°');
+        let snapped = false;
+        const inp = h('input', { type: 'range', min: lo, max: hi, step: 1, value: val, oninput: () => {
+          if (!snapped) { snapshot(); snapped = true; }
+          const v3 = [e.x, e.y, e.z]; v3[i] = Number(inp.value) / D; e.set(v3[0], v3[1], v3[2], 'XYZ'); j.quaternion.setFromEuler(e); out.textContent = inp.value + '°';
+          fig.root.updateMatrixWorld(true); draw();
+        }, onchange: () => { ground(); commit(); draw(); snapped = false; } });
+        return h('label', { class: 'pt-rng' }, h('span', { class: 'pt-rl' }, label, ' ', out), inp);
+      };
+      top.append(h('button', { class: 'small tonal', onclick: () => select(null) }, icon('x', { cls: 'sm' }), POSE_JOINTS[sel]));
+      if (hinge) top.append(sl('Bend', 0, hinge[0], hinge[1]));
+      else top.append(sl('Bend', 0, -180, 180), sl('Twist', 1, -180, 180), sl('Tilt', 2, -180, 180));
+      top.append(h('button', { class: 'small', onclick: () => { snapshot(); j.quaternion.identity(); fig.root.updateMatrixWorld(true); ground(); commit(); drawTop(); draw(); } }, 'Straighten'));
+    };
+    const drawBars = () => {
+      bar1.innerHTML = ''; bar2.innerHTML = ''; if (!Poser.st || !fig) return;
+      const b = (ic, label, fn, extra = {}) => h('button', { class: 'po-btn', 'aria-label': label, title: label, onclick: fn, ...extra }, icon(ic, { cls: 'sm' }), h('span', null, label));
+      bar1.append(b('user', 'Poses', posesSheet), b('users', 'Body', bodySheet), b('image', 'Camera', camSheet), b('flip', 'Mirror', mirrorMenu), b('undo', 'Undo', undo, { disabled: !hist.length }));
+      bar2.append(seg([['shaded', 'Shaded'], ['silhouette', 'Silhouette'], ['skin', 'Skin']], Poser.st.look, val => { Poser.st.look = val; Poser.save(); highlight(); }),
+        h('button', { class: 'primary po-place', onclick: e => busy(e.currentTarget, '…', place) }, icon('check', { cls: 'sm' }), Paint.doc ? 'Place in picture' : 'New picture'));
+    };
+    const posesSheet = async () => {
+      const saved = (await DB.get('kv', 'poserposes').catch(() => null))?.v || [];
+      let m;
+      const apply = (pose, cam) => { hist.push(JSON.stringify(Poser.st.pose || pose)); Poser.setPose(fig, pose); ground(); if (cam) { Poser.st.cam = { ...Poser.st.cam, ...cam }; placeCam(); } commit(); select(null); drawBars(); m.close(); };
+      const body = h('div', null,
+        h('div', { class: 'label' }, 'Presets'),
+        h('div', { class: 'po-grid' }, POSE_PRESETS.map(([name, def]) => h('button', { onclick: () => { Poser.applyPreset(T, fig, def); apply(Poser.getPose(fig)); } }, name))),
+        h('div', { class: 'label' }, 'Saved poses'),
+        saved.length ? h('div', null, saved.map((p, i) => h('div', { class: 'row', style: { gap: '6px', marginBottom: '6px' } },
+          h('button', { class: 'grow', style: { justifyContent: 'flex-start' }, onclick: () => apply(p.pose, p.cam) }, p.name, p.cam ? h('span', { class: 'dim', style: { marginLeft: '6px' } }, '+ camera') : null),
+          ib('trash', 'Delete ' + p.name, async () => { saved.splice(i, 1); await DB.put('kv', { k: 'poserposes', v: saved }); m.close(); posesSheet(); })))) : h('div', { class: 'hint', style: { marginTop: 0 } }, 'None yet.'),
+        h('button', { style: { width: '100%', marginTop: '8px' }, onclick: async () => {
+          const name = await Modal.prompt({ title: 'Save this pose', label: 'Name (the camera angle and lens are saved with it)', value: 'Pose ' + (saved.length + 1) }); if (!name || !name.trim()) return;
+          saved.push({ name: name.trim(), pose: Poser.getPose(fig), cam: { ...Poser.st.cam } }); await DB.put('kv', { k: 'poserposes', v: saved }); toast('Saved'); m.close();
+        } }, icon('plus', { cls: 'sm' }), 'Save this pose + camera'));
+      m = Modal.open({ title: 'Poses', body });
+    };
+    const bodySheet = () => {
+      const s = Poser.st; let m;
+      const chars = Chars.of(Projects.cur()?.id);
+      const set = (k, val, live) => { s.body[k] = val; if (!live) { rebuild(true); Poser.save(); PoserUI.refresh(); } };
+      const sliders = h('div', { class: 'po-sl' });
+      const drawSl = () => { sliders.innerHTML = ''; for (const [k, label, lo, hi, step, fmt] of POSE_SLIDERS) {
+        const f2 = fmt || (x => Math.round(x * 100) + '%'); const out = h('span', null, f2(s.body[k]));
+        const inp = h('input', { type: 'range', min: lo, max: hi, step, value: s.body[k], oninput: () => { out.textContent = f2(Number(inp.value)); set(k, Number(inp.value), true); clearTimeout(inp._t); inp._t = setTimeout(() => set(k, Number(inp.value), false), 120); }, onchange: () => set(k, Number(inp.value), false) });
+        sliders.append(h('label', { class: 'pt-rng' }, h('span', { class: 'pt-rl' }, label, ' ', out), inp)); } };
+      drawSl();
+      const loadBody = (bd, name, charId) => { s.body = { ...POSE_BODY, ...bd }; s.bodyName = name; s.charId = charId || null; rebuild(true); Poser.save(); PoserUI.refresh(); m.close(); toast('Body: ' + name); };
+      const body = h('div', null,
+        chars.length ? h('div', null, h('div', { class: 'label' }, 'Characters'), h('div', { class: 'po-grid' }, chars.map(n => h('button', {
+          class: n.body ? '' : 'ghost', onclick: () => n.body ? loadBody(n.data.body, n.name, n.id) : toast(`${n.name} has no body type yet: set the sliders, then "Save to a character"`)
+        }, n.name, n.body ? null : h('span', { class: 'dim' }, ' (none)'))))) : null,
+        h('div', { class: 'label' }, 'Body'),
+        seg([['f', 'Female'], ['m', 'Male']], s.body.sex, val => { s.body.sex = val; rebuild(true); Poser.save(); PoserUI.refresh(); }),
+        sliders,
+        h('div', { class: 'row', style: { gap: '8px', marginTop: '10px', flexWrap: 'wrap' } },
+          h('button', { onclick: () => {
+            if (!chars.length) return toast('No characters in the cast yet: add one in Library → Characters first', 'err');
+            Modal.menu('Save this body to…', chars.map(n => ({ icon: 'user', label: n.name + (n.body ? ' (replace)' : ''), onClick: async () => { n.body = { ...s.body }; await Data.put('chars', n); s.bodyName = n.name; s.charId = n.id; Poser.save(); PoserUI.refresh(); toast('Saved to ' + n.name); m.close(); } })));
+          } }, icon('user', { cls: 'sm' }), 'Save to a character'),
+          h('button', { onclick: () => { s.body = { ...POSE_BODY, sex: s.body.sex, height: s.body.sex === 'm' ? 178 : 165 }; s.bodyName = ''; s.charId = null; drawSl(); rebuild(true); Poser.save(); PoserUI.refresh(); } }, 'Reset')),
+        h('div', { class: 'hint' }, 'A character\'s body type is kept on their character sheet, so it is the same every time you pose them.'));
+      m = Modal.open({ title: 'Body type' + (s.bodyName ? ': ' + s.bodyName : ''), body });
+    };
+    const camSheet = () => {
+      const s = Poser.st; let m;
+      const set = patch => { Object.assign(s.cam, patch); placeCam(); Poser.save(); };
+      const rng2 = (label, k, lo, hi, step, fmt) => { const out = h('span', null, fmt(s.cam[k])); const inp = h('input', { type: 'range', min: lo, max: hi, step, value: s.cam[k], oninput: () => { out.textContent = fmt(Number(inp.value)); set({ [k]: Number(inp.value) }); } }); return h('label', { class: 'pt-rng' }, h('span', { class: 'pt-rl' }, label, ' ', out), inp); };
+      const body = h('div', null,
+        h('div', { class: 'po-grid' }, POSE_CAMS.map(([name, yaw, pitch]) => h('button', { onclick: () => { set({ yaw, pitch, tx: 0, ty: 0, tz: 0, zoom: name === 'Low angle' ? Math.min(Poser.st.cam.zoom, 0.9) : Poser.st.cam.zoom }); m.close(); } }, name))),
+        h('div', { class: 'po-sl', style: { marginTop: '10px' } },
+          rng2('Lens', 'lens', 14, 135, 1, x => x + ' mm' + (x < 28 ? ' (wide, dramatic)' : x > 70 ? ' (long, flat)' : '')),
+          rng2('Zoom', 'zoom', 0.4, 4, 0.05, x => Math.round(x * 100) + '%'),
+          rng2('Turn', 'yaw', -180, 180, 1, x => x + '°'), rng2('Camera height', 'pitch', -60, 89, 1, x => x + '°')),
+        h('button', { style: { width: '100%', marginTop: '10px' }, onclick: () => { set({ yaw: 0, pitch: 6, zoom: 1, lens: 50, tx: 0, ty: 0, tz: 0 }); m.close(); } }, 'Reset the camera'),
+        h('div', { class: 'hint' }, 'A wide lens close up gives strong perspective (foreshortening); a long lens keeps proportions even.'));
+      m = Modal.open({ title: 'Camera', body });
+    };
+    const mirrorMenu = () => Modal.menu('Mirror', [
+      { icon: 'flip', label: 'Copy the left side to the right', onClick: () => mirror('L') },
+      { icon: 'flip', label: 'Copy the right side to the left', onClick: () => mirror('R') },
+      { icon: 'flip', label: 'Flip the whole pose', onClick: () => mirror('flip') }]);
+    const mirror = how => {
+      snapshot(); const p = Poser.getPose(fig), o = { ...p };
+      for (const k of Object.keys(p)) {
+        if (k === '_pos') { if (how === 'flip') o._pos = [-p._pos[0], p._pos[1], p._pos[2]]; continue; }
+        const side = k.slice(-1), base = k.slice(0, -1);
+        if (how === 'flip') { if (side === 'L' || side === 'R') o[k] = Poser.mirrorQ(p[base + (side === 'L' ? 'R' : 'L')]); else o[k] = Poser.mirrorQ(p[k]); }
+        else if (side === (how === 'L' ? 'R' : 'L')) o[k] = Poser.mirrorQ(p[base + how]);
+      }
+      Poser.setPose(fig, o); ground(); commit(); drawTop(); draw();
+    };
+    const place = async () => {
+      const [w, hh] = frameSize(); const keep = new T.Vector2(); R.getSize(keep); const pr = R.getPixelRatio();
+      const s = Poser.st; const was = sel; sel = null; highlight(); grid.visible = false;
+      R.setPixelRatio(1); R.setSize(w, hh, false); cam.aspect = w / hh; cam.updateProjectionMatrix();
+      R.setClearColor(0x000000, 0); R.render(scene, cam);
+      const c = mkCanvas(w, hh); c.getContext('2d').drawImage(R.domElement, 0, 0);
+      R.setClearColor(0x1b1b1c, 1); grid.visible = true; R.setPixelRatio(pr); R.setSize(keep.x, keep.y); sel = was; highlight(); placeCam();
+      const blob = await canvasBlob(c);
+      if (!Paint.doc) Paint.newDoc(w, hh, null, 'Canvas');
+      await Paint.addBlob(blob, 'Pose ' + (s.bodyName || 'figure'));
+      PoserUI.close(); toast('Figure placed on a new layer: lower its opacity in Layers to paint over it');
+    };
+    const pts = new Map(); let mode = null, start = null, moved = false, drag = null;
+    const panBy = (c0, dx, dy) => {
+      const c = Poser.st.cam; const k = fig.d.H * 1.12 / (R.domElement.clientHeight * c.zoom);
+      const right = new T.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), up = new T.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
+      const m = right.multiplyScalar(-dx * k).add(up.multiplyScalar(dy * k));
+      c.tx = (c0.tx || 0) + m.x; c.ty = (c0.ty || 0) + m.y; c.tz = (c0.tz || 0) + m.z; placeCam();
+    };
+    const pick = (x, y) => {
+      const r = R.domElement.getBoundingClientRect(); const nd = new T.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+      const rc = new T.Raycaster(); rc.setFromCamera(nd, cam); const hit = rc.intersectObjects(fig.meshes, false)[0]; return { hit, rc };
+    };
+    const onDown = e => {
+      if (!fig) return; try { R.domElement.setPointerCapture(e.pointerId); } catch (er) { }
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; mode = 'pinch'; drag = { d: Math.hypot(a.x - b.x, a.y - b.y), m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, cam: { ...Poser.st.cam } }; return; }
+      if (pts.size > 2) return;
+      start = { x: e.clientX, y: e.clientY }; moved = false;
+      if (e.button === 1 || e.button === 2 || e.shiftKey || spaceDown) { e.preventDefault(); mode = 'pan'; drag = { cam: { ...Poser.st.cam } }; return; }
+      const { hit } = pick(e.clientX, e.clientY);
+      if (!hit) { mode = 'orbit'; drag = { cam: { ...Poser.st.cam } }; return; }
+      const j = hit.object.userData.joint;
+      const n = new T.Vector3(); cam.getWorldDirection(n);
+      const planeAt = obj => { const p = new T.Vector3(); obj.getWorldPosition(p); return new T.Plane().setFromNormalAndCoplanarPoint(n, p); };
+      const limb = side => ({ arm: { ball: fig.J['shoulder' + side], hinge: fig.J['elbow' + side], eff: fig.J['hand' + side] }, leg: { ball: fig.J['hip' + side], hinge: fig.J['knee' + side], eff: fig.J['foot' + side] } });
+      if (/^(hand|foot)[LR]$/.test(j)) {
+        const side = j.slice(-1), L = limb(side)[j.startsWith('hand') ? 'arm' : 'leg'];
+        mode = 'ik'; drag = { j, ...L, plane: planeAt(L.eff), snap: false };
+      } else if (/^(shoulder|elbow|hip|knee)[LR]$/.test(j)) {
+        const side = j.slice(-1), L = limb(side)[/^(shoulder|elbow)/.test(j) ? 'arm' : 'leg'];
+        mode = 'pole'; drag = { j, ...L, pin: L.eff.getWorldPosition(new T.Vector3()), plane: planeAt(L.hinge), snap: false };
+      } else if (j === 'root') {
+        const feet = ['L', 'R'].map(sd => ({ L: limb(sd).leg, p: fig.J['foot' + sd].getWorldPosition(new T.Vector3()), q: fig.J['foot' + sd].getWorldQuaternion(new T.Quaternion()) }));
+        const start = new T.Vector3(); const { rc } = pick(e.clientX, e.clientY); const pl = planeAt(fig.root); rc.ray.intersectPlane(pl, start);
+        mode = 'hips'; drag = { j, plane: pl, start, root0: fig.root.position.clone(), feet, snap: false };
+      } else if (['head', 'neck', 'chest', 'spine'].includes(j)) {
+        const chain = j === 'spine' ? [fig.J.spine] : j === 'chest' ? [fig.J.spine, fig.J.chest] : [fig.J.spine, fig.J.chest, fig.J.neck];
+        const effObj = j === 'spine' ? fig.J.chest : j === 'chest' ? fig.J.neck : fig.J.head, effLocal = new T.Vector3(0, j === 'head' || j === 'neck' ? fig.d.headH * 0.5 : 0, 0);
+        mode = 'bend'; drag = { j, chain, effObj, effLocal, plane: planeAt(effObj), snap: false };
+      } else { mode = 'turn'; drag = { j, snap: false }; }
+    };
+    const onMove = e => {
+      if (!pts.has(e.pointerId) || !fig) return; const prev = pts.get(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (mode === 'pinch' && pts.size === 2) {
+        const [a, b] = [...pts.values()]; const d2 = Math.hypot(a.x - b.x, a.y - b.y), m2 = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        Poser.st.cam.zoom = clamp(drag.cam.zoom * d2 / drag.d, 0.3, 6); placeCam(); panBy(drag.cam, m2.x - drag.m.x, m2.y - drag.m.y); return;
+      }
+      if (!start) return;
+      if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 5) return;
+      moved = true; const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+      if (mode === 'pan') { panBy(drag.cam, e.clientX - start.x, e.clientY - start.y); return; }
+      if (mode === 'orbit') { const c = Poser.st.cam; c.yaw = ((c.yaw - dx * 0.4 + 540) % 360) - 180; c.pitch = clamp(c.pitch + dy * 0.3, -60, 89); placeCam(); return; }
+      if (mode === 'ik') {
+        if (!drag.snap) { snapshot(); drag.snap = true; }
+        const { rc } = pick(e.clientX, e.clientY); const p = new T.Vector3(); if (!rc.ray.intersectPlane(drag.plane, p)) return;
+        poseIK(T, fig, drag.ball, drag.hinge, drag.eff, p); draw(); return;
+      }
+      if (mode === 'pole' || mode === 'hips' || mode === 'bend') {
+        if (!drag.snap) { snapshot(); drag.snap = true; }
+        const { rc } = pick(e.clientX, e.clientY); const p = new T.Vector3(); if (!rc.ray.intersectPlane(drag.plane, p)) return;
+        if (mode === 'pole') poseIK(T, fig, drag.ball, drag.hinge, drag.eff, drag.pin, p);
+        else if (mode === 'bend') poseBend(T, fig, drag.chain, drag.effObj, drag.effLocal, p);
+        else {
+          fig.root.position.copy(drag.root0).add(p.sub(drag.start)); fig.root.updateMatrixWorld(true);
+          for (const f of drag.feet) {
+            poseIK(T, fig, f.L.ball, f.L.hinge, f.L.eff, f.p);
+            const pq = f.L.eff.parent.getWorldQuaternion(new T.Quaternion()); f.L.eff.quaternion.copy(pq.invert().multiply(f.q)); fig.root.updateMatrixWorld(true);
+          }
+        }
+        draw(); return;
+      }
+      if (mode === 'turn') {
+        if (!drag.snap) { snapshot(); drag.snap = true; select(drag.j); }
+        const j = fig.J[drag.j]; const hinge = POSE_HINGE[drag.j];
+        if (hinge) { const lo = hinge[0] * Math.PI / 180, hi = hinge[1] * Math.PI / 180; j.rotation.set(clamp(j.rotation.x + (drag.j.startsWith('knee') ? 1 : -1) * dy * 0.012, lo, hi), 0, 0); }
+        else {
+          const up = new T.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), right = new T.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
+          const q = new T.Quaternion().setFromAxisAngle(up, dx * 0.012).multiply(new T.Quaternion().setFromAxisAngle(right, dy * 0.012));
+          const pq = new T.Quaternion(); j.parent ? j.parent.getWorldQuaternion(pq) : pq.identity();
+          j.quaternion.premultiply(pq.clone().invert().multiply(q).multiply(pq));
+        }
+        fig.root.updateMatrixWorld(true); draw();
+      }
+    };
+    const onUp = e => {
+      if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
+      if (mode === 'pinch') { if (pts.size === 0) { mode = null; Poser.save(); } return; }
+      if (!moved && start && fig) { const { hit } = pick(start.x, start.y); select(hit ? hit.object.userData.joint : null); }
+      if (moved && ['ik', 'turn', 'pole', 'hips', 'bend'].includes(mode)) { ground(); commit(); drawTop(); draw(); drawBars(); }
+      if (mode === 'orbit' || mode === 'pan') Poser.save();
+      mode = null; start = null; drag = null;
+    };
+    let spaceDown = false;
+    const onKeyD = e => { if (e.key === ' ' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && !$('#modal-root').children.length) { e.preventDefault(); spaceDown = true; if (R) R.domElement.style.cursor = 'grab'; } };
+    const onKeyU = e => { if (e.key === ' ') { spaceDown = false; if (R) R.domElement.style.cursor = ''; } };
+    document.addEventListener('keydown', onKeyD); document.addEventListener('keyup', onKeyU);
+    const onWheel = e => { e.preventDefault(); const c = Poser.st.cam; c.zoom = clamp(c.zoom * Math.exp(-e.deltaY * 0.0015), 0.3, 6); placeCam(); Poser.save(); };
+    const ro = new ResizeObserver(() => fitCanvas()); ro.observe(stage);
+    PoserScreen._api = {
+      setPose: p => { snapshot(); Poser.setPose(fig, p); ground(); commit(); select(null); drawTop(); drawBars(); draw(); },
+      snapshot: () => snapshot(), refresh: () => { fig.root.updateMatrixWorld(true); ground(); commit(); drawTop(); drawBars(); draw(); },
+      undo: () => { if (!hist.length) return false; undo(); return true; }, mirror: how => mirror(how), rebuild: () => rebuild(true), placeCam: () => { placeCam(); draw(); },
+      shot: () => {
+        const c0 = R.domElement, hh = 768, w = Math.round(hh * c0.clientWidth / Math.max(1, c0.clientHeight)); const keep = new T.Vector2(); R.getSize(keep); const pr = R.getPixelRatio();
+        const was = sel; sel = null; highlight(); R.setPixelRatio(1); R.setSize(w, hh, false); cam.aspect = w / hh; cam.updateProjectionMatrix(); R.render(scene, cam);
+        const c = mkCanvas(w, hh); c.getContext('2d').drawImage(R.domElement, 0, 0); R.setPixelRatio(pr); R.setSize(keep.x, keep.y); sel = was; highlight(); placeCam(); draw(); return c;
+      },
+      place: () => place(), preset: i => { snapshot(); Poser.applyPreset(T, fig, POSE_PRESETS[i][1]); ground(); commit(); select(null); drawBars(); }, fig: () => fig, cam: () => cam, T: () => T };
+    PoserUI.cleanup = (prev => () => {
+      prev && prev(); alive = false; ro.disconnect(); cancelAnimationFrame(raf); PoserScreen._api = null; document.removeEventListener('keydown', onKeyD); document.removeEventListener('keyup', onKeyU);
+      if (fig) commit();
+      if (R) { R.dispose(); try { R.forceContextLoss(); } catch (e) { } R.domElement.remove(); R = null; }
+    })(PoserUI.cleanup);
+    (async () => {
+      try {
+        await Poser.state(); T = await loadThree(); if (!alive) return;
+        R = new T.WebGLRenderer({ antialias: true, alpha: true }); R.setClearColor(0x1b1b1c, 1);
+        R.domElement.className = 'po-cv'; msg.remove(); stage.append(R.domElement);
+        scene = new T.Scene(); cam = new T.PerspectiveCamera(30, 0.7, 0.01, 100);
+        scene.add(new T.HemisphereLight(0xffffff, 0x50505a, 1.6));
+        const key = new T.DirectionalLight(0xffffff, 1.7); key.position.set(-2, 4, 3); scene.add(key);
+        const rim = new T.DirectionalLight(0xffffff, 0.5); rim.position.set(3, 2, -3); scene.add(rim);
+        grid = new T.GridHelper(6, 24, 0x4a4a4e, 0x303034); scene.add(grid);
+        mats = { shaded: looks.shaded(), skin: looks.skin(), silhouette: looks.silhouette(), hl: {} };
+        mats.hl.shaded = new T.MeshStandardMaterial({ color: 0x4daafc, roughness: 0.6 }); mats.hl.skin = mats.hl.shaded; mats.hl.silhouette = new T.MeshBasicMaterial({ color: 0x0078d4 });
+        const cv = R.domElement; cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', onUp); cv.addEventListener('wheel', onWheel, { passive: false }); cv.addEventListener('contextmenu', e => e.preventDefault());
+        rebuild(false); fitCanvas(); drawTop(); drawBars(); PoserUI.refresh();
+      } catch (e) { console.error(e); msg.textContent = e.message; msg.classList.add('err'); }
+    })();
+    drawBars();
+  },
+};
+
+const PoserUI = {
+  cleanup: null,
+  refresh() { const t = PoserScreen.title(), el = $('#poser-ov .po-t'); if (el) el.replaceChildren(h('b', null, t.t1), h('span', null, t.t2)); },
+  close() { const ov = $('#poser-ov'); if (!ov) return; const c = this.cleanup; this.cleanup = null; try { c && c(); } catch (e) { console.warn(e); } ov.remove(); App.show('edit'); },
+};
+function openPoser() {
+  if ($('#poser-ov')) return;
+  const main = h('div', { class: 'po-main' });
+  const ov = h('div', { id: 'poser-ov' },
+    h('div', { class: 'po-head' }, ib('back', 'Back to Edit', () => PoserUI.close()), h('div', { class: 'po-t grow' }), ib('more', 'More', () => Modal.menu('Pose figure', PoserScreen.more()))), main);
+  $('#app').append(ov); PoserUI.refresh(); PoserScreen.render({}, main);
 }
 
 const PANES = { gen: GenPane, edit: EditPane, lib: LibPane, gal: GalPane };
