@@ -78,7 +78,7 @@ a { color: var(--accent); }
 .tdot { position: absolute; top: -2px; right: -5px; width: 9px; height: 9px; border-radius: 5px; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
 
-.sec { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.sec { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; overflow: clip; }
 .sec-h { width: 100%; border: none; background: transparent; border-radius: 0; min-height: 46px; padding: 8px 12px; justify-content: flex-start; gap: 8px; font-weight: 600; color: var(--fg2); }
 .sec-h .t { flex: 1; text-align: left; }
 .sec-h .chev { color: var(--dim); display: inline-flex; }
@@ -136,16 +136,34 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 .upill button { color: var(--accent); min-height: 36px; } .upill > button:first-child { gap: 6px; padding: 0 4px 0 12px; max-width: 220px; overflow: hidden; } .upill > button:first-child span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pchip { font-size: 12px; color: var(--fg); background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
 
-.tags { display: flex; flex-direction: column; gap: 3px; }
-.tl { display: flex; align-items: center; gap: 2px; border-radius: 10px; background: var(--bg3); border: 1px solid #3c3c40; }
-.tl-t { flex: 1; min-width: 0; min-height: 36px; justify-content: flex-start; gap: 8px; padding: 4px 10px; border: 0; background: transparent; text-align: left; font: 13px var(--mono); color: var(--fg); white-space: normal; }
-.tl-t .x { overflow-wrap: anywhere; }
-.tl-w { margin-left: auto; font: 600 13px var(--font); color: var(--yellow); font-variant-numeric: tabular-nums; flex: none; }
-.tl-w.lo { color: var(--blue); }
-.tl-del { flex: none; width: 36px; min-width: 36px; height: 36px; min-height: 36px; padding: 0; border: 0; color: var(--dim); }
-.tl.off .x { opacity: .45; text-decoration: line-through; }
-.tl.trig { border-color: #5a4a1d; }
-.tl.emb .x { color: var(--purple); }
+.tags { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 10px; background: #1f1f20; overflow: hidden; }
+.tags:empty { display: none; } .tags > .hint { padding: 9px 12px; }
+.tl { display: flex; align-items: stretch; min-height: 36px; border-bottom: 1px solid #2a2a2d; } .tl:last-child { border-bottom: 0; }
+.tl > button { border: 0; border-radius: 0; background: transparent; min-height: 36px; }
+.tl-eye { flex: none; width: 38px; min-width: 38px; padding: 0; color: #8a8a90; }
+.tl-in { flex: none; width: 18px; position: relative; } .tl-in::before { content: ''; position: absolute; left: 7px; top: 0; bottom: -1px; border-left: 1.5px solid #46464b; }
+.tl > .tl-t { flex: 1; min-width: 0; justify-content: flex-start; align-items: center; gap: 8px; padding: 6px 9px 6px 2px; text-align: left; white-space: normal; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tl-t .x { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 13px/19px var(--mono); color: #d6d6d6; }
+.tl-t .x small { font: 11px var(--font); color: var(--dim); margin-left: 7px; }
+.tl.off .x { color: #6b6b70; text-decoration: line-through; } .tl.off .tl-eye { color: #5c5c61; } .tl.under .x, .tl.under .tl-w { opacity: .45; }
+.tl.hd { background: var(--bg3); } .tl.hd .tl-t { padding-left: 0; } .tl.hd .x { font: 600 13px/19px var(--font); color: var(--fg2); }
+.tl > .tl-fold { flex: none; width: 28px; min-width: 28px; padding: 0; color: var(--dim); justify-content: flex-start; }
+.tl.sel { background: #10304a; box-shadow: inset 3px 0 0 var(--accent); } .tl.sel .tl-eye { color: var(--accent); }
+.tl-w { flex: none; position: relative; width: 42px; height: 17px; border-radius: 5px; overflow: hidden; background: #38383c; display: flex; align-items: center; justify-content: center; font: 600 11px/17px var(--font); color: #f0f0f0; font-variant-numeric: tabular-nums; }
+.tl-w u { position: absolute; left: 0; top: 0; bottom: 0; background: #0a62ad; } .tl-w b { position: relative; font-weight: 600; }
+.tl.hd .tl-w { background: transparent; color: #b5b5ba; font-size: 12px; } .tl.off .tl-w { display: none; }
+.tbrk { flex: 1; display: flex; align-items: center; gap: 8px; color: #a9a9ae; font: 700 11px var(--font); letter-spacing: .08em; } .tbrk::before, .tbrk::after { content: ''; flex: 1; border-top: 1.5px dashed #5a5a60; }
+.tl.off .tbrk { opacity: .45; text-decoration: line-through; }
+.tdock { position: sticky; bottom: 0; z-index: 3; display: flex; flex-direction: column; gap: 7px; padding: 8px; border: 1px solid #4a4a50; border-radius: 12px; background: #2a2a2c; box-shadow: 0 -8px 20px rgba(0, 0, 0, .45); }
+.pscroll .tdock { bottom: -14px; } .sheet-body .tdock { bottom: -12px; }
+.tdock .top { display: flex; align-items: center; gap: 4px; } .tdock .top input { flex: 1; min-width: 0; min-height: 36px; font: 13px var(--mono); } .tdock .top b { flex: 1; font-size: 13px; padding-left: 4px; } .tdock .top button { min-height: 36px; }
+.tdock .ops { display: flex; gap: 5px; } .tdock .g { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; color: #a5a5aa; white-space: nowrap; } .tdock .g.w2 { flex-grow: 2; } .tdock .g.w3 { flex-grow: 2.9; }
+.tdock .r { display: flex; width: 100%; height: 38px; border-radius: 9px; overflow: hidden; background: #3c3c41; }
+.tdock .r button { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 0; border: 0; border-radius: 0; background: transparent; color: #f0f0f0; font-size: 20px; } .tdock .r button + button { border-left: 1px solid #2a2a2c; } .tdock .r button:disabled { opacity: .35; }
+.tdock .r.st { background: var(--accent-bg); } .tdock .r.st input { flex: 1.2 1 0; min-width: 0; width: 0; height: 100%; min-height: 0; padding: 0 2px; border: 0; border-radius: 0; background: #17171a; text-align: center; font: 600 14px var(--font); font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+.tdock .r.st input::-webkit-inner-spin-button { display: none; } .up svg { transform: rotate(180deg); }
+.tadd .tto { flex: none; max-width: 42%; } .tadd .tto span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sec-hw { display: flex; align-items: center; } .sec-hw .sec-h { flex: 1; min-width: 0; } .sec-eye { flex: none; width: 42px; min-width: 42px; padding: 0; color: #8a8a90; } .sec.isoff .sec-b .tags, .sec.isoff .sec-p { opacity: .45; }
 .tadd { display: flex; gap: 6px; }
 .tadd input { font-family: var(--mono); font-size: 13px; }
 .tmiss { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: #e9a700; }
@@ -225,10 +243,19 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 .pt-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 2px; background: #333336; }
 .pt-mchip { border-color: #143cff; color: #e7e7e7; }
 .pane.full .pscroll, .pane.full .pfoot { display: none; }
-.pt-takes { display: flex; align-items: center; gap: 4px; padding: 4px 8px; min-height: 48px; border-bottom: 1px solid #333336; background: #1f1f20; }
-.pt-takes[hidden] { display: none; }
-.pt-tk-n { font-size: 13px; color: #e7e7e7; font-weight: 600; min-width: 84px; text-align: center; }
-.pt-tk-run { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #9d9d9d; padding: 0 4px; }
+.pt-tabs { display: flex; align-items: center; gap: 5px; padding: 5px 8px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid #333336; background: #1f1f20; flex: none; }
+.pt-tab { flex: none; display: flex; align-items: center; border: 1px solid transparent; border-radius: 10px; background: #2a2a2c; overflow: hidden; }
+.pt-tab.on { background: #10304a; border-color: #1f6fae; }
+.pt-tab button { border: 0; border-radius: 0; background: transparent; min-height: 36px; padding: 0; } .pt-tab .go { gap: 7px; padding: 0 4px 0 4px; font-size: 12.5px; font-weight: 500; color: #b5b5ba; }
+.pt-tab.on .go { color: #fff; } .pt-tab .go span { max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pt-tab:not(.on) .go span { max-width: 64px; }
+.pt-tab .cl { width: 32px; min-width: 32px; color: #9d9d9d; }
+.pt-tth { width: 28px; height: 28px; border-radius: 6px; object-fit: cover; background: #3a3a3d; flex: none; display: block; }
+.pt-tabs > .new { flex: none; width: 38px; min-width: 38px; min-height: 36px; padding: 0; }
+.pt-dest { display: flex; flex-direction: column; gap: 7px; }
+.pt-dest > button { justify-content: flex-start; gap: 12px; min-height: 64px; padding: 7px 12px 7px 7px; text-align: left; border-radius: 12px; background: #2a2a2c; border-color: #3c3c40; }
+.pt-dest > button.first { background: #10304a; border-color: #1f6fae; } .pt-dest .pt-tth { width: 48px; height: 48px; border-radius: 8px; object-fit: contain; }
+.pt-dest .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .pt-dest .tx b { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pt-dest .tx span { font-size: 12px; font-weight: 400; color: var(--dim); }
+.pt-dest .ic { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #38383c; flex: none; }
 .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #4a4a4d; border-top-color: #4daafc; animation: spin .8s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .pt-recent { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -266,6 +293,12 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 .run-h .ti span { font-size: 11px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .run-h .ti .rchips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
 .run-h .ti .rchips span { font-size: 11px; line-height: 1.3; color: var(--fg); background: var(--bg3); border: 1px solid var(--border); border-radius: 7px; padding: 1px 7px; font-variant-numeric: tabular-nums; }
+.rchips .rx { background: #10304a !important; border-color: #1f6fae !important; color: #9fd0ff !important; }
+.pics.many { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; } .pics.many .pic { border-radius: 8px; } .pics.many .st { font-size: 11px; padding: 3px; }
+.rdiv { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; } .rdiv::after { content: ''; flex: 1; border-top: 1px solid #38383c; }
+.gsplit { flex: 1; min-width: 0; display: flex; gap: 1px; } .gsplit .go { flex: 1; min-width: 0; border-radius: 12px 0 0 12px; min-height: 46px; } .gsplit .go:last-child { border-radius: 12px; } .gsplit .mx { flex: none; min-width: 58px; border-radius: 0 12px 12px 0; min-height: 46px; padding: 0 9px; gap: 3px; font-variant-numeric: tabular-nums; }
+.popm { position: fixed; z-index: 1000; width: 216px; padding: 5px; background: #2a2a2c; border: 1px solid #4a4a50; border-radius: 13px; box-shadow: 0 10px 30px rgba(0, 0, 0, .65); }
+.popm button { width: 100%; min-height: 44px; justify-content: flex-start; gap: 10px; border: 0; border-radius: 9px; background: transparent; font-weight: 400; } .popm button.on { background: #10304a; } .popm b { width: 26px; text-align: left; font-weight: 600; } .popm span { flex: 1; text-align: left; color: var(--dim); font-size: 13px; }
 .run-b { padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px; }
 .pics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .pic { position: relative; padding: 0; border: 0; border-radius: 10px; overflow: hidden; aspect-ratio: 3 / 4; background: var(--bg4); min-height: 0; display: block; width: 100%; }
@@ -279,6 +312,13 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 .end { display: flex; align-items: center; gap: 10px; margin: 10px 8px 4px; color: var(--dim); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; opacity: .7; }
 .end::before, .end::after { content: ''; flex: 1; height: 1px; background: var(--border); }
 
+.v-fit > .pic img { object-fit: contain; }
+.v-nat { display: block; position: relative; } .v-nat > * { position: absolute; margin: 0 !important; } .v-nat > .pic { aspect-ratio: auto; }
+button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6px; background: var(--bg3); border-color: #3c3c40; font-size: 13px; font-variant-numeric: tabular-nums; }
+.popm .vq { display: flex; align-items: center; justify-content: space-between; padding: 3px 4px 8px 11px; margin-bottom: 5px; border-bottom: 1px solid #3c3c40; font-size: 13px; color: var(--dim); }
+.popm .vst { display: flex; align-items: center; border: 1px solid #45454a; border-radius: 10px; overflow: hidden; } .popm .vst button { width: 40px; min-height: 38px; justify-content: center; border-radius: 0; font-size: 19px; background: #333337; } .popm .vst b { min-width: 42px; width: auto; text-align: center; color: var(--fg2); font-size: 14px; }
+.popm button .i { color: var(--dim); } .popm button.on .i { color: var(--accent); }
+.gl { display: flex; align-items: center; gap: 8px; } .gl .label { flex: 1; min-width: 0; }
 .gbar { display: flex; gap: 6px; align-items: center; }
 .gbar input { flex: 1; }
 .ggrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
@@ -314,7 +354,7 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v1.0.3: Strength, steps and CFG chips on each run">
+<meta name="publish-note" content="v1.1.0: Prompt sections, editor tabs, up to 4 generations at once, gallery views">
 </head>
 <body>
 <div id="app"></div>
@@ -322,7 +362,7 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.0.3';
+const APP_VERSION = '1.1.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -464,6 +504,10 @@ const ICONS = {
   lines: '<path d="M4 6h16M4 12h16M4 18h10"/>',
   select: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/>',
   shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
+  vcrop: '<rect x="4" y="4" width="16" height="16" rx="2.500"/><path d="M4 15l4-4 5 5M12 14l3-3 5 5"/>',
+  vfit: '<rect x="4" y="4" width="16" height="16" rx="2.500"/><rect x="8.500" y="7" width="7" height="10" rx="1"/>',
+  vnatural: '<rect x="3" y="3" width="8" height="11" rx="1.500"/><rect x="13" y="3" width="8" height="6" rx="1.500"/><rect x="13" y="11" width="8" height="10" rx="1.500"/><rect x="3" y="16" width="8" height="5" rx="1.500"/>',
+  eyeoff: '<path d="M3 3l18 18M10.6 5.1A10.700 10.700 0 0 1 12 5c6.500 0 10 7 10 7a17 17 0 0 1-3.200 4M6.500 6.600A16.500 16.500 0 0 0 2 12s3.500 7 10 7a10 10 0 0 0 5.300-1.500M9.900 9.900a3 3 0 0 0 4.200 4.200"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   hash: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -503,7 +547,6 @@ const Blobs = {
     for (const c of Data.chars.values()) for (const x of c.refs || []) used.add(x.blobId);
     for (const p of Data.pics.values()) { const s = p.recipe?.src; if (s?.blobId) used.add(s.blobId); if (s?.maskId) used.add(s.maskId); }
     const src = SETTINGS.form?.src; if (src) { used.add(src.blobId); if (src.maskId) used.add(src.maskId); }
-    for (const r of Data.runs.values()) if (r.edit?.maskId) used.add(r.edit.maskId);
     const dead = [...new Set(ids)].filter(i => i && !used.has(i));
     if (dead.length) await DB.delMany('blobs', dead);
     dead.forEach(i => this.forget(i));
@@ -618,7 +661,55 @@ const Pics = {
   },
   async remove(ids) { const bl = []; for (const id of ids) { const p = Data.pics.get(id); if (!p) continue; bl.push(p.blobId); await Data.remove('pics', id); } await Blobs.gc(bl); },
 };
-function picImg(p, kind = 'thumb') { const img = h('img', { alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }); if (p?.blobId) setImgSrc(img, p.blobId, kind); return img; }
+function picImg(p, kind = 'thumb') { const img = h('img', { alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' }); if (p?.blobId) { setImgSrc(img, p.blobId, kind); img.dataset.blob = p.blobId; } if (p?.w && p?.h) img.dataset.ar = p.w / p.h; return img; }
+
+const Grid = {
+  MODES: [['crop', 'Crop'], ['fit', 'Fit'], ['natural', 'Natural']],
+  get(k) { const a = SETTINGS.view = SETTINGS.view || {}; return a[k] = a[k] || { mode: 'crop', cols: 0 }; },
+  base(k, many) { const wide = matchMedia('(min-width: 640px)').matches; return many ? 4 : k === 'gen' ? (wide ? 4 : 2) : (wide ? 5 : 3); },
+  make(k, kids, many) {
+    const el = h('div', { class: k === 'gen' ? 'pics' + (many ? ' many' : '') : 'ggrid', 'data-view': k, ...(many ? { 'data-many': '1' } : {}) }, kids);
+    this.ro = this.ro || new ResizeObserver(es => { for (const e of es) { const t = e.target; if (t._w === t.clientWidth) continue; this.ro.unobserve(t); this.lay(t); requestAnimationFrame(() => this.ro.observe(t)); } });
+    this.mo = this.mo || new MutationObserver(ms => { for (const t of new Set(ms.map(m => m.target))) this.lay(t); });
+    this.ro.observe(el); this.mo.observe(el, { childList: true });
+    el.addEventListener('load', e => { const im = e.target; if (im.tagName === 'IMG' && !im.dataset.ar && im.naturalWidth) { im.dataset.ar = im.naturalWidth / im.naturalHeight; if (this.get(k).mode === 'natural' && !el._q) { el._q = requestAnimationFrame(() => { el._q = 0; this.lay(el); }); } } }, true);
+    return el;
+  },
+  ratio(c) { return clamp(Number(c.querySelector('img')?.dataset.ar || c.dataset.ar) || 0.75, 0.3, 3.5); },
+  lay(el) {
+    const W = el.clientWidth; el._w = W; if (!W) return;
+    const k = el.dataset.view, v = this.get(k), n = v.cols || this.base(k, el.dataset.many), nat = v.mode === 'natural', gap = nat ? 5 : 4, w = (W - gap * (n - 1)) / n, kids = [...el.children];
+    el.classList.toggle('v-fit', v.mode === 'fit'); el.classList.toggle('v-nat', nat); el.style.gridTemplateColumns = v.cols && !nat ? `repeat(${n}, minmax(0, 1fr))` : '';
+    if (nat) {
+      const top = Array(n).fill(0);
+      for (const c of kids) {
+        const st = c.style;
+        if (!c.classList.contains('pic')) { const y = Math.max(...top); st.left = '0'; st.width = '100%'; st.top = y + 'px'; top.fill(y + c.offsetHeight + gap); continue; }
+        let i = 0; for (let j = 1; j < n; j++) if (top[j] < top[i] - 0.5) i = j;
+        const hh = w / this.ratio(c); st.left = i * (w + gap) + 'px'; st.top = top[i] + 'px'; st.width = w + 'px'; st.height = hh + 'px'; top[i] += hh + gap;
+      }
+      el.style.height = Math.max(0, Math.max(...top) - gap) + 'px';
+    } else if (el.style.height) { el.style.height = ''; for (const c of kids) c.style.left = c.style.top = c.style.width = c.style.height = ''; }
+    const dpr = devicePixelRatio || 1;
+    this.io = this.io || new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { this.io.unobserve(e.target); this.sharp(e.target); } }, { rootMargin: '300px' });
+    for (const c of kids) { const im = c.querySelector('img[data-blob]'); if (!im || im._hi) continue; const ar = nat ? this.ratio(c) : 0.75; if (Math.max(w, w / ar) * dpr > 600) { im._hi = true; this.io.observe(im); } }
+  },
+  sharp(im) { Blobs.url(im.dataset.blob, 'full').then(async u => { if (!u) return; const t = new Image(); t.src = u; await t.decode(); im.src = u; }).catch(() => {}); },
+  set(k, patch) { Object.assign(this.get(k), patch); saveSettings(); for (const el of document.querySelectorAll('[data-view="' + k + '"]')) this.lay(el); for (const b of document.querySelectorAll('.vbtn')) b._draw?.(); },
+  button(k) {
+    const b = h('button', { class: 'vbtn', 'aria-haspopup': 'menu', onclick: () => {
+      const box = h('div'); const draw = () => {
+        const v = this.get(k), now = v.cols || this.base(k), auto = k === 'gen';
+        const step = d => { let c = (v.cols || now) + d; if (auto && c < 1) c = 0; else c = clamp(c, 1, 8); this.set(k, { cols: c }); draw(); };
+        box.replaceChildren(h('div', { class: 'vq' }, 'Columns', h('div', { class: 'vst' }, h('button', { 'aria-label': 'Fewer columns', onclick: () => step(-1), disabled: auto ? !v.cols : now <= 1 }, '−'), h('b', null, auto && !v.cols ? 'auto' : String(now)), h('button', { 'aria-label': 'More columns', onclick: () => step(1), disabled: now >= 8 }, '+'))),
+          ...this.MODES.map(([m, label]) => h('button', { role: 'menuitemradio', 'aria-checked': String(v.mode === m), class: v.mode === m ? 'on' : '', onclick: () => { this.set(k, { mode: m }); draw(); } }, icon('v' + m, { cls: 'sm' }), h('span', { style: { color: 'var(--fg2)' } }, label), v.mode === m ? icon('check', { cls: 'sm' }) : null)));
+      }; draw(); popBox(b, box, true);
+    } });
+    b._draw = () => { const v = this.get(k); b.replaceChildren(...present([icon('v' + v.mode, { cls: 'sm' }), k === 'gen' && !v.cols ? null : String(v.cols || this.base(k))])); const t = 'View: ' + (this.MODES.find(m => m[0] === v.mode) || [0, ''])[1] + (v.cols ? ', ' + plural(v.cols, 'column') : ''); b.title = t; b.setAttribute('aria-label', t); };
+    b._draw(); return b;
+  },
+  label(text) { return h('div', { class: 'gl' }, h('div', { class: 'label' }, text), this.button('gal')); },
+};
 
 const TG_RELAY_URL = 'https://tungsten.run/robots.txt';
 const TabLink = {
@@ -830,15 +921,18 @@ async function tgArchive(im, extra = {}) {
   const blob = await TgApi.blob(url); const recipe = { ...tgRecipe(full), ...(extra.recipe || {}) };
   if (full.generation?.origin_data?.seed == null && full.seed != null) recipe.seed = full.seed;
   return Pics.add(blob, { project: extra.project, runId: extra.runId || null, name: trunc((recipe.tags || []).slice(0, 6).join(', ') || recipe.pos.replace(/\s+/g, ' '), 60) || 'tungsten', recipe,
-    tg: { uuid: im.uuid, gen: full.generation?.uuid || null, created: Date.parse(full.created_at || '') || Date.now(), saved: !!(full.saved ?? full.is_saved) }, ...(extra.take ? { take: true } : {}) });
+    tg: { uuid: im.uuid, gen: full.generation?.uuid || null, created: Date.parse(full.created_at || '') || Date.now(), saved: !!(full.saved ?? full.is_saved) } });
 }
 
 const Gen = {
   live: new Map(),
   runs(project) { return Data.list('runs', r => !project || r.project === project).sort((a, b) => b.at - a.at); },
+  images(ims, g) { return ims.map(im => ({ uuid: im.uuid, gen: im.generation?.uuid || im.generation_uuid || null, status: im.generation?.status || 'pending', picId: null, ...(g ? { g } : {}) })); },
+  list(res) { return Array.isArray(res) ? res : res?.generated_images || res?.images || (res ? [res] : []); },
+  async more(run, res, g) { run.images.push(...this.images(this.list(res), g)); await Data.put('runs', run); this.poll(); App.redraw('gen', true); App.tabs(); return run; },
   async add(res, run) {
-    const ims = Array.isArray(res) ? res : res?.generated_images || res?.images || (res ? [res] : []);
-    run = { id: uid('run_'), at: Date.now(), project: Projects.cur()?.id, ...run, images: ims.map(im => ({ uuid: im.uuid, gen: im.generation?.uuid || im.generation_uuid || null, status: im.generation?.status || 'pending', picId: null })) };
+    const ims = this.list(res);
+    run = { id: uid('run_'), at: Date.now(), project: Projects.cur()?.id, ...run, images: this.images(ims, 0) };
     await Data.put('runs', run);
     const old = this.runs().filter(r => !r.cmp || !Data.compares.has(r.cmp)).slice(150); for (const r of old) Data.remove('runs', r.id);
     this.poll(); App.redraw('gen'); App.tabs(); return run;
@@ -846,17 +940,6 @@ const Gen = {
   async fix(kind, p) {
     const res = await TgApi.post('/generations', { type: kind === 'face' ? 'face_detailer' : 'upscale', data: { generated_image_uuid: p.tg.uuid } }, { fp: true, ms: 60000 });
     return this.add(res, { kind, label: (kind === 'face' ? 'Enhance face · ' : 'Upscale · ') + trunc(p.name, 60), sub: [p.recipe?.model?.name, ...(p.recipe?.loras || []).map(l => l.name + ' ' + l.weight)].filter(Boolean).join(' · '), recipe: { ...(p.recipe || {}), fixOf: p.id } });
-  },
-  async place() {
-    if (this._placing) return; this._placing = true; let again = false;
-    try {
-      for (const r of this.runs().filter(r => r.edit)) {
-        let ch = false;
-        for (const i of r.images) if (i.picId && !i.placed) { const p = Data.pics.get(i.picId); if (!p) { i.placed = true; ch = true; continue; } try { if (await editTakeIn(r, i, p)) { i.placed = true; ch = true; } else again = true; } catch (e) { console.warn('take', e); i.placed = true; ch = true; } }
-        if (ch) await Data.put('runs', r);
-      }
-    } finally { this._placing = false; }
-    if (again) setTimeout(() => this.place(), 2000);
   },
   pending() { return this.runs().flatMap(r => r.images.filter(i => !i.picId && !/failed|gone/.test(i.status)).map(i => ({ r, i }))); },
   busy() { return this.pending().length; },
@@ -871,12 +954,12 @@ const Gen = {
       const s = (Array.isArray(st) ? st : []).find(x => x.uuid === i.gen);
       if (s) { this.live.set(i.gen, { progress: s.progress, status: s.status }); if (s.status !== i.status) { i.status = s.status; changed.add(r); } if (s.status === 'failed') { i.reason = s.failure_reason || ''; toast('Tungsten: a generation failed' + (i.reason ? ' (' + i.reason + ')' : ''), 'err'); } }
       if (i.status === 'success' || (!i.gen && Date.now() - r.at > 8000)) {
-        try { const p = await tgArchive({ uuid: i.uuid }, { project: r.project, runId: r.id, recipe: r.recipe, take: r.take }); i.picId = p.id; i.status = 'success'; changed.add(r); }
+        try { const p = await tgArchive({ uuid: i.uuid }, { project: r.project, runId: r.id, recipe: r.recipe }); i.picId = p.id; i.status = 'success'; changed.add(r); }
         catch (e) { i.tries = (i.tries || 0) + 1; if (i.tries > 6) { i.status = 'gone'; i.reason = e.message; changed.add(r); } }
       }
     }
     for (const r of changed) await Data.put('runs', r);
-    if (changed.size) { await this.place(); App.redraw('gen', true); App.redraw('gal', true); App.tabs(); EditPane.drawTakes?.(); }
+    if (changed.size) { App.redraw('gen', true); App.redraw('gal', true); App.tabs(); }
     else for (const el of document.querySelectorAll('[data-gen]')) { const l = this.live.get(el.dataset.gen); if (l && l.progress != null) el.textContent = Math.round(l.progress * (l.progress <= 1 ? 100 : 1)) + '%'; }
     if (this.pending().length) this.poll();
   },
@@ -894,8 +977,10 @@ async function tgDeleteOn(pics) {
 }
 
 function splitTags(text) {
-  const out = []; let cur = '', depth = 0;
-  for (const ch of String(text || '')) {
+  const out = [], s = String(text || ''); let cur = '', depth = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (depth === 0 && ch === 'B' && /^BREAK(?=[\s,]|$)/.test(s.slice(i, i + 6)) && (!cur || /\s$/.test(cur))) { out.push(cur, 'BREAK'); cur = ''; i += 4; continue; }
     if ('([{'.includes(ch)) depth++; else if (')]}'.includes(ch) && depth > 0) depth--;
     if ((ch === ',' || ch === '\n') && depth === 0) { out.push(cur); cur = ''; } else cur += ch;
   }
@@ -905,7 +990,46 @@ function splitTags(text) {
 function tagParse(t) { const m = /^\((.+):\s*(-?\d*\.?\d+)\)$/.exec(String(t).trim()); return m ? { name: m[1].trim(), w: Number(m[2]) } : { name: String(t).trim(), w: 1 }; }
 const fmtW = w => String(Math.round(w * 100) / 100);
 function tagMake(name, w) { return w == null || Math.abs(w - 1) < 0.001 ? name : `(${name}:${fmtW(w)})`; }
-const tagKey = t => tagParse(t).name.toLowerCase().replace(/_/g, ' ');
+const tagKey = t => t == null ? '' : tagParse(t).name.toLowerCase().replace(/_/g, ' ');
+const isSec = x => x != null && x.sec != null;
+const tagTimes = (t, m) => { if (m == null || Math.abs(m - 1) < 0.001 || t === 'BREAK' || t[0] === '<') return t; const p = tagParse(t); return tagMake(p.name, p.w * m); };
+const Secs = {
+  lv(x) { return x.l || 0; },
+  set(x, l) { if (l > 0) x.l = l; else delete x.l; },
+  norm(list) { let p = null; for (const x of list) { const max = !p ? 0 : this.lv(p) + (isSec(p) ? 1 : 0); if (this.lv(x) > max) this.set(x, max); p = x; } return list; },
+  heads(list) { return list.filter(isSec); },
+  end(list, x) { let j = list.indexOf(x) + 1; if (isSec(x)) while (j < list.length && this.lv(list[j]) > this.lv(x)) j++; return j; },
+  inside(list, x) { return list.slice(list.indexOf(x) + 1, this.end(list, x)); },
+  tags(list, x) { return this.inside(list, x).filter(y => !isSec(y)); },
+  parent(list, x) { const l = this.lv(x); for (let i = list.indexOf(x) - 1; i >= 0; i--) if (this.lv(list[i]) < l) return list[i]; return null; },
+  path(list, x) { const out = []; for (let y = x; y; y = this.parent(list, y)) if (isSec(y)) out.unshift(y.sec || 'Section'); return out.join(' › '); },
+  walk(list) {
+    const st = []; return list.map(x => {
+      const l = this.lv(x), p = l ? st[l - 1] : null, o = { x, l, m: p ? p.m * (p.x.w ?? 1) : 1, off: !!p && (p.off || !!p.x.off), fold: !!p && (p.fold || !!p.x.fold) };
+      if (isSec(x)) st[l] = o; return o;
+    });
+  },
+  roots(list, items) { const set = new Set(items); return list.filter(x => { if (!set.has(x)) return false; for (let y = this.parent(list, x); y; y = this.parent(list, y)) if (set.has(y)) return false; return true; }); },
+  take(list, x) { const i = list.indexOf(x); return i < 0 ? [] : list.splice(i, this.end(list, x) - i); },
+  level(block, l) { const d = l - this.lv(block[0]); for (const y of block) this.set(y, this.lv(y) + d); return block; },
+  put(list, items, head) {
+    for (const x of this.roots(list, items)) { if (head && (x === head || this.inside(list, x).includes(head))) continue; const b = this.level(this.take(list, x), head ? this.lv(head) + 1 : 0); list.splice(head ? this.end(list, head) : list.length, 0, ...b); }
+    if (head) head.fold = false;
+  },
+  add(list, tags, head) { for (const t of tags) this.set(t, head ? this.lv(head) + 1 : 0); list.splice(head ? this.end(list, head) : list.length, 0, ...tags); if (head) head.fold = false; },
+  wrap(list, items, head) { const r = this.roots(list, items); if (!r.length) { list.push(head); return; } this.set(head, this.lv(r[0])); list.splice(list.indexOf(r[0]), 0, head); this.put(list, r, head); },
+  ungroup(list, x) { for (const y of this.inside(list, x)) this.set(y, this.lv(y) - 1); list.splice(list.indexOf(x), 1); },
+  step(list, x, d, sel) {
+    const l = this.lv(x); let i = d < 0 ? list.indexOf(x) - 1 : this.end(list, x), s = null;
+    if (d < 0) { while (i >= 0 && this.lv(list[i]) > l) i--; if (i >= 0 && this.lv(list[i]) === l) s = list[i]; } else if (i < list.length && this.lv(list[i]) === l) s = list[i];
+    if (s && sel.has(s)) return;
+    if (!s) { const p = this.parent(list, x); if (!p) return; const b = this.level(this.take(list, x), l - 1); list.splice(d < 0 ? list.indexOf(p) : this.end(list, p), 0, ...b); return; }
+    const into = isSec(s) && !isSec(x) && !s.fold, b = this.take(list, x); if (into) this.level(b, l + 1);
+    list.splice(d < 0 ? (into ? this.end(list, s) : list.indexOf(s)) : (into ? list.indexOf(s) + 1 : this.end(list, s)), 0, ...b);
+  },
+  move(list, items, d) { const r = this.roots(list, items), sel = new Set(r); if (d > 0) r.reverse(); for (const x of r) this.step(list, x, d, sel); },
+};
+const listCopy = list => list.map(x => ({ ...x }));
 const tagsText = list => list.length ? list.map(t => t === 'BREAK' ? 'BREAK' : t + ',').join('\n') : '';
 function dedupeTags(list) { const seen = new Set(); return list.filter(t => { const k = tagKey(t); if (t !== 'BREAK' && seen.has(k)) return false; seen.add(k); return true; }); }
 const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -919,12 +1043,12 @@ const Form = {
   save() { saveSettings(); },
   type() { return tgType(this.get().ck?.model_base); },
   spec() { return tgSpec(this.type()); },
-  on(list) { return list.filter(x => !x.off && x.t).map(x => x.t); },
+  on(list) { return Secs.walk(list).filter(o => !isSec(o.x) && o.x.t && !o.x.off && !o.off).map(o => tagTimes(o.x.t, o.m)); },
   final(posTags, f = this.get()) {
-    const pos = [], neg = []; const pt = posTags || this.on(f.pos);
+    const pos = [], neg = []; const pt = posTags || (f.posOff ? [] : this.on(f.pos)), nt = f.negOff ? [] : this.on(f.neg);
     for (const e of f.embeddings) { const k = TgMv.of(e.mv); const w = k?.name; if (!w) continue; (k.negative ? neg : pos).push(w); }
-    pos.push(...pt); neg.push(...this.on(f.neg));
-    return { pos: tagsText(dedupeTags(pos)), neg: tagsText(dedupeTags(neg)), posTags: pt, negTags: this.on(f.neg) };
+    pos.push(...pt); neg.push(...nt);
+    return { pos: tagsText(dedupeTags(pos)), neg: tagsText(dedupeTags(neg)), posTags: pt, negTags: nt };
   },
   missing() {
     const f = this.get(); const have = new Set(this.on(f.pos).map(tagKey)); const out = [];
@@ -938,7 +1062,7 @@ const Form = {
     f.embeddings = (r.embeddings || []).map(l => ({ mv: TgMv.slim(mv(l)), weight: l.weight ?? 1 }));
     const words = new Set(f.embeddings.map(e => (TgMv.of(e.mv)?.name || '').toLowerCase()));
     const back = (tags, text) => (tags || splitTags(text)).filter(t => !words.has(t.toLowerCase())).map(t => ({ t }));
-    f.pos = back(r.tags, r.pos); f.neg = back(r.negTags, r.neg); f.use = {};
+    f.posOff = false; f.negOff = !!r.negOff; f.pos = r.posList ? listCopy(r.posList) : back(r.tags, r.pos); f.neg = r.negList ? listCopy(r.negList) : back(r.negTags, r.neg); f.use = {};
     if (r.style && Data.styles.has(r.style)) f.use.style = { id: r.style, pos: [], neg: [] };
     if (r.char && Data.chars.has(r.char)) f.use.char = { id: r.char, outfit: r.outfit || '', pos: [], loras: [] };
     for (const k of ['steps', 'cfg', 'sampler', 'scheduler', 'clip_skip']) if (r[k] != null) f[k] = r[k];
@@ -949,7 +1073,7 @@ const Form = {
 };
 const loraNoteLine = (key, uuid) => Loras.note(uuid);
 
-function tgGenData(f, { pos } = {}) {
+function tgGenData(f, { pos, list } = {}) {
   if (!f.ck) throw new Error('Pick a model first');
   const type = tgType(f.ck.model_base), sp = tgSpec(type), fin = Form.final(pos, f);
   const num = v => v === '' || v == null ? undefined : Number(v);
@@ -963,14 +1087,16 @@ function tgGenData(f, { pos } = {}) {
   const fit = tgFit(Number(f.width) || 832, Number(f.height) || 1216, sp); data.width = fit.w; data.height = fit.h;
   if (sp.neg) data.negative_prompt = fin.neg; if (sp.clip) data.clip_skip = clamp(Math.round(num(f.clip_skip) || 2), 1, 3); const sd = num(f.seed); if (sd != null && !isNaN(sd)) data.seed = sd;
   const u = f.use || {}, extra = { tags: fin.posTags, negTags: fin.negTags };
+  const pl = list || (pos ? [] : f.pos), full = a => a.some(x => isSec(x) || x.off);
+  if (full(pl)) extra.posList = listCopy(pl); if (full(f.neg) || (f.negOff && f.neg.length)) extra.negList = listCopy(f.neg); if (f.negOff) extra.negOff = true;
   if (u.style && Data.styles.has(u.style.id)) extra.style = u.style.id;
   if (u.char && Data.chars.has(u.char.id)) { extra.char = u.char.id; if (u.char.outfit) extra.outfit = u.char.outfit; }
   return { type, sp, data, fin, extra };
 }
 async function resizeBlob(blob, w, hh) { const bm = await blobBitmap(blob); const c = mkCanvas(w, hh), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(bm, 0, 0, w, hh); return canvasBlob(c, 'image/png'); }
-async function generate(f = Form.get(), run = {}) {
+async function generate(f = Form.get(), run = {}, times = 1) {
   const { type, sp, data, fin, extra } = tgGenData(f); if (run.cmp) extra.cmp = run.cmp;
-  if (!fin.posTags.length) throw new Error('Add some tags to the prompt first');
+  if (!fin.pos) throw new Error(f.posOff ? 'The prompt is switched off: tap the eye next to Prompt' : 'Add some tags to the prompt first');
   if (f.src && sp.img2img) {
     const pic = await Blobs.get(f.src.blobId); if (!pic?.blob) throw new Error('The Image source picture is gone: pick it again');
     const fit = tgFit(f.src.w || data.width, f.src.h || data.height, sp);
@@ -978,11 +1104,15 @@ async function generate(f = Form.get(), run = {}) {
     const i2i = { image_uuid: await sized(pic.blob, f.src.blobId), denoise: clamp(Number(f.src.denoise ?? 0.6), 0.1, 1) };
     if (f.src.maskId) { const mk = await Blobs.get(f.src.maskId); if (mk?.blob) i2i.mask_uuid = await sized(mk.blob, f.src.maskId); }
     data.img2img = i2i; data.width = fit.w; data.height = fit.h;
-    extra.src = { picId: f.src.picId || null, denoise: i2i.denoise, masked: !!i2i.mask_uuid, blobId: f.src.blobId, maskId: i2i.mask_uuid ? f.src.maskId : null, w: f.src.w, h: f.src.h, name: f.src.name || '' };
+    extra.src = { picId: f.src.picId || null, denoise: i2i.denoise, masked: !!i2i.mask_uuid, blobId: f.src.blobId, maskId: i2i.mask_uuid ? f.src.maskId : null, w: f.src.w, h: f.src.h, name: f.src.name || '', ...(f.src.edit ? { tab: f.src.edit.doc } : {}) };
   }
-  const ed = f.src?.edit, toEdit = sp.img2img && ed && f.src.maskId && Paint.doc?.key === ed.doc && Paint.doc.w === ed.dw && Paint.doc.h === ed.dh;
-  const res = await TgApi.post('/generations', { type, data }, { fp: true, ms: 60000 });
-  return Gen.add(res, { ...(toEdit ? { edit: { doc: ed.doc, rect: { x: 0, y: 0, w: ed.dw, h: ed.dh }, dw: ed.dw, dh: ed.dh, maskId: f.src.maskId } } : {}), kind: 'gen', set: { steps: data.steps, cfg: data.cfg }, label: trunc(fin.posTags.slice(0, 8).join(', '), 90), sub: [TgMv.label(f.ck), ...f.loras.map(l => TgMv.label(l.mv) + ' ' + fmtW(l.weight))].join(' · '), recipe: extra, ...run });
+  let r = null;
+  for (let k = 0; k < times; k++) {
+    const d = k && data.seed != null ? { ...data, seed: (data.seed + k * (data.num_images || 1)) % 4294967296 } : data;
+    let res; try { res = await TgApi.post('/generations', { type, data: d }, { fp: true, ms: 60000 }); } catch (e) { if (!r) throw e; toast(`Only ${k} of ${times} generations started: ${e.message}`, 'err'); return r; }
+    r = r ? await Gen.more(r, res, k) : await Gen.add(res, { kind: 'gen', set: { steps: data.steps, cfg: data.cfg, ar: data.width / data.height }, label: trunc(fin.posTags.slice(0, 8).join(', '), 90), sub: [TgMv.label(f.ck), ...f.loras.map(l => TgMv.label(l.mv) + ' ' + fmtW(l.weight))].join(' · '), recipe: extra, ...run });
+  }
+  return r;
 }
 
 const TAGDB_URL = 'https://raw.githubusercontent.com/DominikDoom/a1111-sd-webui-tagcomplete/main/tags/danbooru.csv';
@@ -1047,22 +1177,108 @@ function lev(a, b) {
 }
 const fmtCount = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(n);
 
-function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', mark, extra } = {}) {
-  const wrap = h('div', { class: 'stack' }), lines = h('div', { class: 'tags' }), sugs = h('div', { class: 'sugs' });
+const TagUI = new WeakMap();
+function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', mark, extra, sections = true } = {}) {
+  const wrap = h('div', { class: 'stack' }), lines = h('div', { class: 'tags' }), sugs = h('div', { class: 'sugs' }), bar = h('div'), foot = h('div', { class: 'row wrap' });
   const inp = h('input', { type: 'text', placeholder, enterkeyhint: 'enter', autocapitalize: 'off', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' });
-  let hi = -1, shown = [];
+  const toBtn = h('button', { class: 'small tonal tto', onpointerdown: e => e.preventDefault(), onclick: () => pickTo() });
+  let hi = -1, shown = [], rows = new Map();
+  if (!TagUI.has(list)) TagUI.set(list, { multi: false, sel: new Set(), to: null, last: null });
+  const st = TagUI.get(list);
+  const sel = () => list.filter(x => st.sel.has(x)), isB = x => x.t === 'BREAK';
+  const secName = x => x.sec || 'Section', wOf = x => isSec(x) ? x.w ?? 1 : tagParse(x.t).w, nameOf = x => isSec(x) ? secName(x) : tagParse(x.t).name;
+  const setW = (x, w) => { w = clamp(Math.round(w * 100) / 100, 0, 3); if (isSec(x)) x.w = w; else if (!isB(x)) x.t = tagMake(tagParse(x.t).name, w); };
+  const still0 = fn => { const sc = wrap.closest('.pscroll, .sheet-body'), top = sc ? sc.scrollTop : 0; fn(); if (sc) sc.scrollTop = top; };
+  const upd = () => { const k = wrap.contains(document.activeElement) ? document.activeElement.dataset.k : null; still0(() => { changed(); drawLines(); }); if (k) wrap.querySelector('[data-k="' + k + '"]')?.focus({ preventScroll: true }); };
+  const seen = x => { const sc = wrap.closest('.pscroll, .sheet-body'), el = rows.get(x); if (!sc || !el || !bar.className) return; const d = el.getBoundingClientRect().bottom + 6 - bar.getBoundingClientRect().top; if (d > 0) sc.scrollTop += d; };
+  const tap = (x, e) => {
+    if (e.shiftKey && st.last && list.includes(st.last)) { st.multi = true; const o = list.filter(y => rows.has(y)), a = o.indexOf(st.last), b = o.indexOf(x); for (let i = Math.min(a, b); i <= Math.max(a, b); i++) if (isSec(o[i]) === isSec(x)) st.sel.add(o[i]); return upd(); }
+    if (e.ctrlKey || e.metaKey) st.multi = true;
+    if (st.multi) st.sel.has(x) ? st.sel.delete(x) : st.sel.add(x); else { const was = st.sel.has(x); st.sel.clear(); if (!was) st.sel.add(x); }
+    st.last = x; upd(); if (st.sel.has(x)) seen(x);
+  };
+  const done = () => { st.multi = false; st.sel.clear(); upd(); };
+  const row = (o, max) => {
+    const { x, l, m } = o, hd = isSec(x), name = nameOf(x).replace(/\\([()])/g, '$1'), eff = wOf(x) * m, trig = !hd && mark && mark(x) === 'trig';
+    const el = h('div', { class: 'tl' + (hd ? ' hd' : '') + (x.off ? ' off' : '') + (o.off ? ' under' : '') + (st.sel.has(x) ? ' sel' : '') },
+      h('button', { class: 'tl-eye', 'aria-pressed': String(!x.off), 'aria-label': (x.off ? 'Show ' : 'Hide ') + name, onclick: () => { x.off = x.off ? undefined : true; upd(); } }, icon(x.off ? 'eyeoff' : 'eye', { cls: 'sm' })),
+      Array.from({ length: l }, () => h('span', { class: 'tl-in' })),
+      hd ? h('button', { class: 'tl-fold', 'aria-expanded': String(!x.fold), 'aria-label': (x.fold ? 'Open ' : 'Fold ') + name, onclick: () => { x.fold = x.fold ? undefined : true; upd(); } }, icon(x.fold ? 'right' : 'down', { cls: 'sm' })) : null,
+      h('button', { class: 'tl-t', 'aria-pressed': String(st.sel.has(x)), onclick: e => tap(x, e), oncontextmenu: e => { e.preventDefault(); st.multi = true; st.sel.add(x); st.last = x; upd(); } },
+        isB(x) ? h('span', { class: 'tbrk' }, 'BREAK') : h('span', { class: 'x' }, name, hd ? h('small', null, String(Secs.tags(list, x).filter(y => !isB(y)).length)) : trig ? h('small', null, 'trigger') : null),
+        isB(x) || (hd && Math.abs(wOf(x) - 1) < 0.001) ? null : h('span', { class: 'tl-w' }, hd ? null : h('u', { style: { width: (max > 0 ? Math.round(clamp(eff / max, 0, 1) * 100) : 0) + '%' } }), h('b', null, (hd ? '×' : '') + fmtW(hd ? wOf(x) : eff)))));
+    rows.set(x, el); return el;
+  };
+  const drawRows = () => {
+    rows = new Map(); const w = Secs.walk(Secs.norm(list)), max = Math.max(0, ...w.filter(o => !isSec(o.x) && !isB(o.x) && !o.x.off && !o.off).map(o => wOf(o.x) * o.m));
+    lines.replaceChildren(...(list.length ? w.filter(o => !o.fold).map(o => row(o, max)) : [h('div', { class: 'hint' }, 'No tags yet.')]));
+  };
+  const drawBar = () => {
+    const S = sel(), one = S.length === 1 && !st.multi ? S[0] : null, W = S.filter(x => !isB(x));
+    bar.className = S.length || st.multi ? 'tdock' : ''; if (!bar.className) { bar.replaceChildren(); return; }
+    const tags = S.filter(x => !isSec(x)).length, secs = S.length - tags, anyOn = S.some(x => !x.off);
+    const live = () => { changed(); drawRows(); };
+    let name = null;
+    if (one && !isB(one)) {
+      name = h('input', { type: 'text', value: nameOf(one), 'aria-label': isSec(one) ? 'Section name' : 'Tag text', 'data-k': 'name', autocapitalize: 'off', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done' });
+      let w0 = wOf(one); name.onfocus = () => { w0 = wOf(one); };
+      name.oninput = () => { const v = name.value.trim(); if (!v) return; if (isSec(one)) one.sec = v; else one.t = tagMake(v, w0); live(); };
+      name.onchange = () => { const v = name.value.trim(); if (!v) { name.value = nameOf(one); return; } if (isSec(one)) return; const parts = splitTags(v), i = list.indexOf(one); if (i < 0 || (parts.length < 2 && tagParse(v).name === v)) return; const w = w0; setTimeout(() => { const at = list.indexOf(one); if (at < 0) return; one.t = tagParse(parts[0]).name === parts[0] ? tagMake(parts[0], w) : parts[0]; list.splice(at + 1, 0, ...parts.slice(1).map(t => ({ t, ...(one.l ? { l: one.l } : {}) }))); upd(); }, 0); };
+      name.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } };
+    }
+    const same = W.length && W.every(x => Math.abs(wOf(x) - wOf(W[0])) < 0.001);
+    const num = h('input', { type: 'number', step: '0.05', min: 0, max: 3, inputmode: 'decimal', enterkeyhint: 'done', value: same ? fmtW(wOf(W[0])) : '', placeholder: '–', disabled: !W.length, 'data-k': 'num', 'aria-label': 'Strength', onfocus: () => num.select() });
+    const math = h('span'); const o1 = one && !isB(one) ? () => Secs.walk(list).find(o => o.x === one) : null;
+    const drawMath = () => { const o = o1 && o1(); math.textContent = o && Math.abs(o.m - 1) > 0.001 ? fmtW(wOf(one)) + ' × ' + fmtW(o.m) + ' = ' + fmtW(wOf(one) * o.m) : isSec(one) ? 'Multiplier' : 'Strength'; };
+    num.oninput = () => { const v = Number(num.value); if (num.value.trim() === '' || isNaN(v)) return; for (const x of W) setW(x, v); live(); drawMath(); };
+    num.onchange = () => { if (num.value.trim() === '' ? same : true) num.value = W.length ? fmtW(wOf(W[0])) : ''; };
+    num.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); num.blur(); } };
+    drawMath();
+    const B = (k, label, fn, kid, dis) => h('button', { 'aria-label': label, title: label, 'data-k': k, disabled: dis, onclick: fn }, kid);
+    const bump = d => { for (const x of W) setW(x, wOf(x) + d); upd(); }, G = (cls, label, r, ...kids) => h('div', { class: 'g ' + cls }, h('div', { class: 'r ' + r }, kids), label), mv = d => { Secs.move(list, S, d); upd(); if (d > 0) seen(S[S.length - 1]); };
+    bar.replaceChildren(
+      h('div', { class: 'top' }, name || h('b', null, one ? 'BREAK' : S.length ? [tags ? plural(tags, 'tag') : '', secs ? plural(secs, 'section') : ''].filter(Boolean).join(' + ') + ' selected' : 'Tap lines to select them'),
+        st.multi ? h('button', { class: 'small ghost', 'data-k': 'all', onclick: () => { for (const x of list) if (!isSec(x)) st.sel.add(x); upd(); } }, 'All tags') : h('button', { class: 'small ghost', 'data-k': 'multi', onclick: () => { st.multi = true; upd(); } }, 'Several'),
+        h('button', { class: 'small ghost', 'data-k': 'done', onclick: done }, 'Done')),
+      h('div', { class: 'ops' },
+        G('w3', math, 'st', B('dec', 'Weaker', () => bump(-0.05), '−', !W.length), num, B('inc', 'Stronger', () => bump(0.05), '+', !W.length)),
+        G('w2', 'Move', '', h('button', { class: 'up', 'aria-label': 'Move up', title: 'Move up', 'data-k': 'up', disabled: !S.length, onclick: () => mv(-1) }, icon('down', { cls: 'sm' })), B('dn', 'Move down', () => mv(1), icon('down', { cls: 'sm' }), !S.length)),
+        G('', anyOn || !S.length ? 'Hide' : 'Show', '', B('hide', anyOn ? 'Hide' : 'Show', () => { for (const x of S) x.off = anyOn ? true : undefined; upd(); }, icon(anyOn || !S.length ? 'eyeoff' : 'eye', { cls: 'sm' }), !S.length)),
+        ...(sections ? [G('', 'Section', '', B('sec', 'Put into a section', () => toSection(S), icon('folder', { cls: 'sm' }), !S.length))] : []),
+        G('', 'Remove', '', B('del', 'Remove', async () => {
+          const r = Secs.roots(list, S), n = new Set([...r, ...r.flatMap(x => Secs.inside(list, x))].filter(x => !isSec(x))).size, k = r.filter(isSec);
+          if (k.some(x => Secs.inside(list, x).length) && !await Modal.confirm(`Remove ${k.length === 1 ? '"' + secName(k[0]) + '"' : plural(k.length, 'section')} and ${k.length === r.length ? 'what is in ' + (k.length > 1 ? 'them' : 'it') : 'the other selected tags'} (${plural(n, 'tag')})?`, { okLabel: 'Remove', danger: true })) return;
+          for (const x of r) Secs.take(list, x); done();
+        }, icon('trash', { cls: 'sm' }), !S.length))));
+  };
+  const newSection = async items => {
+    const n = await Modal.prompt({ title: 'New section', label: 'Name', placeholder: 'e.g. Pose, Clothes, Background', okLabel: 'Create' }); if (n == null) return;
+    const x = { sec: n.trim() || 'Section ' + (Secs.heads(list).length + 1), w: 1 };
+    if (items?.length) { Secs.wrap(list, items, x); st.sel.clear(); st.multi = false; } else { Secs.add(list, [x], st.to); st.to = x; }
+    upd();
+  };
+  const toSection = items => {
+    const r = Secs.roots(list, items), inner = new Set([...r, ...r.flatMap(x => Secs.inside(list, x))]), hs = Secs.heads(list).filter(x => !inner.has(x)), one = r.length === 1 && isSec(r[0]) ? r[0] : null;
+    const go = x => { Secs.put(list, items, x); st.sel.clear(); st.multi = false; upd(); };
+    if (!hs.length && !one && r.every(x => !Secs.lv(x))) return newSection(items);
+    Modal.menu(one ? 'Section "' + secName(one) + '"' : 'Put ' + (r.length === 1 ? 'it' : plural(r.length, 'line')) + ' into…', [
+      ...hs.map(x => ({ icon: 'folder', label: (one ? 'Put it into ' : '') + Secs.path(list, x), meta: plural(Secs.tags(list, x).length, 'tag'), onClick: () => go(x) })), hs.length ? { sep: true } : null,
+      { icon: 'plus', label: 'New section around ' + (r.length === 1 ? 'it' : 'them') + '…', onClick: () => newSection(items) },
+      r.some(x => Secs.lv(x)) ? { icon: 'x', label: 'Out of all sections', onClick: () => go(null) } : null,
+      one ? { icon: 'layers', label: 'Ungroup', meta: 'the tags stay', onClick: () => { Secs.ungroup(list, one); done(); } } : null,
+      one ? { icon: 'plus', label: 'Type tags into it', onClick: () => { st.to = one; one.fold = undefined; done(); inp.focus({ preventScroll: true }); } } : null]);
+  };
+  const pickTo = () => Modal.menu('Typed tags go into', [{ icon: st.to ? 'dot' : 'check', label: 'No section', onClick: () => { st.to = null; upd(); } }, ...Secs.heads(list).map(x => ({ icon: st.to === x ? 'check' : 'dot', label: Secs.path(list, x), onClick: () => { st.to = x; upd(); } }))]);
   const drawLines = () => {
-    lines.replaceChildren(...(list.length ? list.map((x, i) => {
-      const p = tagParse(x.t), m = mark ? mark(x) : '';
-      return h('div', { class: 'tl' + (x.off ? ' off' : '') + (m ? ' ' + m : '') },
-        h('button', { class: 'tl-t', onclick: () => tagSheet(list, i, () => { changed(); drawLines(); }) }, h('span', { class: 'x' }, p.name.replace(/\\([()])/g, '$1')), p.w !== 1 ? h('span', { class: 'tl-w' + (p.w < 1 ? ' lo' : '') }, fmtW(p.w)) : null),
-        h('button', { class: 'tl-del ghost', 'aria-label': 'Remove ' + p.name, onclick: () => { list.splice(i, 1); changed(); drawLines(); } }, icon('x', { cls: 'sm' })));
-    }) : [h('div', { class: 'hint' }, 'No tags yet.')]));
+    for (const x of [...st.sel]) if (!list.includes(x)) st.sel.delete(x); if (st.to && !list.includes(st.to)) st.to = null;
+    drawRows(); const to = st.to ? secName(st.to) : 'no section';
+    toBtn.style.display = list.some(isSec) ? '' : 'none'; toBtn.replaceChildren(h('span', null, 'into ' + to), icon('down', { cls: 'sm' })); toBtn.setAttribute('aria-label', 'Typed tags go into ' + to);
+    drawBar();
   };
   const add = tags => {
-    const have = new Set(list.map(x => tagKey(x.t))); let n = 0;
-    for (const t of tags) { const k = tagKey(t); if (!t || have.has(k)) continue; list.push({ t }); have.add(k); n++; }
-    if (n) { changed(); drawLines(); }
+    const have = new Set(list.map(x => tagKey(x.t))), out = [];
+    for (const t of tags) { const k = tagKey(t); if (!t || (t !== 'BREAK' && have.has(k))) continue; out.push({ t }); have.add(k); }
+    if (out.length) { Secs.add(list, out, st.to); changed(); drawLines(); }
   };
   const cut = () => {
     const v = inp.value; let depth = 0, at = -1;
@@ -1094,41 +1310,42 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
     else if (e.key === 'Escape') { inp.value = ''; suggest(); }
   });
   inp.addEventListener('blur', () => { if (inp.value.trim()) { add(splitTags(inp.value)); inp.value = ''; } sugs.replaceChildren(); shown = []; });
+  foot.append(...(sections ? [h('button', { class: 'small ghost', onclick: () => newSection() }, icon('folder', { cls: 'sm' }), 'New section')] : []),
+    h('button', { class: 'small ghost', onclick: () => tagTextSheet(list, () => upd(), sections) }, icon('lines', { cls: 'sm' }), 'Edit as text'),
+    h('button', { class: 'small ghost', onclick: () => copyText(tagsText(Form.on(list)), 'Tags copied') }, icon('copy', { cls: 'sm' }), 'Copy'),
+    h('button', { class: 'small ghost', onclick: async () => { const hs = Secs.heads(list).length, n = list.length - hs; if (list.length && await Modal.confirm('Remove all ' + plural(n, 'tag') + (hs ? ' and ' + plural(hs, 'section') : '') + '?', { okLabel: 'Remove all', danger: true })) { list.splice(0); done(); } } }, icon('trash', { cls: 'sm' }), 'Clear'));
   drawLines();
-  wrap.append(lines, h('div', { class: 'tadd' }, inp), sugs,
-    h('div', { class: 'row wrap' }, h('button', { class: 'small ghost', onclick: () => tagTextSheet(list, () => { changed(); drawLines(); }) }, icon('lines', { cls: 'sm' }), 'Edit as text'),
-      h('button', { class: 'small ghost', onclick: () => copyText(tagsText(list.filter(x => !x.off).map(x => x.t)), 'Tags copied') }, icon('copy', { cls: 'sm' }), 'Copy'),
-      h('button', { class: 'small ghost', onclick: async () => { if (list.length && await Modal.confirm('Remove all ' + list.length + ' tags?', { okLabel: 'Remove all', danger: true })) { list.splice(0); changed(); drawLines(); } } }, icon('trash', { cls: 'sm' }), 'Clear')));
+  wrap.append(lines, h('div', { class: 'tadd' }, inp, toBtn), sugs, foot, bar);
   wrap.redraw = drawLines; wrap.input = inp;
   return wrap;
 }
-function tagSheet(list, i, done) {
-  const x = list[i], p = tagParse(x.t); let w = p.w;
-  const name = h('input', { type: 'text', value: p.name, autocapitalize: 'off', spellcheck: 'false', class: 'mono' });
-  const wIn = h('input', { type: 'number', step: '0.05', value: fmtW(w), inputmode: 'decimal', onchange: () => { w = Number(wIn.value) || 1; } });
-  const step = d => { w = clamp(Math.round(((Number(wIn.value) || 1) + d) * 100) / 100, 0, 3); wIn.value = fmtW(w); };
-  const off = h('input', { type: 'checkbox', checked: !!x.off });
-  const apply = () => { const n = name.value.trim(); if (!n) { list.splice(i, 1); } else { x.t = tagMake(n, Number(wIn.value) || 1); x.off = off.checked || undefined; } m.close(); done(); };
-  const move = d => { const j = i + d; if (j < 0 || j >= list.length) return; apply(); const [it] = list.splice(i, 1); list.splice(j, 0, it); done(); };
-  const m = Modal.open({ title: 'Tag', body: h('div', { class: 'stack' }, name,
-    h('div', { class: 'label', style: { margin: '6px 0 0' } }, 'Weight'),
-    h('div', { class: 'wstep' }, h('button', { class: 'tonal', onclick: () => step(-0.1) }, '−0.1'), h('button', { class: 'tonal', onclick: () => step(-0.05) }, '−'), wIn, h('button', { class: 'tonal', onclick: () => step(0.05) }, '+'), h('button', { class: 'tonal', onclick: () => step(0.1) }, '+0.1')),
-    h('label', { class: 'row', style: { minHeight: '40px' } }, off, 'Off: keep it here but don\'t send it'),
-    h('div', { class: 'row wrap' }, h('button', { class: 'small', disabled: i === 0, onclick: () => move(-1) }, 'Move up'), h('button', { class: 'small', disabled: i === list.length - 1, onclick: () => move(1) }, 'Move down'))),
-    foot: [h('button', { class: 'danger', onclick: () => { list.splice(i, 1); m.close(); done(); } }, 'Remove'), h('span', { class: 'spacer' }), h('button', { class: 'primary', onclick: apply }, 'Done')] });
-}
-function tagTextSheet(list, done) {
-  const ta = h('textarea', { rows: 14, class: 'mono', value: tagsText(list.map(x => (x.off ? '//' : '') + x.t)), spellcheck: 'false', autocapitalize: 'off' });
-  const m = Modal.open({ title: 'Tags as text', wide: true, body: h('div', { class: 'stack' }, h('div', { class: 'hint' }, 'One tag per line or comma separated. A line starting with // is off.'), ta),
-    foot: [h('button', { onclick: () => m.close() }, 'Cancel'), h('button', { class: 'primary', onclick: () => { const out = []; for (const raw of String(ta.value).split('\n')) { const off = /^\s*\/\//.test(raw); for (const t of splitTags(raw.replace(/^\s*\/\//, ''))) out.push(off ? { t, off: true } : { t }); } list.splice(0, list.length, ...out); m.close(); done(); } }, 'Apply')] });
+function tagTextSheet(list, done, sections) {
+  let cur = 0; const out0 = [];
+  for (const x of list) {
+    const l = Secs.lv(x), ind = '  '.repeat(l), off = x.off ? '//' : '';
+    if (isSec(x)) { if (!l && out0.length) out0.push(''); out0.push(ind + off + '#'.repeat(l + 1) + ' ' + x.sec + (Math.abs((x.w ?? 1) - 1) > 0.001 ? ' x' + fmtW(x.w) : '')); cur = l + 1; } else { if (l < cur) { out0.push(ind + '#'.repeat(l + 1)); cur = l; } out0.push(ind + off + (x.t === 'BREAK' ? x.t : x.t + ',')); }
+  }
+  const ta = h('textarea', { rows: 14, class: 'mono', value: out0.join('\n'), spellcheck: 'false', autocapitalize: 'off' });
+  const apply = () => {
+    const out = [], folded = new Set(list.filter(x => isSec(x) && x.fold).map(x => x.sec)); let l = 0;
+    for (const raw of String(ta.value).split('\n')) {
+      const off = /^\s*\/\//.test(raw), line = raw.replace(/^\s*\/\//, ''), hd = sections && /^\s*(#+)(?:\s+(.+?)(?:\s+[x×*]\s*(\d*\.?\d+))?)?\s*$/.exec(line), put = x => { Secs.set(x, l); if (off) x.off = true; out.push(x); };
+      if (hd) { l = hd[1].length - 1; if (hd[2]) { put({ sec: hd[2], w: hd[3] ? clamp(Number(hd[3]), 0, 3) : 1, ...(folded.has(hd[2]) ? { fold: true } : {}) }); l++; } continue; }
+      for (const t of splitTags(line)) put({ t });
+    }
+    list.splice(0, list.length, ...Secs.norm(out)); m.close(); done();
+  };
+  const m = Modal.open({ title: 'Tags as text', wide: true, body: h('div', { class: 'stack' }, h('div', { class: 'hint' }, 'One tag per line or comma separated. A line starting with // is hidden.' + (sections ? ' "# Pose x1.2" starts a section with multiplier 1.2, "## Face" a section inside it. A line with only # (or ##) ends that section.' : '')), ta),
+    foot: [h('button', { onclick: () => m.close() }, 'Cancel'), h('button', { class: 'primary', onclick: apply }, 'Apply')] });
 }
 async function copyText(t, msg) { try { await navigator.clipboard.writeText(t); toast(msg || 'Copied'); } catch (e) { Modal.open({ title: 'Copy this', body: h('textarea', { rows: 8, class: 'mono', value: t, readonly: true, onfocus: e2 => e2.target.select() }) }); } }
 
-function section(key, title, { open: dflt, preview, body, badge, badgeCls, re }) {
+function section(key, title, { open: dflt, preview, body, badge, badgeCls, re, eye }) {
   const open = isOpen(key, dflt);
   const toggle = () => { setOpen(key, !open); re(); };
-  return h('section', { class: 'sec', 'data-sec': key },
-    h('button', { class: 'sec-h', 'aria-expanded': String(open), onclick: toggle }, h('span', { class: 'chev' }, icon(open ? 'down' : 'right', { cls: 'sm' })), h('span', { class: 't' }, title), badge ? h('span', { class: 'badge' + (badgeCls ? ' ' + badgeCls : '') }, badge) : null),
+  const hd = h('button', { class: 'sec-h', 'aria-expanded': String(open), onclick: toggle }, h('span', { class: 'chev' }, icon(open ? 'down' : 'right', { cls: 'sm' })), h('span', { class: 't' }, title), badge ? h('span', { class: 'badge' + (badgeCls ? ' ' + badgeCls : '') }, badge) : null);
+  return h('section', { class: 'sec' + (eye?.off ? ' isoff' : ''), 'data-sec': key },
+    eye ? h('div', { class: 'sec-hw' }, hd, h('button', { class: 'ghost sec-eye', 'aria-pressed': String(!eye.off), 'aria-label': (eye.off ? 'Turn on: ' : 'Turn off: ') + title, onclick: () => { eye.set(!eye.off); re(); } }, icon(eye.off ? 'eyeoff' : 'eye'))) : hd,
     open ? h('div', { class: 'sec-b' }, body()) : h('div', { class: 'sec-p', role: 'button', tabindex: 0, onclick: toggle }, preview()));
 }
 function mvLine(mv, weight, kind) {
@@ -1157,15 +1374,19 @@ const GenPane = {
   changed(...ks) { Form.save(); this.re(...ks); },
   foot(p) {
     const st = TabLink.state(), f = Form.get(), sp = Form.spec(), busy = Gen.busy();
-    const go = h('button', { class: 'primary grow', style: { minHeight: '46px' }, onclick: async () => {
+    const times = clamp(Math.round(SETTINGS.times || 1), 1, 4);
+    const go = h('button', { class: 'primary go', onclick: async () => {
       if (st !== 'on') return relaySheet();
       go.disabled = true; go.textContent = 'Sending…';
-      try { await generate(); toast('Generating on Tungsten'); const r = this.boxes.runs; if (r) r.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+      try { await generate(f, {}, times); toast('Generating on Tungsten'); const r = this.boxes.runs; if (r) r.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
       catch (e) { toast(e.message, 'err'); }
       this.foot(p);
     } }, icon('zap', { cls: 'sm' }), st === 'on' ? 'Generate' : 'Link Tungsten to generate');
-    const cmpB = h('button', { class: 'tonal', style: { minHeight: '46px' }, 'aria-label': 'Compare', title: 'Compare: several variants side by side', onclick: () => compareSheet() }, icon('flask', { cls: 'sm' }), 'Compare');
-    p.foot.replaceChildren(...[go, cmpB, busy ? h('span', { class: 'badge' }, busy + ' running') : null].filter(Boolean));
+    const mx = h('button', { class: 'primary mx', 'aria-haspopup': 'menu', 'aria-label': `Generations at once: ${times}`, title: 'How many generations at once', onclick: () => {
+      popMenu(mx, [1, 2, 3, 4].map(n => ({ b: '×' + n, label: plural(n * (sp.numImages || 1), 'picture'), on: n === times, onClick: () => { SETTINGS.times = n; saveSettings(); this.foot(p); } })));
+    } }, '×' + times, icon('down', { cls: 'sm' }));
+    const cmpB = h('button', { class: 'tonal', style: { minHeight: '46px' }, 'aria-label': 'Compare', title: 'Compare: several variants side by side', onclick: () => compareSheet() }, icon('flask', { cls: 'sm' }), busy ? null : 'Compare');
+    p.foot.replaceChildren(...[st === 'on' ? h('div', { class: 'gsplit' }, go, mx) : h('div', { class: 'gsplit' }, go), cmpB, busy ? h('span', { class: 'badge' }, busy + ' running') : null].filter(Boolean));
   },
   s_use() {
     const u = Form.get().use || {}, st = u.style && Data.styles.get(u.style.id), ch = u.char && Data.chars.get(u.char.id);
@@ -1206,13 +1427,13 @@ const GenPane = {
   s_prompt() {
     const f = Form.get();
     const trigs = () => f.loras.flatMap(l => (TgMv.of(l.mv)?.trigger || []).flatMap(splitTags).map(t => ({ t, n: tagNorm(t), from: TgMv.label(l.mv) })));
-    const badge = () => { const miss = Form.missing(), on = Form.on(f.pos).length; return [miss.length ? plural(miss.length, 'trigger word') + ' missing' : on ? plural(on, 'tag') : 'empty', miss.length ? 'warn' : '']; };
+    const badge = () => { const miss = Form.missing(), on = Form.on(f.pos).filter(t => t !== 'BREAK').length; if (f.posOff) return ['off', '']; return [miss.length ? plural(miss.length, 'trigger word') + ' missing' : on ? plural(on, 'tag') : 'empty', miss.length ? 'warn' : '']; };
     let ed = null; const missBox = h('div');
     const drawMiss = () => { const miss = Form.missing(); missBox.replaceChildren(...(miss.length ? [h('div', { class: 'tmiss' }, 'Trigger words:', ...miss.map(m => h('button', { class: 'chip', title: m.from, onclick: () => { f.pos.unshift({ t: m.t }); after(); ed.redraw(); } }, icon('plus', { cls: 'sm' }), m.t)),
       miss.length > 1 ? h('button', { class: 'small ghost', onclick: () => { f.pos.unshift(...miss.map(m => ({ t: m.t }))); after(); ed.redraw(); } }, 'Add all') : null)] : [])); };
     const after = () => { Form.save(); drawMiss(); this.badge('prompt', ...badge()); };
     const [bt, bc] = badge();
-    return section('prompt', 'Prompt', { open: true, re: () => this.re('prompt'), badge: bt, badgeCls: bc,
+    return section('prompt', 'Prompt', { open: true, re: () => this.re('prompt'), badge: bt, badgeCls: bc, eye: { off: f.posOff, set: v => { f.posOff = v; Form.save(); } },
       preview: () => h('div', { class: 'ptext' }, Form.on(f.pos).join(', ') || '—'),
       body: () => { const tk = new Set(trigs().map(x => x.n)); ed = tagEditor(f.pos, after, { placeholder: 'Type tags, comma adds…', extra: trigs, mark: x => tk.has(tagKey(x.t)) ? 'trig' : '' }); drawMiss(); return [missBox, ed]; } });
   },
@@ -1220,8 +1441,8 @@ const GenPane = {
     const f = Form.get(), sp = Form.spec();
     if (!sp.neg) return null;
     const embs = f.embeddings.filter(e => TgMv.of(e.mv)?.negative).map(e => TgMv.of(e.mv).name);
-    const bt = () => (embs.length ? embs.join(', ') + ' + ' : '') + plural(Form.on(f.neg).length, 'tag');
-    return section('neg', 'Negative', { open: false, re: () => this.re('neg'), badge: bt(),
+    const bt = () => f.negOff ? (embs.length ? embs.join(', ') + ' only' : 'off') : (embs.length ? embs.join(', ') + ' + ' : '') + plural(Form.on(f.neg).filter(t => t !== 'BREAK').length, 'tag');
+    return section('neg', 'Negative', { open: false, re: () => this.re('neg'), badge: bt(), eye: { off: f.negOff, set: v => { f.negOff = v; Form.save(); } },
       preview: () => h('div', { class: 'ptext neg' }, [...embs, ...Form.on(f.neg)].join(', ') || '—'),
       body: () => [embs.length ? h('div', { class: 'hint' }, 'Embeddings go first: ' + embs.join(', ')) : null, tagEditor(f.neg, () => { Form.save(); this.badge('neg', bt()); }, { placeholder: 'Type negative tags, comma adds…' })] });
   },
@@ -1251,7 +1472,7 @@ const GenPane = {
       preview: () => s ? h('div', { class: 'src' }, srcImg(s), h('div', { class: 'hint' }, (s.maskId ? 'Inpainting, strength ' : 'Img2img, strength ') + fmtW(s.denoise))) : h('div', { class: 'hint' }, 'None: a new picture from the prompt'),
       body: () => s ? [
         h('div', { class: 'src' }, srcImg(s), h('div', { class: 'stack grow' },
-          h('div', { class: 'hint' }, (s.maskId ? 'Picture + mask: only the masked area changes.' : 'Picture: the whole picture is redrawn.') + ' Strength: how much changes (1 = all).' + (s.maskId && s.edit && Paint.doc?.key === s.edit.doc ? ' The results also go back to Edit as takes.' : '')),
+          h('div', { class: 'hint' }, (s.maskId ? 'Picture + mask: only the masked area changes.' : 'Picture: the whole picture is redrawn.') + ' Strength: how much changes (1 = all).'),
           weightStep(() => s.denoise, v => { s.denoise = clamp(v, 0.1, 1); Form.save(); }, 0.05, 0.1, 1))),
         h('div', { class: 'row wrap' }, h('button', { class: 'small', onclick: pick }, 'Another picture'), h('button', { class: 'small ghost', onclick: () => { const old = f.src; f.src = null; Form.save(); Blobs.gc([old.blobId, old.maskId]); this.changed('src', 'settings'); } }, icon('x', { cls: 'sm' }), 'Remove'))]
         : [h('div', { class: 'hint' }, 'Start from a picture (img2img). Inpainting with a mask comes from the editor.'), h('button', { class: 'small', onclick: pick }, icon('image', { cls: 'sm' }), 'Pick a picture')] });
@@ -1259,7 +1480,7 @@ const GenPane = {
   s_runs() {
     const pid = Projects.cur()?.id;
     const runs = [...Gen.runs(pid).filter(r => !r.cmp || !Data.compares.has(r.cmp)), ...Data.list('compares', c => c.project === pid)].sort((a, b) => b.at - a.at).slice(0, 25);
-    return [h('div', { class: 'label', style: { margin: '6px 4px 0' } }, 'Results in ' + (Projects.cur()?.name || '')),
+    return [h('div', { class: 'gl', style: { margin: '4px 0 4px 4px' } }, h('div', { class: 'label', style: { margin: 0 } }, 'Results in ' + (Projects.cur()?.name || '')), h('button', { class: 'small ghost', title: 'Pictures made on Tungsten\'s own site', onclick: tgBrowseSheet }, icon('download', { cls: 'sm' }), 'From Tungsten'), Grid.button('gen')),
       ...(runs.length ? runs.map(r => r.variants ? compareCard(r) : runCard(r)) : [h('div', { class: 'empty' }, 'Nothing generated in this project yet.')]),
       runs.length ? h('div', { class: 'end' }, 'end · older pictures are in the Gallery') : null];
   },
@@ -1311,26 +1532,27 @@ async function recipeSource(p) {
 function runChips(r, p) {
   const fix = r.kind === 'upscale' || r.kind === 'face', d = { ...(r.recipe || {}), ...(r.set || {}), ...(p?.recipe || {}) };
   const st = fix ? null : d.denoise ?? d.inpaint?.denoise ?? d.src?.denoise ?? d.i2i?.denoise, masked = d.inpaint || d.src?.masked || d.i2i?.mask;
-  const out = [st != null ? (masked ? 'Inpaint ' : 'Img2img ') + fmtW(st) : '', d.steps != null ? d.steps + ' steps' : '', d.cfg != null ? 'CFG ' + d.cfg : ''].filter(Boolean);
-  return out.length ? h('span', { class: 'rchips' }, out.map(x => h('span', null, x))) : null;
+  const out = [st != null ? (masked ? 'Inpaint ' : 'Img2img ') + fmtW(st) : '', d.steps != null ? d.steps + ' steps' : '', d.cfg != null ? 'CFG ' + d.cfg : ''].filter(Boolean), n = 1 + Math.max(0, ...r.images.map(i => i.g || 0));
+  return out.length || n > 1 ? h('span', { class: 'rchips' }, n > 1 ? h('span', { class: 'rx' }, '×' + n) : null, out.map(x => h('span', null, x))) : null;
 }
 function runCard(r) {
   const closed = (SETTINGS.runClosed || []).includes(r.id);
   const toggle = () => { const s = new Set(SETTINGS.runClosed || []); closed ? s.delete(r.id) : s.add(r.id); SETTINGS.runClosed = [...s].slice(-300); saveSettings(); App.redraw('gen', true); };
   const done = r.images.filter(i => i.picId).length, fail = r.images.filter(i => /failed|gone/.test(i.status)).length, wait = r.images.length - done - fail;
-  const status = wait ? `${wait} coming` : fail ? `${fail} failed` : plural(done, 'picture');
+  const n = 1 + Math.max(0, ...r.images.map(i => i.g || 0));
+  const status = wait && n > 1 ? `${done} of ${r.images.length} pictures` : wait ? `${wait} coming` : fail ? `${fail} failed` : plural(done, 'picture');
   const pics = r.images.map(i => Data.pics.get(i.picId)).filter(Boolean);
   const tile = i => {
     const p = i.picId && Data.pics.get(i.picId);
     if (p) return h('button', { class: 'pic', onclick: () => openViewer(p.id, pics.map(x => x.id)) }, picImg(p));
     const bad = /failed|gone/.test(i.status); const l = i.gen && Gen.live.get(i.gen);
-    return h('div', { class: 'pic' + (bad ? '' : ' wait') }, h('div', { class: 'st' + (bad ? ' bad' : ''), 'data-gen': bad ? null : i.gen }, bad ? (i.status === 'gone' ? 'Could not fetch' : 'Failed') + (i.reason ? ': ' + trunc(i.reason, 60) : '') : l?.progress != null ? Math.round(l.progress * (l.progress <= 1 ? 100 : 1)) + '%' : i.status === 'pending' ? 'Waiting…' : 'Working…'));
+    return h('div', { class: 'pic' + (bad ? '' : ' wait'), 'data-ar': r.set?.ar || null }, h('div', { class: 'st' + (bad ? ' bad' : ''), 'data-gen': bad ? null : i.gen }, bad ? (i.status === 'gone' ? 'Could not fetch' : 'Failed') + (i.reason ? ': ' + trunc(i.reason, 60) : '') : l?.progress != null ? Math.round(l.progress * (l.progress <= 1 ? 100 : 1)) + '%' : i.status === 'pending' ? 'Waiting…' : 'Working…'));
   };
   return h('div', { class: 'run' },
     h('button', { class: 'run-h', 'aria-expanded': String(!closed), onclick: toggle }, h('span', { class: 'chev dim' }, icon(closed ? 'right' : 'down', { cls: 'sm' })),
       h('span', { class: 'ti' }, h('b', null, r.label || 'Generation'), h('span', null, [fmtAgo(r.at), status, r.sub].filter(Boolean).join(' · ')), runChips(r, pics[0])),
       closed && pics.length ? h('span', { class: 'row', style: { gap: '3px', flex: 'none' } }, pics.slice(0, 3).map(p => { const im = picImg(p); im.style.cssText = 'width:34px;height:34px;border-radius:6px;object-fit:cover'; return im; })) : null),
-    closed ? null : h('div', { class: 'run-b' }, h('div', { class: 'pics' }, r.images.map(tile)),
+    closed ? null : h('div', { class: 'run-b' }, n > 1 ? Array.from({ length: n }, (_, g) => [h('div', { class: 'rdiv' }, String(g + 1)), Grid.make('gen', r.images.filter(i => (i.g || 0) === g).map(tile), true)]) : Grid.make('gen', r.images.map(tile)),
       h('div', { class: 'acts' },
         pics[0] ? h('button', { class: 'small', onclick: () => tweakPic(pics[0]) }, icon('retry', { cls: 'sm' }), 'Tweak') : null,
         pics.length ? h('button', { class: 'small ghost', onclick: () => tgDeleteOn(pics.filter(p => p.tg && !p.tg.deleted)) }, icon('trash', { cls: 'sm' }), 'Delete on Tungsten') : null,
@@ -1381,7 +1603,7 @@ function galMatch(p, terms) {
 
 const GalPane = {
   limit: 120, sel: null,
-  list() { const terms = galParse(SETTINGS.galQ), takes = SETTINGS.galTakes || /\bis:take\b/.test(SETTINGS.galQ || ''); return Pics.of(SETTINGS.galAll ? null : Projects.cur()?.id).filter(p => (takes || !p.take) && galMatch(p, terms)); },
+  list() { const terms = galParse(SETTINGS.galQ); return Pics.of(SETTINGS.galAll ? null : Projects.cur()?.id).filter(p => galMatch(p, terms)); },
   draw(p, soft) {
     const list = this.list();
     if (soft && this.grid?.isConnected && this._q === SETTINGS.galQ) { this.fillGrid(list); this.foot(p, list); return; }
@@ -1390,11 +1612,10 @@ const GalPane = {
     const run = () => { SETTINGS.galQ = q.value.trim(); saveSettings(); this.limit = 120; const l = this.list(); this._q = SETTINGS.galQ; this.fillGrid(l); this.foot(p, l); this.count.textContent = plural(l.length, 'picture'); };
     q.addEventListener('input', debounce(run, 350));
     this.count = h('span', { class: 'dim', style: { fontSize: '12px' } }, plural(list.length, 'picture'));
-    this.grid = h('div', { class: 'ggrid' });
+    this.grid = Grid.make('gal');
     p.inner.replaceChildren(
-      h('div', { class: 'gbar' }, q, h('button', { class: 'chip' + (SETTINGS.galAll ? ' on' : ''), onclick: () => { SETTINGS.galAll = !SETTINGS.galAll; saveSettings(); this.limit = 120; App.redraw('gal'); } }, 'All projects'),
-        h('button', { class: 'chip' + (SETTINGS.galTakes ? ' on' : ''), title: 'Inpaint takes', onclick: () => { SETTINGS.galTakes = !SETTINGS.galTakes; saveSettings(); this.limit = 120; App.redraw('gal'); } }, 'Takes')),
-      h('div', { class: 'row' }, this.count, h('span', { class: 'spacer' }), h('button', { class: 'small ghost', onclick: tgBrowseSheet }, icon('download', { cls: 'sm' }), 'On Tungsten'), h('button', { class: 'small ghost', onclick: () => { this.sel = this.sel ? null : new Set(); App.redraw('gal', true); } }, this.sel ? 'Done' : 'Select'), h('button', { class: 'small ghost', 'aria-label': 'Search help', onclick: galHelp }, icon('search', { cls: 'sm' }), 'Help')),
+      h('div', { class: 'gbar' }, q, h('button', { class: 'chip' + (SETTINGS.galAll ? ' on' : ''), onclick: () => { SETTINGS.galAll = !SETTINGS.galAll; saveSettings(); this.limit = 120; App.redraw('gal'); } }, 'All projects'), h('button', { class: 'ghost icon', 'aria-label': 'Search help', title: 'Search help', onclick: galHelp }, '?')),
+      h('div', { class: 'row' }, this.count, h('span', { class: 'spacer' }), h('button', { class: 'small ghost', title: 'Pictures made on Tungsten\'s own site', onclick: tgBrowseSheet }, icon('download', { cls: 'sm' }), 'From Tungsten'), h('button', { class: 'small ghost', onclick: () => { this.sel = this.sel ? null : new Set(); App.redraw('gal', true); } }, this.sel ? 'Done' : 'Select'), Grid.button('gal')),
       this.grid);
     this.fillGrid(list); this.foot(p, list);
   },
@@ -1442,8 +1663,8 @@ function pickPicture(title, done) {
   let m;
   const list = Pics.of(Projects.cur()?.id).slice(0, 90);
   const up = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' }, onchange: async e => { const f = e.target.files[0]; if (!f) return; const p = await Pics.add(f, { name: f.name.replace(/\.\w+$/, ''), recipe: null }); m.close(); App.redraw('gal', true); done(p); } });
-  m = Modal.open({ title, wide: true, body: h('div', { class: 'stack' }, h('button', { onclick: () => up.click() }, icon('upload', { cls: 'sm' }), 'Upload from the device'), up,
-    list.length ? h('div', { class: 'ggrid' }, list.map(p => h('button', { class: 'pic', onclick: () => { m.close(); done(p); } }, picImg(p)))) : h('div', { class: 'empty' }, 'No pictures in this project yet.')) });
+  m = Modal.open({ title, wide: true, body: h('div', { class: 'stack' }, h('div', { class: 'row' }, h('button', { class: 'grow', onclick: () => up.click() }, icon('upload', { cls: 'sm' }), 'Upload from the device'), Grid.button('gal')), up,
+    list.length ? Grid.make('gal', list.map(p => h('button', { class: 'pic', onclick: () => { m.close(); done(p); } }, picImg(p)))) : h('div', { class: 'empty' }, 'No pictures in this project yet.')) });
 }
 
 function openViewer(id, ids) {
@@ -1651,36 +1872,69 @@ const Paint = {
   target() { return this.maskMode && this.doc ? this.doc.mask : this.layer(); },
   mkMask(w, h, from) { const c = mkCanvas(w, h); if (from) c.getContext('2d').drawImage(from, 0, 0, w, h); return { id: 'mask', name: 'Inpaint mask', c, vis: true, op: 1, ver: 1 }; },
   mkLayer(name, c) { const d = this.doc; return { id: uid('ly_'), name, c: c || mkCanvas(d.w, d.h), vis: true, op: 1, ver: 1 }; },
-  newDoc(w, h, src = null, name = 'Image', srcId = null, keepMask = null) {
+  tabs: [],
+  park() {
+    const d = this.doc; if (!d) return; if (this.adj) this.adj = null; this.poly = null; this.stroke = null; this.commitFloat();
+    clearTimeout(this._as); const t = this.tabs.find(x => x.key === d.key); if (!t) return;
+    let tot = this.undoStack.reduce((n, e) => n + e.bytes, 0); while (this.undoStack.length && tot > PAINT_UNDO_BYTES / 4) tot -= this.undoStack.shift().bytes;
+    Object.assign(t, { doc: d, undo: this.undoStack, redo: this.redoStack, view: this.view, used: Date.now() });
+    this.saveNow(d).catch(e => console.warn('editor save', e)).then(() => this.unload());
+  },
+  async unload() {
+    const back = this.tabs.filter(t => t.doc && t.doc !== this.doc).sort((a, b) => b.used - a.used);
+    for (const t of back.slice(2)) { const d = t.doc; try { await this.saveNow(d); } catch (e) { continue; } if (t.doc === d && this.doc !== d && d._saved) t.doc = t.undo = t.redo = null; }
+  },
+  fresh() { this.adj = null; this.float = null; this.poly = null; this.lasso = null; this.rsel = null; this.stroke = null; this.drag = null; this.scr = []; this.maskMode = false; },
+  async show(key) {
+    if (this.doc?.key === key) return true; const t = this.tabs.find(x => x.key === key); if (!t) return false;
+    this.park(); const tk = this._show = {};
+    let d = t.doc; if (!d) { d = await this.read(key); if (this._show !== tk) return false; }
+    if (!d) { this.tabs = this.tabs.filter(x => x !== t); this.saveTabs(); this.emit('tabs'); toast('That picture could not be read from this device\'s storage', 'err'); return !this.doc && this.tabs.length ? this.show(this.tabs[0].key) : false; }
+    if (this.doc && this.doc.key !== key) this.park();
+    this.fresh(); this.doc = d; this.undoStack = t.undo || []; this.redoStack = t.redo || []; t.doc = t.undo = t.redo = null; t.used = Date.now();
+    if (t.view) this.view = t.view; else this.needFit = true;
+    this.emit('doc'); if (this.needFit) this.fit(); this.healLayers(); this.draw(); this.saveTabs(); return true;
+  },
+  rename(key, name) { const t = this.tabs.find(x => x.key === key); if (!t) return; t.name = name; if (this.doc?.key === key) { this.doc.name = name; this.autosave(true); } else if (t.doc) t.doc.name = name; this.saveTabs(); this.emit('tabs'); },
+  async closeTab(key) {
+    const i = this.tabs.findIndex(x => x.key === key); if (i < 0) return; const open = this.doc?.key === key;
+    if (open) { clearTimeout(this._as); this.fresh(); this.doc = null; this.undoStack = []; this.redoStack = []; }
+    this.tabs.splice(i, 1); this.saveTabs(); await DB.del('kv', 'pd:' + key);
+    if (open && this.tabs.length) await this.show(this.tabs[Math.min(i, this.tabs.length - 1)].key); else this.emit(open ? 'doc' : 'tabs');
+  },
+  saveTabs() { if (!this._ready) return; DB.put('kv', { k: 'paintdocs', v: { active: this.doc?.key || null, tabs: this.tabs.map(({ key, name, w, h, th, dirty, used }) => ({ key, name, w, h, th, dirty, used })) } }).catch(e => console.warn('editor tabs', e)); },
+  newDoc(w, h, src = null, name = 'Image', srcId = null, keepMask = null, here = null) {
+    if (!here) this.park(); this._show = null;
     let s = 1; if (Math.max(w, h) > PAINT_MAX_SIDE) s = PAINT_MAX_SIDE / Math.max(w, h);
     const W = Math.max(1, Math.round(w * s)), H = Math.max(1, Math.round(h * s));
-    this.doc = { w: W, h: H, layers: [], active: 0, sel: null, name, n: 1, srcId, key: uid('doc_'), recipe: null }; this.adj = null;
+    this.doc = { w: W, h: H, layers: [], active: 0, sel: null, name, n: 1, srcId, key: here || uid('doc_'), recipe: null, dirty: !!here }; this.adj = null;
     const L = this.mkLayer(src ? 'Background' : 'Layer 1');
     const g = L.c.getContext('2d');
     if (src) g.drawImage(src, 0, 0, W, H); else { g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); }
     this.doc.layers = [L]; this.doc.mask = this.mkMask(W, H, keepMask);
     this.undoStack = []; this.redoStack = []; this.float = null; this.poly = null; this.lasso = null; this.rsel = null; this.stroke = null; this.drag = null; this.scr = [];
-    this.needFit = true; this.emit('doc'); this.fit(); this.autosave(true);
+    const t = this.tabs.find(x => x.key === this.doc.key); if (t) Object.assign(t, { name, w: W, h: H, view: null }); else this.tabs.push({ key: this.doc.key, name, w: W, h: H, th: '', dirty: false, used: Date.now() });
+    this.needFit = true; this.emit('doc'); this.fit(); this.autosave(true); this.saveTabs();
     if (s < 1) toast(`Scaled down to ${W}×${H}: the editor's limit is ${PAINT_MAX_SIDE}px a side`);
   },
-  replacePicture(src, name = 'Pasted') { const m = this.doc?.mask; this.newDoc(src.width, src.height, src, name, null, m && this.maskHas() ? m.c : null); },
+  replacePicture(src, name = 'Pasted') { const m = this.doc?.mask; this.newDoc(src.width, src.height, src, name, null, m && this.maskHas() ? m.c : null, this.doc?.key); },
   async openBlob(blob, name = 'Image', srcId = null) { const bmp = await blobBitmap(blob); this.newDoc(bmp.width, bmp.height, bmp, name, srcId); },
   async openPic(p) { const r = p && await Blobs.get(p.blobId); if (!r?.blob) throw new Error('The picture\'s file is missing'); await this.openBlob(r.blob, p.name || 'Picture', p.id); this.doc.recipe = p.recipe || null; this.autosave(true); },
   async addBlob(blob, name = 'Pasted') {
     const d = this.doc; if (!d) return this.openBlob(blob, name);
     if (d.layers.length >= PAINT_MAX_LAYERS) return toast(`Up to ${PAINT_MAX_LAYERS} layers: merge some first`, 'err');
     const bmp = blob instanceof Blob ? await blobBitmap(blob) : blob;
-    const s = Math.min(1, d.w / bmp.width, d.h / bmp.height); const w = bmp.width * s, h = bmp.height * s;
-    const c = mkCanvas(d.w, d.h); c.getContext('2d').drawImage(bmp, (d.w - w) / 2, (d.h - h) / 2, w, h);
+    const same = Math.abs(bmp.width / bmp.height / (d.w / d.h) - 1) < 0.02;
+    const s = Math.min(1, d.w / bmp.width, d.h / bmp.height); const w = same ? d.w : bmp.width * s, h = same ? d.h : bmp.height * s;
+    const c = mkCanvas(d.w, d.h), cg = c.getContext('2d'); cg.imageSmoothingQuality = 'high'; cg.drawImage(bmp, (d.w - w) / 2, (d.h - h) / 2, w, h);
     this.commitFloat();
     this.tx('Paste as layer', () => { const l = this.mkLayer(`${name} ${++d.n}`, c); d.layers.splice(d.active + 1, 0, l); d.active++; });
     if (!(w >= d.w - 1 && h >= d.h - 1)) this.setTool('move');
   },
-  async close() { this.doc = null; this.adj = null; this.float = null; this.poly = null; this.undoStack = []; this.redoStack = []; this.scr = []; clearTimeout(this._as); await DB.del('kv', 'paintdoc'); this.emit('doc'); },
-  snap() { const d = this.doc; return { w: d.w, h: d.h, active: d.active, layers: d.layers.map(l => ({ l, c: l.c, vis: l.vis, op: l.op, name: l.name, take: l.take || null })), mask: d.mask && { c: d.mask.c, vis: d.mask.vis } }; },
+  snap() { const d = this.doc; return { w: d.w, h: d.h, active: d.active, layers: d.layers.map(l => ({ l, c: l.c, vis: l.vis, op: l.op, name: l.name })), mask: d.mask && { c: d.mask.c, vis: d.mask.vis } }; },
   restore(s) {
     const d = this.doc; d.w = s.w; d.h = s.h;
-    d.layers = s.layers.map(x => { if (x.l.c !== x.c) x.l.ver++; Object.assign(x.l, { c: x.c, vis: x.vis, op: x.op, name: x.name, take: x.take }); return x.l; });
+    d.layers = s.layers.map(x => { if (x.l.c !== x.c) x.l.ver++; Object.assign(x.l, { c: x.c, vis: x.vis, op: x.op, name: x.name }); return x.l; });
     d.active = clamp(s.active, 0, d.layers.length - 1);
     if (s.mask && d.mask) { if (d.mask.c !== s.mask.c) d.mask.ver++; d.mask.c = s.mask.c; d.mask.vis = s.mask.vis; }
   },
@@ -1694,7 +1948,7 @@ const Paint = {
       const s1 = this.snap();
       const swapped = s1.layers.filter(x => !s0.layers.some(y => y.c === x.c)).length + s0.layers.filter(x => !s1.layers.some(y => y.c === x.c)).length;
       const bytes = pix.reduce((t, p) => t + p.w * p.h * 8, 0) + (sel ? d.w * d.h * 4 : 0) + (swapped + (s0.mask?.c !== s1.mask?.c ? 1 : 0)) * d.w * d.h * 4 + 1000;
-      this.undoStack.push({ label, s0, s1, pix, sel, bytes }); this.redoStack = [];
+      d.dirty = true; this.undoStack.push({ label, s0, s1, pix, sel, bytes }); this.redoStack = [];
       let tot = this.undoStack.reduce((t, e) => t + e.bytes, 0);
       while (this.undoStack.length > 1 && (this.undoStack.length > PAINT_UNDO_STEPS || tot > PAINT_UNDO_BYTES)) tot -= this.undoStack.shift().bytes;
       this.emit('change'); this.draw(); this.autosave();
@@ -2100,8 +2354,8 @@ const Paint = {
     this.tx(a.match ? 'Match colours' : 'Adjust colours', () => d.layers.forEach((l, i) => { l.c = out[i]; l.ver++; }));
     this.emit('adj');
   },
-  maskHas() {
-    const m = this.doc?.mask; if (!m) return false;
+  maskHas(d = this.doc) {
+    const m = d?.mask; if (!m) return false;
     if (m._hv !== m.ver || m._hc !== m.c) { m._hv = m.ver; m._hc = m.c; m._has = !!this.bounds(m.c); }
     return m._has;
   },
@@ -2340,7 +2594,7 @@ const Paint = {
       g.globalAlpha = l.op; g.drawImage(this.layerView(l), 0, 0);
       if (this.float && this.float.l === l) this.drawFloat(g);
     }
-    if (!this.adj && d.mask && (this.maskMode || (d.mask.vis && !d.layers.some(l => l.take && l.vis && !l._peek)))) { g.globalAlpha = 0.5; g.drawImage(this.layerView(d.mask), 0, 0); if (this.float && this.float.l === d.mask) this.drawFloat(g); }
+    if (!this.adj && d.mask && (this.maskMode || d.mask.vis)) { g.globalAlpha = 0.5; g.drawImage(this.layerView(d.mask), 0, 0); if (this.float && this.float.l === d.mask) this.drawFloat(g); }
     g.globalAlpha = 1;
     if (d.sel && !this.adj) {
       const o = this.selPath(), lw = 1.25 / z, dash = 4 / z, moving = o.n < 40000;
@@ -2441,35 +2695,47 @@ const Paint = {
     cv.addEventListener('contextmenu', e => e.preventDefault());
   },
   autosave(soon) { clearTimeout(this._as); this._as = setTimeout(() => this.saveNow().catch(e => console.warn('editor autosave', e)), soon ? 50 : 1500); },
-  async saveNow() {
-    const d = this.doc; if (!d) return;
+  async saveNow(d = this.doc) {
+    if (!d) return; const open = this.doc === d; d._saved = false;
     const layers = [];
     for (const l of d.layers) {
-      if (canvasLost(l.c)) { this.healLayers(); return; }
+      if (canvasLost(l.c)) { if (open) this.healLayers(); return; }
       if (!l._blob || l._sv !== l.ver || l._sc !== l.c) { const ver = l.ver, c = l.c; l._blob = await canvasBlob(c); l._sv = ver; l._sc = c; }
-      layers.push({ id: l.id, name: l.name, vis: l.vis, op: l.op, blob: l._blob, take: l.take || null });
+      layers.push({ id: l.id, name: l.name, vis: l.vis, op: l.op, blob: l._blob });
     }
     let mask = null; const m = d.mask;
-    if (m && this.maskHas()) { if (canvasLost(m.c)) { this.healLayers(); return; } if (!m._blob || m._sv !== m.ver || m._sc !== m.c) { const ver = m.ver, c = m.c; m._blob = await canvasBlob(c); m._sv = ver; m._sc = c; } mask = { blob: m._blob, vis: m.vis }; }
-    if (this.doc !== d) return;
-    await DB.put('kv', { k: 'paintdoc', v: { ver: 1, w: d.w, h: d.h, active: d.active, name: d.name, n: d.n, srcId: d.srcId || null, key: d.key, recipe: d.recipe || null, layers, mask, at: Date.now() } });
+    if (m && this.maskHas(d)) { if (canvasLost(m.c)) { if (open) this.healLayers(); return; } if (!m._blob || m._sv !== m.ver || m._sc !== m.c) { const ver = m.ver, c = m.c; m._blob = await canvasBlob(c); m._sv = ver; m._sc = c; } mask = { blob: m._blob, vis: m.vis }; }
+    const t = this.tabs.find(x => x.key === d.key); if (!t) return;
+    await DB.put('kv', { k: 'pd:' + d.key, v: { ver: 1, w: d.w, h: d.h, active: d.active, name: d.name, n: d.n, srcId: d.srcId || null, key: d.key, recipe: d.recipe || null, layers, mask, dirty: !!d.dirty, at: Date.now() } });
+    if (!this.tabs.includes(t)) { await DB.del('kv', 'pd:' + d.key); return; }
+    d._saved = true; Object.assign(t, { name: d.name, w: d.w, h: d.h, dirty: !!d.dirty });
+    try { const z = Math.min(96 / d.w, 96 / d.h), c = mkCanvas(Math.max(1, Math.round(d.w * z)), Math.max(1, Math.round(d.h * z))), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; for (const l of d.layers) if (l.vis) { g.globalAlpha = l.op; g.drawImage(l.c, 0, 0, c.width, c.height); } t.th = c.toDataURL('image/webp', 0.7); } catch (e) { console.warn(e); }
+    this.saveTabs(); this.emit('tabs');
   },
   async load() {
     if (this.restored) return this._loading || false; this.restored = true;
     return this._loading = this._load();
   },
   async _load() {
-    const r = await DB.get('kv', 'paintdoc'); const v = r && r.v; if (!v || !v.layers?.length || this.doc) return false;
+    let idx = (await DB.get('kv', 'paintdocs'))?.v;
+    if (!idx) {
+      const old = (await DB.get('kv', 'paintdoc'))?.v; idx = { tabs: [], active: null };
+      if (old?.layers?.length) { const key = old.key || uid('doc_'); await DB.put('kv', { k: 'pd:' + key, v: { ...old, key, dirty: true } }); idx = { active: key, tabs: [{ key, name: old.name || 'Image', w: old.w, h: old.h, th: '', dirty: true, used: Date.now() }] }; }
+    }
+    this.tabs = [...(idx.tabs || []).filter(t => t?.key && !this.tabs.some(x => x.key === t.key)), ...this.tabs]; this._ready = true; this.saveTabs(); DB.del('kv', 'paintdoc').catch(() => {});
+    if (this.doc) { this.emit('tabs'); return false; }
+    const act = this.tabs.find(t => t.key === idx.active) || this.tabs[0]; return act ? this.show(act.key) : false;
+  },
+  async read(key) {
+    const v = (await DB.get('kv', 'pd:' + key))?.v; if (!v?.layers?.length) return null;
     const layers = [];
     for (const x of v.layers) {
       const c = mkCanvas(v.w, v.h); try { c.getContext('2d').drawImage(await blobBitmap(x.blob), 0, 0); } catch (e) { console.warn(e); }
-      layers.push({ id: x.id, name: x.name, vis: x.vis !== false, op: x.op ?? 1, ver: 1, c, _blob: x.blob, _sv: 1, _sc: c, take: x.take || null });
+      layers.push({ id: x.id, name: x.name, vis: x.vis !== false, op: x.op ?? 1, ver: 1, c, _blob: x.blob, _sv: 1, _sc: c });
     }
-    let mask = this.mkMask(v.w, v.h);
+    const mask = this.mkMask(v.w, v.h);
     if (v.mask?.blob) { try { mask.c.getContext('2d').drawImage(await blobBitmap(v.mask.blob), 0, 0); } catch (e) { console.warn(e); } Object.assign(mask, { vis: v.mask.vis !== false, _blob: v.mask.blob, _sv: 1, _sc: mask.c }); }
-    if (this.doc) return false;
-    this.doc = { w: v.w, h: v.h, layers, mask, active: clamp(v.active || 0, 0, layers.length - 1), sel: null, name: v.name || 'Image', n: v.n || layers.length, srcId: v.srcId || null, key: v.key || uid('doc_'), recipe: v.recipe || null };
-    this.undoStack = []; this.redoStack = []; this.needFit = true; this.emit('doc'); this.draw(); return true;
+    return { w: v.w, h: v.h, layers, mask, active: clamp(v.active || 0, 0, layers.length - 1), sel: null, name: v.name || 'Image', n: v.n || layers.length, srcId: v.srcId || null, key, recipe: v.recipe || null, dirty: !!v.dirty };
   },
   async pngBlob(withMask = false) { this.commitFloat(); return canvasBlob(withMask ? this.stackedCanvas() : this.flatten()); },
   async copyOut(withMask = false) {
@@ -2487,9 +2753,10 @@ const Paint = {
   async saveToGallery() {
     const d = this.doc; const blob = await this.pngBlob(); const from = d.srcId && Data.pics.get(d.srcId);
     const p = await Pics.add(blob, { project: from?.project || Projects.cur()?.id, name: (d.name || 'picture').replace(/ \(edited\)$/, '') + ' (edited)', recipe: d.recipe || null, edited: { from: d.srcId || null, at: Date.now() } });
-    App.redraw('gal', true); return p;
+    d.dirty = false; this.autosave(true); App.redraw('gal', true); return p;
   },
 };
+const BLANK_IMG = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 function pickLocalImage(cb) {
   const input = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' } }); document.body.append(input);
   input.onchange = () => { const f = input.files[0]; input.remove(); if (f) cb(f); };
@@ -2511,57 +2778,76 @@ function pasteBox(onImage, label = 'Long-press here, then tap Paste') {
   box.addEventListener('beforeinput', e => { if (e.inputType !== 'insertFromPaste') e.preventDefault(); });
   return box;
 }
-async function paintReceive(blob, name = 'Pasted') {
+async function paintReceive(blob, name = 'Pasted', newTab = false) {
   try {
-    const bmp = await blobBitmap(blob); const st = paintSplitStacked(bmp);
-    if (st) {
-      if (Paint.doc && Paint.undoStack.length && !(await Modal.confirm({ title: 'Open the picture with its mask?', body: 'This replaces the picture that is open now.', okLabel: 'Open' }))) return;
-      Paint.newDoc(st.pic.width, st.pic.height, st.pic, name, null, st.mask); toast('Opened the picture with its inpaint mask'); return;
-    }
-    if (!Paint.doc) return Paint.newDoc(bmp.width, bmp.height, bmp, name);
-    if (Paint.maskHas()) return Modal.menu('Pasted picture', [
-      { icon: 'mask', label: 'Replace the picture, keep the mask', onClick: () => { Paint.replacePicture(bmp, name); toast('New picture, same mask'); } },
-      { icon: 'layers', label: 'Add it as a new layer', onClick: async () => { await Paint.addBlob(bmp, name); toast('Added as a new layer: drag it into place'); } }]);
-    await Paint.addBlob(bmp, name); toast('Added as a new layer: drag it into place');
+    await Paint.load(); const bmp = await blobBitmap(blob), st = paintSplitStacked(bmp);
+    if (st) { Paint.newDoc(st.pic.width, st.pic.height, st.pic, name, null, st.mask); toast('Opened the picture with its inpaint mask'); return; }
+    if (!Paint.doc || newTab) return Paint.newDoc(bmp.width, bmp.height, bmp, name);
+    await Paint.addBlob(bmp, name); toast('Added as a new layer');
   }
   catch (e) { toast(e.message, 'err'); }
 }
-async function paintPaste() {
+async function paintPaste(newTab = false) {
   try {
     if (!navigator.clipboard?.read) throw new Error('no clipboard read');
-    const b = await Paint.readClipboard(); if (b) return paintReceive(b);
+    const b = await Paint.readClipboard(); if (b) return paintReceive(b, 'Pasted', newTab);
     toast('No picture on the clipboard');
   } catch (e) { console.warn('clipboard read', e); }
-  paintPasteSheet();
+  paintPasteSheet(newTab);
 }
-function paintPasteSheet() {
+function paintPasteSheet(newTab) {
   let m;
   const body = h('div', null,
     h('div', { class: 'hint', style: { marginTop: 0 } }, 'Studio could not read the clipboard by itself here. Long-press the box and tap Paste (Ctrl+V on a computer).'),
-    pasteBox(b => { m.close(); paintReceive(b); }),
+    pasteBox(b => { m.close(); paintReceive(b, 'Pasted', newTab); }),
     h('div', { class: 'row', style: { marginTop: '10px', gap: '8px' } },
-      h('button', { onclick: () => { m.close(); pickLocalImage(f => paintReceive(f, f.name.replace(/\.\w+$/, ''))); } }, icon('upload', { cls: 'sm' }), 'From this device'),
-      h('button', { onclick: () => { m.close(); paintFromStudio(); } }, icon('gallery', { cls: 'sm' }), 'From the Gallery')));
-  m = Modal.open({ title: Paint.doc ? 'Paste as a new layer' : 'Paste a picture', body });
+      h('button', { onclick: () => { m.close(); pickLocalImage(f => paintReceive(f, f.name.replace(/\.\w+$/, ''), newTab)); } }, icon('upload', { cls: 'sm' }), 'From this device'),
+      h('button', { onclick: () => { m.close(); paintFromStudio(!!Paint.doc && !newTab); } }, icon('gallery', { cls: 'sm' }), 'From the Gallery')));
+  m = Modal.open({ title: Paint.doc && !newTab ? 'Paste as a new layer' : 'Paste a picture', body });
 }
 function paintFromStudio(asLayer = !!Paint.doc) {
   pickPicture(asLayer ? 'Add a picture as a layer' : 'Open a picture', async p => {
     try {
       if (asLayer) { const r = await Blobs.get(p.blobId); await Paint.addBlob(r.blob, p.name || 'Picture'); }
-      else await editOpen(p);
+      else await editInTab(p);
     } catch (e) { toast(e.message, 'err'); }
   });
 }
+async function editInTab(p) {
+  try { await Paint.load(); const t = Paint.doc?.srcId === p.id && !Paint.doc.dirty; if (!t) await Paint.openPic(p); App.show('edit'); } catch (e) { toast(e.message, 'err'); }
+}
+async function editAsLayer(p, key) {
+  try {
+    const r = await Blobs.get(p.blobId); if (!r?.blob) throw new Error('The picture\'s file is missing');
+    if (!await Paint.show(key)) return;
+    App.show('edit'); const n = Paint.doc.layers.length; await Paint.addBlob(r.blob, p.recipe ? 'Result' : trunc(p.name || 'Picture', 24));
+    if (Paint.doc.layers.length > n) { if (p.recipe) { Paint.doc.recipe = { ...p.recipe }; Paint.autosave(true); } toast('Added as a new layer on "' + trunc(Paint.doc.name, 30) + '"', 'ok'); }
+  } catch (e) { toast(e.message, 'err'); }
+}
 async function editOpen(p) {
-  if (Paint.doc && Paint.doc.srcId === p.id && !Paint.undoStack.length) return App.show('edit');
-  if (Paint.doc && (Paint.undoStack.length || editTakes().length) && !(await Modal.confirm({ title: 'Replace the open picture?', body: `The editor has "${Paint.doc.name}" open with changes. Opening another picture replaces it (Save it to the Gallery first if you need it).`, okLabel: 'Replace' }))) return;
-  try { await Paint.openPic(p); App.show('edit'); } catch (e) { toast(e.message, 'err'); }
+  await Paint.load(); if (!Paint.tabs.length) return editInTab(p);
+  const from = p.recipe?.src?.tab, act = Paint.doc?.key, rank = t => t.key === from ? 0 : t.key === act ? 1 : 2;
+  const list = [...Paint.tabs].sort((a, b) => rank(a) - rank(b) || (b.used || 0) - (a.used || 0));
+  let m; const row = (t, i) => h('button', { class: i ? '' : 'first', onclick: () => { m.close(); editAsLayer(p, t.key); } }, h('img', { class: 'pt-tth', alt: '', src: t.th || BLANK_IMG }),
+    h('span', { class: 'tx' }, h('b', null, t.name || 'Picture'), h('span', null, 'New layer' + (t.key === from ? ' · made from this one' : t.key === act ? ' · open now' : ''))), icon('layers', { cls: 'sm' }));
+  m = Modal.open({ title: 'Add as a layer to…', body: h('div', { class: 'pt-dest' }, list.map(row), h('button', { onclick: () => { m.close(); editInTab(p); } }, h('span', { class: 'ic' }, icon('plus')), h('span', { class: 'tx' }, h('b', null, 'New tab'), h('span', null, 'Open it as its own picture')))) });
+}
+function editNewTab() {
+  Modal.menu('New tab', [
+    { icon: 'gallery', label: 'From the Gallery', onClick: () => paintFromStudio(false) },
+    { icon: 'clipboard', label: 'Paste a picture', onClick: () => paintPaste(true) },
+    { icon: 'upload', label: 'From this device', onClick: () => pickLocalImage(f => paintReceive(f, f.name.replace(/\.\w+$/, ''), true)) },
+    { icon: 'plus', label: 'Blank canvas…', onClick: paintNewBlank }]);
+}
+async function editCloseTab(t) {
+  const d = Paint.doc?.key === t.key ? Paint.doc : t.doc;
+  if ((d ? d.dirty : t.dirty) && !(await Modal.confirm({ title: 'Close "' + trunc(t.name || 'Picture', 40) + '"?', body: 'Its changes are not saved to the Gallery: they are lost.', okLabel: 'Close', danger: true }))) return false;
+  await Paint.closeTab(t.key); return true;
 }
 function paintNewBlank() {
   const sizes = [['832x1216', '832×1216 tall'], ['1216x832', '1216×832 wide'], ['1024x1024', '1024×1024 square']];
   let m; const go = async v => {
-    if (Paint.doc && Paint.undoStack.length && !(await Modal.confirm({ title: 'Replace the open picture?', body: 'A new canvas replaces the picture that is open now.', okLabel: 'Replace' }))) return;
-    m.close(); const [w, hh] = v.split('x').map(Number); Paint.newDoc(w, hh, null, 'Canvas');
+    m.close(); await Paint.load(); const [w, hh] = v.split('x').map(Number); Paint.newDoc(w, hh, null, 'Canvas');
   };
   m = Modal.open({ title: 'New blank canvas', body: h('div', null, sizes.map(([v, l]) => h('button', { style: { width: '100%', marginBottom: '8px' }, onclick: () => go(v) }, l)),
     h('div', { class: 'hint' }, 'Sizes match the usual Illustrious resolutions.')) });
@@ -2589,8 +2875,8 @@ const PAINT_KEYS = [
   ['Selection & moving', [['Ctrl + A', 'Select all'], ['Ctrl + D', 'Deselect'], ['Ctrl + Shift + I', 'Invert the selection'], ['Delete', 'Delete what is selected'], ['Arrows', 'Nudge while moving (Shift: 10 px)'], ['Enter', 'Done (move) / close the polygon'], ['Esc', 'Cancel']]],
   ['Mask', [['Q', 'Edit the inpaint mask on / off'], ['Shift + Q', 'Show / hide the mask']]],
   ['Layers', [['N', 'New layer'], ['Ctrl + J', 'Duplicate (or the selection to a new layer)'], ['Ctrl + E', 'Merge down'], ['Ctrl + Shift + E', 'Flatten']]],
-  ['Picture', [['Ctrl + Z', 'Undo'], ['Ctrl + Shift + Z  /  Ctrl + Y', 'Redo'], ['Ctrl + C', 'Copy (with the mask, if any)'], ['Ctrl + Shift + C', 'Copy the picture only'], ['Ctrl + V', 'Paste'], ['Ctrl + S', 'Save to the Gallery'], ['Ctrl + Enter', 'Generate here (inpaint the mask)'], ['U', 'Adjust colours']]],
-  ['Takes', [[',  /  .', 'Previous / next take'], ['K', 'Keep the take'], ['\\', 'Before / after (hold)']]],
+  ['Picture', [['Ctrl + Z', 'Undo'], ['Ctrl + Shift + Z  /  Ctrl + Y', 'Redo'], ['Ctrl + C', 'Copy (with the mask, if any)'], ['Ctrl + Shift + C', 'Copy the picture only'], ['Ctrl + V', 'Paste'], ['Ctrl + S', 'Save to the Gallery'], ['Ctrl + Enter', 'Use in Generate (picture + mask)'], ['U', 'Adjust colours']]],
+  ['Tabs', [[',  /  .', 'Previous / next picture']]],
   ['Adjust colours panel', [['Enter', 'Apply'], ['Esc', 'Cancel'], ['\\', 'Before / after']]],
   ['', [['?', 'This list']]],
 ];
@@ -2633,7 +2919,6 @@ function paintMaskMenu() {
     has && { icon: 'noise', label: 'Noise the masked area…', meta: 'strength, inside edge', onClick: () => noiseMaskSheet() },
     has && { icon: 'noise', label: 'Fill the masked area with…', meta: 'blur / noise, as a new layer', onClick: () => paintFillMenu() },
     { sep: true },
-    has && { icon: 'zap', label: 'Generate here…', meta: 'inpaint the masked area', onClick: () => inpaintSheet() },
     has && { icon: 'image', label: 'Picture + mask as Generate\'s Image source', onClick: () => editToSource(true) },
     has && { icon: 'copy', label: 'Copy picture + mask', onClick: () => paintCopy(null, true) },
     { icon: 'copy', label: 'Copy the picture only', onClick: () => paintCopy(null, false) }]);
@@ -2645,35 +2930,20 @@ function seg(options, value, onChange) {
   draw(value); return el;
 }
 function field(label, input, hint) { return h('div', null, h('div', { class: 'label' }, label), input, hint ? h('div', { class: 'hint' }, hint) : null); }
+function popMenu(btn, items) { const close = popBox(btn, items.map(it => h('button', { role: 'menuitemradio', 'aria-checked': String(!!it.on), class: it.on ? 'on' : '', onclick: () => { close(); it.onClick(); } }, h('b', null, it.b), h('span', null, it.label), it.on ? icon('check', { cls: 'sm' }) : null))); }
+function popBox(btn, kids, below) {
+  const old = $('.popm'); if (old) { old._close(); if (old._btn === btn) return () => {}; }
+  const el = h('div', { class: 'popm', role: 'menu' }, kids);
+  const out = e => { if (e.type === 'keydown') { if (e.key === 'Escape') { e.stopPropagation(); close(); } } else if (!el.contains(e.target) && !btn.contains(e.target)) close(); };
+  const close = () => { el.remove(); document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', out, true); };
+  el._close = close; el._btn = btn; document.body.append(el);
+  const r = btn.getBoundingClientRect(); el.style.right = Math.max(8, innerWidth - r.right) + 'px';
+  if (below && r.bottom + 8 + el.offsetHeight < innerHeight) el.style.top = r.bottom + 6 + 'px'; else el.style.bottom = Math.max(8, Math.min(innerHeight - r.top + 8, innerHeight - el.offsetHeight - 8)) + 'px';
+  document.addEventListener('pointerdown', out, true); document.addEventListener('keydown', out, true); return close;
+}
 async function busy(btn, label, fn) {
   const old = [...btn.childNodes]; btn.disabled = true; btn.textContent = label;
   try { await fn(); } catch (e) { console.error(e); toast(e.message || String(e), 'err'); } finally { btn.disabled = false; btn.replaceChildren(...old); }
-}
-const editTakes = () => Paint.doc ? Paint.doc.layers.filter(l => l.take) : [];
-const editRunning = () => { const k = Paint.doc?.key; return k ? Gen.pending().filter(x => x.r.edit?.doc === k) : []; };
-function editShowTake(i) {
-  const tk = editTakes(); if (!tk.length) return;
-  i = ((i % tk.length) + tk.length) % tk.length;
-  tk.forEach((l, j) => { l.vis = j === i; l._peek = false; });
-  Paint.doc.active = Paint.doc.layers.indexOf(tk[i]); Paint.emit('ui'); Paint.draw(); Paint.autosave();
-}
-function editKeepTake(i, merge) {
-  const d = Paint.doc, tk = editTakes(), l = tk[i]; if (!l) return;
-  Paint.commitFloat(); const p = Data.pics.get(l.take.pic);
-  Paint.tx('Keep take', () => {
-    const rest = tk.filter(x => x !== l); d.layers = d.layers.filter(x => !rest.includes(x));
-    l.take = null; l.vis = true; l._peek = false; l.name = 'Inpaint ' + (++d.n);
-    let k = d.layers.indexOf(l);
-    if (merge && k > 0) { const lo = d.layers[k - 1]; Paint.touch(lo); const g = lo.c.getContext('2d'); g.save(); g.globalAlpha = l.op; g.drawImage(l.c, 0, 0); g.restore(); d.layers.splice(k, 1); k--; }
-    d.active = Math.max(0, k);
-    if (p?.recipe) d.recipe = { ...p.recipe };
-  });
-  toast(merge ? 'Kept: it is part of the picture now. The mask is still there for another round' : 'Kept as its own layer', 'ok');
-}
-function editDropTakes(list) {
-  const d = Paint.doc; if (!d || !list.length) return;
-  Paint.commitFloat(); Paint.tx(list.length > 1 ? 'Discard takes' : 'Discard take', () => { d.layers = d.layers.filter(x => !list.includes(x)); d.active = clamp(d.active, 0, d.layers.length - 1); });
-  const left = editTakes(); if (left.length && !left.some(l => l.vis)) editShowTake(0);
 }
 async function editToSource(withMask) {
   const d = Paint.doc; if (!d) return;
@@ -2681,22 +2951,22 @@ async function editToSource(withMask) {
     Paint.commitFloat(); const blob = await canvasBlob(Paint.flatten(), 'image/png');
     const mask = withMask && Paint.maskHas() ? await canvasBlob(d.mask.c, 'image/png') : null;
     const blobId = uid('es_'); const t = await makeThumb(blob); await Blobs.put(blobId, blob, t.thumb);
-    await setSource({ blobId, id: d.srcId || null, w: d.w, h: d.h, name: d.name }, mask, { doc: d.key, dw: d.w, dh: d.h });
-    setOpen('src', true); App.redraw('gen'); App.show('gen'); setTimeout(() => GenPane.boxes.src?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); toast(mask ? 'Picture + mask are the Image source: the results also come back to Edit as takes' : 'The picture is Generate\'s Image source');
+    await setSource({ blobId, id: d.srcId || null, w: d.w, h: d.h, name: d.name }, mask, { doc: d.key });
+    setOpen('src', true); App.redraw('gen'); App.show('gen'); setTimeout(() => GenPane.boxes.src?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); toast(mask ? 'Picture + mask are the Image source. Pick a result and tap Edit to bring it back' : 'The picture is Generate\'s Image source');
   } catch (e) { toast(e.message, 'err'); }
 }
 function editMore() {
   const d = Paint.doc, has = Paint.maskHas();
   return [
-    { icon: 'gallery', label: 'Open another picture', onClick: () => paintFromStudio(false) },
+    { icon: 'gallery', label: 'Open another picture', meta: 'new tab', onClick: () => paintFromStudio(false) },
     { icon: 'layers', label: 'Add a Gallery picture as a layer', onClick: () => paintFromStudio(true) },
     { icon: 'clipboard', label: 'Paste as a new layer', onClick: () => paintPaste() },
     { icon: 'upload', label: 'Add a picture from this device as a layer', onClick: () => pickLocalImage(f => paintReceive(f, f.name.replace(/\.\w+$/, ''))) },
-    { icon: 'plus', label: 'New blank canvas…', onClick: paintNewBlank },
+    { icon: 'plus', label: 'New blank canvas…', meta: 'new tab', onClick: paintNewBlank },
+    has && { icon: 'mask', label: 'Swap the picture, keep the mask', onClick: () => pickPicture('Swap the picture under the mask', async p => { try { const r = await Blobs.get(p.blobId); Paint.replacePicture(await blobBitmap(r.blob), p.name || 'Picture'); } catch (e) { toast(e.message, 'err'); } }) },
     { icon: 'user', label: 'Pose a 3D figure…', meta: 'a guide layer', onClick: () => openPoser() },
     { sep: true },
     { icon: 'mask', label: 'Inpaint mask…', onClick: paintMaskMenu },
-    has && { icon: 'zap', label: 'Generate here…', meta: 'quick, without leaving Edit', onClick: () => inpaintSheet() },
     has && { icon: 'flask', label: 'Inpaint test…', meta: 'compare LoRAs on this mask', onClick: async () => { await editToSource(true); compareSheet({ axis: 'lora' }); } },
     { icon: 'image', label: has ? 'Picture + mask as Generate\'s Image source' : 'Picture as Generate\'s Image source', meta: 'img2img', onClick: () => editToSource(true) },
     { icon: 'sliders', label: 'Adjust colours / match to a reference…', onClick: () => Paint.adjOpen() },
@@ -2707,121 +2977,10 @@ function editMore() {
     { icon: 'copy', label: 'Copy the picture', onClick: () => paintCopy(null, false) },
     { icon: 'download', label: 'Download PNG', onClick: async () => download(await Paint.pngBlob(), (d.name || 'image').replace(/[^\w\- ]+/g, '_') + ' edit.png') },
     matchMedia('(any-pointer: fine)').matches && { icon: 'keyboard', label: 'Keyboard shortcuts (?)', onClick: paintKeysSheet },
-    { icon: 'trash', label: 'Close this picture', danger: true, onClick: async () => { if ((Paint.undoStack.length || editTakes().length) && !(await Modal.confirm({ title: 'Close the picture?', body: 'Changes that are not saved to the Gallery are lost.', okLabel: 'Close', danger: true }))) return; await Paint.close(); } },
+    { icon: 'x', label: 'Close this tab', onClick: () => editCloseTab(Paint.tabs.find(t => t.key === d.key)) },
   ];
 }
 
-const Inp = {
-  get() { const o = SETTINGS.inp = SETTINGS.inp && typeof SETTINGS.inp === 'object' ? SETTINGS.inp : {}; o.pos = o.pos || []; o.denoise = clamp(o.denoise ?? 0.75, 0.1, 1); o.fill ??= 'keep'; o.area ??= 'crop'; return o; },
-};
-const INP_AREAS = [['crop', 'Around the mask'], ['whole', 'Whole picture']];
-function inpaintSheet() {
-  const d = Paint.doc; if (!d) return;
-  if (!Paint.maskHas()) { Paint.setMaskMode(true); return toast('Paint the mask first: over what should change'); }
-  const f = Form.get(), o = Inp.get(), sp = Form.spec();
-  if (!f.ck) return toast('Pick a model in Generate first', 'err');
-  if (!sp.img2img) return toast(tgBaseName(f.ck.model_base) + ' models can\'t inpaint on Tungsten: pick another model in Generate', 'err');
-  let m;
-  const promptBox = h('div', { class: 'stack' });
-  const drawPrompt = () => {
-    const trigs = () => f.loras.flatMap(l => (TgMv.of(l.mv)?.trigger || []).flatMap(splitTags).map(t => ({ t, n: tagNorm(t), from: TgMv.label(l.mv) })));
-    promptBox.replaceChildren(
-      ...present([seg([[false, 'Generate\'s prompt'], [true, 'Own prompt']], !!o.own, v => { o.own = v; if (v && !o.pos.length) o.pos = f.pos.filter(x => !x.off).map(x => ({ t: x.t })); saveSettings(); drawPrompt(); }),
-      o.own ? tagEditor(o.pos, () => saveSettings(), { placeholder: 'What goes in the masked area… comma adds', extra: trigs })
-        : h('div', { class: 'ptext' }, Form.on(f.pos).join(', ') || '— (empty: add tags in Generate)'),
-      o.own ? h('div', { class: 'hint' }, 'Tip: describe the whole picture, with what should be in the masked area. Keep the LoRAs\' trigger words in.') : null]));
-  };
-  drawPrompt();
-  const rng = h('input', { type: 'range', min: 0.1, max: 1, step: 0.01, value: o.denoise, style: { flex: 1 } });
-  const rv = h('span', { class: 'mono', style: { minWidth: '36px', textAlign: 'right' } }, fmtW(o.denoise));
-  rng.oninput = () => { o.denoise = Number(rng.value); rv.textContent = fmtW(o.denoise); saveSettings(); };
-  const fill = h('select', { 'aria-label': 'Masked area', onchange: () => { o.fill = fill.value; saveSettings(); fillHint.textContent = MASK_FILLS.find(x => x[0] === o.fill)[2]; } }, MASK_FILLS.map(([k, l]) => h('option', { value: k, selected: o.fill === k }, l)));
-  const fillHint = h('div', { class: 'hint' }, (MASK_FILLS.find(x => x[0] === o.fill) || MASK_FILLS[0])[2]);
-  const plan = inpaintPlan(d, o.area);
-  const areaHint = h('div', { class: 'hint' }, inpaintPlanText(plan, o.area));
-  const go = h('button', { class: 'primary', onclick: e => busy(e.currentTarget, 'Sending…', async () => { if (!TgApi.linked()) { m.close(); relaySheet(); return; } await inpaintGo(); m.close(); }) }, icon('zap', { cls: 'sm' }), 'Generate');
-  m = Modal.open({ title: 'Generate here', body: h('div', { class: 'stack' },
-    h('div', { class: 'row', style: { alignItems: 'center' } }, h('div', { class: 'grow', style: { minWidth: 0 } }, h('div', { class: 'label', style: { marginTop: 0 } }, 'Model and LoRAs (from Generate)'),
-      h('div', { class: 'ptext' }, [TgMv.label(f.ck), ...f.loras.map(l => TgMv.label(l.mv) + ' ' + fmtW(l.weight))].join(' · '))),
-      h('button', { class: 'small', onclick: () => { m.close(); App.show('gen'); setOpen('models', true); App.redraw('gen'); } }, 'Change')),
-    h('div', null, h('div', { class: 'label' }, 'Prompt'), promptBox),
-    h('div', null, h('div', { class: 'label' }, 'Strength: how much the masked area changes'), h('div', { class: 'row', style: { alignItems: 'center' } }, rng, rv)),
-    h('div', null, h('div', { class: 'label' }, 'Masked area starts as'), fill, fillHint),
-    h('div', null, h('div', { class: 'label' }, 'What is sent'), seg(INP_AREAS, o.area, v => { o.area = v; saveSettings(); areaHint.textContent = inpaintPlanText(inpaintPlan(d, v), v); }), areaHint)),
-    foot: [h('span', { class: 'dim grow', style: { fontSize: '12px' } }, plural(sp.numImages, 'take')), go] });
-}
-function inpaintPlan(d, area) {
-  const f = Form.get(), dim = Form.spec().dim; const target = clamp((Number(f.width) || 832) * (Number(f.height) || 1216), dim.min * dim.min, dim.px);
-  let r = { x: 0, y: 0, w: d.w, h: d.h };
-  if (area === 'crop') {
-    const b = Paint.bounds(d.mask.c);
-    if (b) {
-      const pad = Math.round(clamp(Math.max(b.w, b.h) * 0.35, 48, 400));
-      let x1 = b.x - pad, y1 = b.y - pad, x2 = b.x + b.w + pad, y2 = b.y + b.h + pad;
-      let w = x2 - x1, hh = y2 - y1;
-      if (w < hh / 2) { const g = (hh / 2 - w) / 2; x1 -= g; x2 += g; } else if (hh < w / 2) { const g = (w / 2 - hh) / 2; y1 -= g; y2 += g; }
-      w = x2 - x1; hh = y2 - y1;
-      if (x1 < 0) { x2 -= x1; x1 = 0; } if (y1 < 0) { y2 -= y1; y1 = 0; } if (x2 > d.w) { x1 -= x2 - d.w; x2 = d.w; } if (y2 > d.h) { y1 -= y2 - d.h; y2 = d.h; }
-      x1 = Math.max(0, Math.floor(x1)); y1 = Math.max(0, Math.floor(y1)); x2 = Math.min(d.w, Math.ceil(x2)); y2 = Math.min(d.h, Math.ceil(y2));
-      if ((x2 - x1) * (y2 - y1) < d.w * d.h * 0.6) r = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
-    }
-  }
-  const whole = r.w === d.w && r.h === d.h;
-  let s = Math.sqrt(target / (r.w * r.h)); if (whole) s = Math.min(s, 1); s = Math.min(s, 4);
-  const fit = tgFit(r.w * s, r.h * s, Form.spec());
-  return { r, W: fit.w, H: fit.h, whole };
-}
-function inpaintPlanText(pl, area) {
-  if (pl.whole) return (area === 'crop' ? 'The mask covers most of the picture, so all of it is sent' : 'The whole picture is sent') + ` (${pl.W}×${pl.H}). The model sees everything around the mask.`;
-  return `A ${pl.r.w}×${pl.r.h} box around the mask is sent at ${pl.W}×${pl.H}${pl.W > pl.r.w * 1.15 ? ': more detail for small areas like faces and hands' : ''}. The model only sees what's in the box.`;
-}
-async function inpaintGo() {
-  const d = Paint.doc, o = Inp.get(), f = Form.get(); Paint.commitFloat();
-  const pl = inpaintPlan(d, o.area), { r, W, H } = pl;
-  const flat = Paint.flatten();
-  const cut = (src, w, hh) => { const c = mkCanvas(w, hh), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, r.x, r.y, r.w, r.h, 0, 0, w, hh); return c; };
-  let pic = cut(flat, W, H); const mk = cut(d.mask.c, W, H);
-  if (o.fill && o.fill !== 'keep') pic = paintMaskFilled(pic, mk, o.fill);
-  const keepMask = cut(d.mask.c, r.w, r.h);
-  const pos = o.own ? o.pos.filter(x => !x.off && x.t).map(x => x.t) : null;
-  const { type, data, extra, fin } = tgGenData(f, { pos });
-  if (!fin.posTags.length) throw new Error('The prompt is empty: add tags first');
-  const [picB, mkB, keepB] = await Promise.all([canvasBlob(pic, 'image/png'), canvasBlob(mk, 'image/png'), canvasBlob(keepMask, 'image/png')]);
-  data.width = W; data.height = H;
-  data.img2img = { image_uuid: await TgApi.upload(picB, uid('inp_')), mask_uuid: await TgApi.upload(mkB, uid('inm_')), denoise: Number(o.denoise) };
-  const maskId = uid('em_'); await Blobs.put(maskId, keepB, null);
-  const res = await TgApi.post('/generations', { type, data }, { fp: true, ms: 60000 });
-  extra.inpaint = { denoise: data.img2img.denoise, fill: o.fill, area: pl.whole ? 'whole' : 'crop', own: !!o.own };
-  await Gen.add(res, { kind: 'inpaint', set: { steps: data.steps, cfg: data.cfg }, label: 'Inpaint · ' + trunc(fin.posTags.slice(0, 6).join(', '), 70), sub: [TgMv.label(f.ck), ...f.loras.map(l => TgMv.label(l.mv) + ' ' + fmtW(l.weight))].join(' · '),
-    recipe: { ...extra }, take: true, edit: { doc: d.key, rect: r, dw: d.w, dh: d.h, maskId } });
-  Paint.setMaskMode(false); Paint.emit('ui');
-  toast(`Generating ${plural(data.num_images, 'take')}: they appear here as layers`);
-}
-async function editTakeIn(r, i, p) {
-  if (!Paint.doc) await Paint.load();
-  const d = Paint.doc;
-  if (!d || d.key !== r.edit.doc) { if (!r._told) { r._told = 1; toast('Inpaint takes finished for a picture that is no longer open: they are in the Gallery (Takes)'); } return true; }
-  if (d.w !== r.edit.dw || d.h !== r.edit.dh) { toast('The picture changed size since: the take is in the Gallery (Takes)'); return true; }
-  if (Paint.adj || Paint.stroke || Paint.float) return false;
-  if (d.layers.length >= PAINT_MAX_LAYERS) { toast('Too many layers for another take: keep or discard some takes', 'err'); return true; }
-  const [pb, mb] = await Promise.all([Blobs.get(p.blobId), Blobs.get(r.edit.maskId)]);
-  if (!pb?.blob) return true;
-  const img = await blobBitmap(pb.blob), { x, y, w, h: hh } = r.edit.rect;
-  const c = mkCanvas(d.w, d.h), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, x, y, w, hh);
-  if (mb?.blob) {
-    const mi = await blobBitmap(mb.blob), m = mkCanvas(d.w, d.h), mg = m.getContext('2d');
-    mg.filter = `blur(${Math.max(1.5, Math.max(d.w, d.h) / 600)}px)`; mg.drawImage(mi, x, y, w, hh); mg.filter = 'none';
-    g.globalCompositeOperation = 'destination-in'; g.drawImage(m, 0, 0); g.globalCompositeOperation = 'source-over';
-  }
-  if (Paint.doc !== d) return true;
-  const n = editTakes().length + 1;
-  Paint.tx('Inpaint take', () => {
-    for (const l of d.layers) if (l.take) l.vis = false;
-    const l = Paint.mkLayer('Take ' + n + (r.cmpLabel ? ' · ' + r.cmpLabel : ''), c); l.take = { run: r.id, pic: p.id };
-    d.layers.push(l); d.active = d.layers.length - 1;
-  });
-  return true;
-}
 const EditPane = {
   draw(p) {
     if (!this.wrap) { p.el.classList.add('full'); this.wrap = h('div', { id: 'paint' }); p.el.append(this.wrap); this.build(this.wrap); }
@@ -2943,30 +3102,20 @@ const EditPane = {
         h('button', { class: 'icon', 'aria-label': 'More', title: 'More', onclick: () => Modal.menu(Paint.doc?.name || 'Picture', editMore()) }, icon('more')),
         h('button', { class: 'primary pt-copy', onclick: e => has ? busy(e.currentTarget, 'Sending…', () => editToSource(true)) : (Paint.setMaskMode(true), toast('Paint over what should change, then Use in Generate')) }, icon(has ? 'zap' : 'mask', { cls: 'sm' }), has ? 'Use in Generate' : 'Mask an area'));
     };
-    const takebar = h('div', { class: 'pt-takes' });
-    const drawTakes = () => {
-      const tk = editTakes(), run = editRunning(), d = Paint.doc;
-      takebar.replaceChildren(); takebar.hidden = !d || (!tk.length && !run.length);
-      if (takebar.hidden) return;
-      const cur = tk.findIndex(l => l.vis), i = cur < 0 ? -1 : cur;
-      const peek = on => { const l = tk[i]; if (!l) return; l._peek = on; Paint.draw(); };
-      if (tk.length) takebar.append(
-        h('button', { class: 'icon ghost', 'aria-label': 'Previous take', onclick: () => editShowTake(i - 1) }, icon('back')),
-        h('span', { class: 'pt-tk-n' }, i < 0 ? 'Takes hidden' : `Take ${i + 1} / ${tk.length}`),
-        h('button', { class: 'icon ghost', 'aria-label': 'Next take', onclick: () => editShowTake(i + 1) }, icon('right')),
-        i >= 0 ? h('button', { class: 'icon ghost', 'aria-label': 'Hold to see the picture without the take', title: 'Hold: before', onpointerdown: e => { e.preventDefault(); peek(true); }, onpointerup: () => peek(false), onpointerleave: () => peek(false), onpointercancel: () => peek(false), oncontextmenu: e => e.preventDefault() }, icon('eye')) : null,
-        h('span', { class: 'spacer' }),
-        h('button', { class: 'small ghost icon', 'aria-label': 'Take options', onclick: () => takeMenu(i) }, icon('more')),
-        i >= 0 ? h('button', { class: 'small primary', onclick: () => editKeepTake(i, true) }, icon('check', { cls: 'sm' }), 'Keep') : null);
-      if (run.length) takebar.append(h('span', { class: 'pt-tk-run' + (tk.length ? '' : ' grow') }, h('span', { class: 'spin' }), run.length + (tk.length ? '' : ' generating…')));
+    const tabbar = h('div', { class: 'pt-tabs', role: 'tablist' });
+    const drawTabs = () => {
+      tabbar.hidden = !Paint.tabs.length; const x = tabbar.scrollLeft;
+      tabbar.replaceChildren(...Paint.tabs.map(t => { const on = t.key === Paint.doc?.key;
+        return h('div', { class: 'pt-tab' + (on ? ' on' : '') },
+          h('button', { class: 'go', role: 'tab', 'aria-selected': String(on), title: t.name, onclick: () => on ? tabMenu(t) : Paint.show(t.key) }, h('img', { class: 'pt-tth', alt: '', src: t.th || BLANK_IMG }), h('span', null, t.name || 'Picture')),
+          h('button', { class: 'cl', 'aria-label': 'Close ' + (t.name || 'picture'), onclick: () => editCloseTab(t) }, icon('x', { cls: 'sm' }))); }),
+        h('button', { class: 'new ghost', 'aria-label': 'Open another picture in a new tab', title: 'New tab', onclick: editNewTab }, icon('plus')));
+      tabbar.scrollLeft = x; if (this._tabKey !== Paint.doc?.key) { this._tabKey = Paint.doc?.key; tabbar.querySelector('.pt-tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     };
-    const takeMenu = i => { const tk = editTakes(), l = tk[i]; const p = l && Data.pics.get(l.take.pic);
-      Modal.menu('Takes', [
-        l && { icon: 'layers', label: 'Keep as its own layer', meta: 'not merged', onClick: () => editKeepTake(i, false) },
-        l && p && { icon: 'image', label: 'Open this take in the Gallery', onClick: () => openViewer(p.id) },
-        l && { icon: 'x', label: 'Discard this take', onClick: () => editDropTakes([l]) },
-        { icon: 'trash', label: 'Discard all takes', danger: true, onClick: () => editDropTakes(tk) }]); };
-    this.drawTakes = drawTakes;
+    const tabMenu = t => Modal.menu(t.name || 'Picture', [
+      { icon: 'pen', label: 'Rename the tab', onClick: async () => { const n = await Modal.prompt({ title: 'Rename the tab', value: t.name }); if (n?.trim()) Paint.rename(t.key, n.trim()); } },
+      { icon: 'x', label: 'Close', onClick: () => editCloseTab(t) },
+      Paint.tabs.length > 1 && { icon: 'x', label: 'Close the other tabs', onClick: async () => { for (const o of Paint.tabs.filter(o => o !== t)) if (!await editCloseTab(o)) break; } }]);
     const adjp = h('div', { class: 'pt-adj' });
     const pickRef = () => {
       const use = (blob, name) => Paint.adjRef(blob, name).catch(e => toast(e.message, 'err'));
@@ -3007,8 +3156,8 @@ const EditPane = {
       const recent = Pics.of(Projects.cur()?.id).slice(0, 8);
       empty.append(h('div', { class: 'card pt-start' },
         h('div', { class: 'pt-start-t' }, 'Edit a picture'),
-        h('div', { class: 'hint', style: { marginTop: 0 } }, 'Open a picture, paint a mask over what should change and tap Use in Generate: what you generate there comes back here as takes on top of the picture, to flick through and keep.'),
-        recent.length ? h('div', { class: 'pt-recent' }, recent.map(p => h('button', { class: 'pic', 'aria-label': 'Open ' + (p.name || 'picture'), onclick: () => editOpen(p) }, picImg(p)))) : null,
+        h('div', { class: 'hint', style: { marginTop: 0 } }, 'Open a picture, paint a mask over what should change and tap Use in Generate: then pick a result there and tap Edit: it comes back here as a new layer.'),
+        recent.length ? h('div', { class: 'pt-recent' }, recent.map(p => h('button', { class: 'pic', 'aria-label': 'Open ' + (p.name || 'picture'), onclick: () => editInTab(p) }, picImg(p)))) : null,
         h('button', { class: 'primary', style: { width: '100%' }, onclick: () => paintFromStudio(false) }, icon('gallery', { cls: 'sm' }), 'Open from the Gallery'),
         h('div', { class: 'row', style: { gap: '8px', flexWrap: 'wrap' } },
           h('button', { onclick: () => paintPaste() }, icon('clipboard', { cls: 'sm' }), 'Paste'),
@@ -3020,8 +3169,8 @@ const EditPane = {
     const layout = () => {
       const has = !!Paint.doc;
       wrap.innerHTML = '';
-      if (has && Paint.adj) wrap.append(stage, adjp); else if (has) wrap.append(opts, takebar, stage, tools, acts); else { drawEmpty(); wrap.append(empty); }
-      drawOpts(); drawTools(); drawActs(true); drawAdj(); drawZoom(); drawTakes(); Paint.draw();
+      if (has && Paint.adj) wrap.append(stage, adjp); else if (has) wrap.append(tabbar, opts, stage, tools, acts); else { drawEmpty(); wrap.append(empty); }
+      drawOpts(); drawTools(); drawActs(true); drawAdj(); drawZoom(); drawTabs(); Paint.draw();
     };
     let layersOpen = null;
     const layersSheet = () => {
@@ -3053,7 +3202,8 @@ const EditPane = {
       if (k === 'view') return drawZoom();
       if (k === 'tool') { drawTools(); drawOpts(); drawZoom(); drawActs(); cursor(); return; }
       if (k === 'opt') return drawOpts();
-      drawOpts(); drawActs(); drawTakes();
+      if (k === 'tabs') return drawTabs();
+      drawOpts(); drawActs();
     };
     Paint.listeners.add(lis);
     const ro = new ResizeObserver(() => { if (Paint.needFit) Paint.fit(); Paint.draw(); }); ro.observe(stage);
@@ -3086,7 +3236,7 @@ const EditPane = {
         if (k === 's') return run(() => Paint.saveToGallery().then(() => toast('Saved to the Gallery', 'ok'), er => toast(er.message, 'err')));
         if (k === 'j') return run(() => Paint.doc.sel ? Paint.selToLayer(false) : Paint.dupLayer());
         if (k === 'e') return run(() => sh ? Paint.flattenAll() : Paint.mergeDown());
-        if (k === 'enter') return run(() => inpaintSheet());
+        if (k === 'enter') return run(() => Paint.maskHas() ? editToSource(true).catch(er => toast(er.message, 'err')) : toast('Paint the mask first'));
         if (k === '0') return run(() => Paint.fit());
         if (k === '=' || k === '+' || k === '-') return run(() => zoomBy(k === '-' ? 1 / 1.25 : 1.25));
         return;
@@ -3111,9 +3261,7 @@ const EditPane = {
       if (k === '1') { const r = cv.getBoundingClientRect(); Paint.zoomAt(r.width / 2, r.height / 2, 1 / Paint.view.z); return; }
       if (k === '=' || k === '+' || k === '-') { zoomBy(k === '-' ? 1 / 1.25 : 1.25); return; }
       if (k === 'q') { sh ? Paint.toggleMaskVis() : Paint.setMaskMode(!Paint.maskMode); return; }
-      if ((k === ',' || k === '.') && editTakes().length) { const i = editTakes().findIndex(l => l.vis); editShowTake(i + (k === '.' ? 1 : -1)); return; }
-      if (k === 'k' && editTakes().some(l => l.vis)) { editKeepTake(editTakes().findIndex(l => l.vis), true); return; }
-      if (k === '\\') { const l = editTakes().find(x => x.vis); if (l && !e.repeat) { l._peek = true; Paint.draw(); } return; }
+      if ((k === ',' || k === '.') && Paint.tabs.length > 1) { const T = Paint.tabs, i = T.findIndex(t => t.key === Paint.doc.key); Paint.show(T[(i + (k === '.' ? 1 : -1) + T.length) % T.length].key); return; }
       if (k === 'u') { Paint.adjOpen(); return; }
       if (k === 'n') { Paint.addLayer(); return; }
       if (k === '?' || k === '/') { paintKeysSheet(); return; }
@@ -3122,7 +3270,6 @@ const EditPane = {
     };
     const onKeyUp = e => {
       if (e.key === ' ') { Paint.space = false; cursor(); if (App.tab === v && !typing()) e.preventDefault(); }
-      if (e.key === '\\') { for (const l of editTakes()) l._peek = false; Paint.draw(); }
       if (holdKey && (e.key === 'Alt' ? holdKey === 'Alt' : e.key.toLowerCase() === holdKey)) { e.preventDefault(); holdEnd(); }
     };
     const onBlur = () => { if (Paint.space) { Paint.space = false; cursor(); } if (holdKey) holdEnd(); };
@@ -3136,7 +3283,7 @@ const EditPane = {
     document.addEventListener('keydown', onKey); document.addEventListener('keyup', onKeyUp); document.addEventListener('paste', onPaste);
     this.layout = layout;
     layout();
-    if (!Paint.doc && !Paint.restored) Paint.load().then(ok => { if (ok) toast('Reopened the picture you were editing'); });
+    if (!Paint.doc && !Paint.restored) Paint.load();
   },
 };
 
@@ -3161,7 +3308,7 @@ const Styles = {
   cover(s) { return s.pics[0] || this.pictures(s)[0]?.blobId || null; },
   line(s) { return [TgMv.label(s.ck), ...s.loras.map(l => TgMv.label(l.mv) + ' ' + fmtW(l.weight))].join(' · '); },
 };
-function tagsAdd(list, tags, atStart) { const have = new Set(list.map(x => tagKey(x.t))); const add = copyTags(tags).filter(x => !have.has(tagKey(x.t))); atStart ? list.unshift(...add) : list.push(...add); return add.map(x => tagKey(x.t)); }
+function tagsAdd(list, tags, atStart) { const have = new Set(list.map(x => tagKey(x.t))); const add = copyTags(tags).filter(x => !have.has(tagKey(x.t))); atStart ? list.unshift(...add) : Secs.add(list, add, null); return add.map(x => tagKey(x.t)); }
 function tagsDrop(list, keys) { const k = new Set(keys || []); for (let i = list.length - 1; i >= 0; i--) if (k.has(tagKey(list[i].t))) list.splice(i, 1); }
 function applyStyle(f, s) {
   f.use = f.use || {};
@@ -3200,7 +3347,7 @@ async function newStyleSheet(from) {
   if (!from && !f.ck) return toast('Pick a model in Generate first', 'err');
   const name = h('input', { type: 'text', placeholder: 'e.g. Soft watercolour', value: '' });
   const pick = new Set(); const chips = h('div', { class: 'row wrap' });
-  const src = from ? splitTags(from.recipe?.tags?.join(',') || '').map(t => ({ t })) : f.pos.filter(x => !x.off);
+  const src = from ? splitTags(from.recipe?.tags?.join(',') || '').map(t => ({ t })) : Form.on(f.pos).map(t => ({ t }));
   const drawChips = () => chips.replaceChildren(...src.map(x => h('button', { class: 'chip' + (pick.has(x.t) ? ' on' : ''), onclick: () => { pick.has(x.t) ? pick.delete(x.t) : pick.add(x.t); drawChips(); } }, x.t)));
   drawChips();
   let m;
@@ -3235,16 +3382,16 @@ function styleSheet(s) {
           { icon: 'copy', label: 'Duplicate', onClick: async () => { const c = { ...structuredClone(s), id: uid('st_'), name: s.name + ' copy', created: Date.now(), used: 0 }; await Data.put('styles', c); App.redraw('lib'); m.close(); styleSheet(c); } },
           { icon: 'trash', label: 'Delete the style', danger: true, onClick: async () => { if (!await Modal.confirm(`Delete the style "${s.name}"? Pictures made with it stay.`, { okLabel: 'Delete', danger: true })) return; const bl = s.pics; await Data.remove('styles', s.id); Blobs.gc(bl); App.redraw('lib'); m.close(); } }]))),
       h('div', { class: 'label' }, 'Examples'),
-      h('div', { class: 'ggrid' }, ...s.pics.map((b, i) => { const img = h('img', { alt: '' }); setImgSrc(img, b, 'thumb');
+      Grid.make('gal', [...s.pics.map((b, i) => { const img = h('img', { alt: '' }); setImgSrc(img, b, 'thumb');
         return h('div', { class: 'pic' }, img, h('button', { class: 'pic-x', 'aria-label': 'Remove example', onclick: async () => { s.pics.splice(i, 1); await save(); Blobs.gc([b]); draw(); } }, icon('x', { cls: 'sm' }))); }),
-        h('button', { class: 'pic pic-add', 'aria-label': 'Add an example picture', onclick: () => pickPicture('Example picture', async p => { if (!s.pics.includes(p.blobId)) s.pics.push(p.blobId); await save(); draw(); }) }, icon('plus'))),
+        h('button', { class: 'pic pic-add', 'aria-label': 'Add an example picture', onclick: () => pickPicture('Example picture', async p => { if (!s.pics.includes(p.blobId)) s.pics.push(p.blobId); await save(); draw(); }) }, icon('plus'))]),
       h('div', { class: 'label' }, 'Model and LoRAs'),
       mvLine(s.ck, null, 'checkpoint'), ...s.loras.map(l => h('button', { class: 'mv-btn', onclick: () => loraSheet(l.mv.uuid) }, mvLine(l.mv, l.weight, 'lora'))), ...s.embeddings.map(l => mvLine(l.mv, l.weight, 'embedding')),
       h('div', { class: 'pchips' }, [set.width && set.height ? set.width + '×' + set.height : '', set.steps ? set.steps + ' steps' : '', set.cfg ? 'CFG ' + set.cfg : '', set.sampler || '', set.clip_skip ? 'clip ' + set.clip_skip : ''].filter(Boolean).map(t => h('span', { class: 'pchip' }, t))),
-      h('div', { class: 'label' }, 'Style tags (added to the prompt with the style)'), tagEditor(s.pos, save, { placeholder: 'e.g. flat color, thick outlines… comma adds' }),
-      h('div', { class: 'label' }, 'Style negative tags'), tagEditor(s.neg, save, { placeholder: 'Negative tags for this style…' }),
+      h('div', { class: 'label' }, 'Style tags (added to the prompt with the style)'), tagEditor(s.pos, save, { placeholder: 'e.g. flat color, thick outlines… comma adds', sections: false }),
+      h('div', { class: 'label' }, 'Style negative tags'), tagEditor(s.neg, save, { placeholder: 'Negative tags for this style…', sections: false }),
       h('div', { class: 'label' }, 'Notes'), noteBox(s, save),
-      made.length ? h('div', null, h('div', { class: 'label' }, 'Made with this style (' + made.length + ')'), h('div', { class: 'ggrid' }, made.slice(0, 30).map(p => h('button', { class: 'pic', onclick: () => openViewer(p.id, exIds) }, picImg(p))))) : null]));
+      made.length ? h('div', null, Grid.label('Made with this style (' + made.length + ')'), Grid.make('gal', made.slice(0, 30).map(p => h('button', { class: 'pic', onclick: () => openViewer(p.id, exIds) }, picImg(p))))) : null]));
   };
   m = Modal.open({ title: s.name, wide: true, body }); draw();
 }
@@ -3278,7 +3425,7 @@ function loraSheet(uuid) {
       ...present([mvLine(mv, null, 'lora'),
       h('div', { class: 'row wrap' },
         h('button', { class: 'primary', onclick: () => { const w = r.lo != null && r.hi != null ? Math.round((r.lo + r.hi) * 50) / 100 : 1; if (inForm) inForm.weight = w; else { const sp = Form.spec(); if (f.loras.length + f.embeddings.length >= sp.addons) return toast(`Tungsten takes up to ${sp.addons} LoRAs + embeddings with this model`, 'err'); f.loras.push({ mv: TgMv.slim(mv), weight: w }); } Form.save(); App.redraw('gen'); m.close(); App.show('gen'); toast(TgMv.label(mv) + ' at ' + fmtW(w) + ' in Generate'); } }, icon('zap', { cls: 'sm' }), inForm ? 'Set its weight in Generate' : 'Use in Generate'),
-        o.uses.length ? h('button', { onclick: () => { SETTINGS.galQ = 'lora:"' + (o.name || '').replace(/"/g, '') + '"'; SETTINGS.galTakes = true; saveSettings(); m.close(); App.redraw('gal'); App.show('gal'); } }, icon('gallery', { cls: 'sm' }), 'In the Gallery') : null),
+        o.uses.length ? h('button', { onclick: () => { SETTINGS.galQ = 'lora:"' + (o.name || '').replace(/"/g, '') + '"'; saveSettings(); m.close(); App.redraw('gal'); App.show('gal'); } }, icon('gallery', { cls: 'sm' }), 'In the Gallery') : null),
       trig.length ? h('div', null, h('div', { class: 'label' }, 'Trigger words (tap to copy)'), h('div', { class: 'row wrap' }, trig.map(t => h('button', { class: 'chip', onclick: () => copyText(t, 'Copied') }, t)))) : null,
       h('div', null, h('div', { class: 'label' }, 'Rating'), stars(r.rating || 0, v => { r.rating = v; save(); draw(); })),
       h('div', null, h('div', { class: 'label' }, 'Inpainting'), seg([['', 'Not tried'], ['good', 'Good'], ['bad', 'Bad']], r.inpaint || '', v => { r.inpaint = v; save(); })),
@@ -3286,9 +3433,9 @@ function loraSheet(uuid) {
         r.lo == null ? h('button', { class: 'small', onclick: () => { r.lo = 0.6; r.hi = 1; save(); draw(); } }, icon('plus', { cls: 'sm' }), 'Note a good range')
           : h('div', { class: 'lrange' }, h('span', { class: 'dim' }, 'from'), weightStep(() => r.lo, v => { r.lo = v; save(); }), ib('x', 'Clear the range', () => { r.lo = r.hi = null; save(); draw(); }), h('span', { class: 'dim' }, 'to'), weightStep(() => r.hi, v => { r.hi = v; save(); }))),
       h('div', null, h('div', { class: 'label' }, 'Notes'), noteBox(r, save)),
-      h('div', { class: 'label' }, o.uses.length ? `Pictures with it (${o.uses.length})` : 'No pictures with it yet'),
+      o.uses.length ? Grid.label(`Pictures with it (${o.uses.length})`) : h('div', { class: 'label' }, 'No pictures with it yet'),
       ws.length > 1 ? h('div', { class: 'row wrap' }, h('button', { class: 'chip' + (wsel == null ? ' on' : ''), onclick: () => { wsel = null; draw(); } }, 'All weights'), ...ws.map(w => h('button', { class: 'chip' + (wsel === w ? ' on' : ''), onclick: () => { wsel = w; draw(); } }, w))) : null,
-      uses.length ? h('div', { class: 'ggrid' }, uses.slice(0, 60).map(u => h('button', { class: 'pic', onclick: () => openViewer(u.p.id, ids) }, picImg(u.p), h('span', { class: 'bdg' }, fmtW(u.w) + (u.p.take ? ' · take' : u.p.recipe?.src?.masked || u.p.recipe?.inpaint ? ' · inpaint' : ''))))) : null,
+      uses.length ? Grid.make('gal', uses.slice(0, 60).map(u => h('button', { class: 'pic', onclick: () => openViewer(u.p.id, ids) }, picImg(u.p), h('span', { class: 'bdg' }, fmtW(u.w) + (u.p.recipe?.src?.masked || u.p.recipe?.inpaint ? ' · inpaint' : ''))))) : null,
       r.manual || Data.loras.has(uuid) ? h('button', { class: 'small ghost', style: { color: 'var(--red)' }, onclick: async () => { if (!await Modal.confirm('Delete your notes on this LoRA? Its pictures stay.', { okLabel: 'Delete notes', danger: true })) return; await Data.remove('loras', uuid); App.redraw('lib'); App.redraw('gen', true); m.close(); } }, icon('trash', { cls: 'sm' }), 'Delete my notes') : null]));
     if (!k.full && TgApi.linked() && !draw._asked) { draw._asked = 1; TgMv.details(mv).then(() => { if (body.isConnected) draw(); }).catch(() => { }); }
   };
@@ -3328,15 +3475,15 @@ function charSheet(c) {
           { icon: 'trash', label: 'Delete the character', danger: true, onClick: async () => { if (!await Modal.confirm(`Delete ${c.name}? Pictures stay.`, { okLabel: 'Delete', danger: true })) return; const bl = c.refs.map(x => x.blobId); await Data.remove('chars', c.id); Blobs.gc(bl); App.redraw('lib'); m.close(); } }]))),
       h('div', null, h('div', { class: 'label', style: { marginTop: 0 } }, 'Name'), name),
       h('div', { class: 'label' }, 'Reference pictures'),
-      h('div', { class: 'ggrid' }, ...c.refs.map((x, i) => { const img = h('img', { alt: '' }); setImgSrc(img, x.blobId, 'thumb');
+      Grid.make('gal', [...c.refs.map((x, i) => { const img = h('img', { alt: '' }); setImgSrc(img, x.blobId, 'thumb');
         return h('div', { class: 'pic', onclick: () => { if (x.picId && Data.pics.has(x.picId)) openViewer(x.picId, c.refs.map(y => y.picId).filter(id => id && Data.pics.has(id))); } }, img,
           h('button', { class: 'pic-x', 'aria-label': 'Remove reference', onclick: async e => { e.stopPropagation(); c.refs.splice(i, 1); await save(); Blobs.gc([x.blobId]); draw(); } }, icon('x', { cls: 'sm' }))); }),
-        h('button', { class: 'pic pic-add', 'aria-label': 'Add a reference picture', onclick: () => pickPicture('Reference picture', async p => { if (!c.refs.some(x => x.blobId === p.blobId)) c.refs.push({ blobId: p.blobId, picId: p.id }); await save(); draw(); }) }, icon('plus'))),
-      h('div', { class: 'label' }, 'Look (always in the prompt: hair, eyes, body…)'), tagEditor(c.look, save, { placeholder: 'e.g. 1girl, short silver hair, green eyes… comma adds' }),
+        h('button', { class: 'pic pic-add', 'aria-label': 'Add a reference picture', onclick: () => pickPicture('Reference picture', async p => { if (!c.refs.some(x => x.blobId === p.blobId)) c.refs.push({ blobId: p.blobId, picId: p.id }); await save(); draw(); }) }, icon('plus'))]),
+      h('div', { class: 'label' }, 'Look (always in the prompt: hair, eyes, body…)'), tagEditor(c.look, save, { placeholder: 'e.g. 1girl, short silver hair, green eyes… comma adds', sections: false }),
       h('div', { class: 'label' }, 'Outfits'),
       ...c.outfits.map((o, i) => { const nm = h('input', { type: 'text', value: o.name, 'aria-label': 'Outfit name', onchange: () => { o.name = nm.value.trim() || 'Outfit'; save(); } });
         return h('div', { class: 'card stack' }, h('div', { class: 'row' }, nm, c.outfits.length > 1 ? ib('trash', 'Delete outfit', async () => { if (o.tags.length && !await Modal.confirm(`Delete the outfit "${o.name}"?`, { okLabel: 'Delete', danger: true })) return; c.outfits.splice(i, 1); await save(); draw(); }) : null),
-          tagEditor(o.tags, save, { placeholder: 'e.g. red coat, black boots… comma adds' })); }),
+          tagEditor(o.tags, save, { placeholder: 'e.g. red coat, black boots… comma adds', sections: false })); }),
       h('button', { class: 'small', onclick: async () => { c.outfits.push({ id: uid('of_'), name: 'Outfit ' + (c.outfits.length + 1), tags: [] }); await save(); draw(); } }, icon('plus', { cls: 'sm' }), 'Add an outfit'),
       h('div', { class: 'label' }, 'Style'),
       h('select', { 'aria-label': 'Style', onchange: e => { c.style = e.target.value || null; save(); } }, [h('option', { value: '' }, 'None (keep what Generate has)'), ...Styles.all().map(s => h('option', { value: s.id, selected: s.id === c.style }, s.name))]),
@@ -3344,7 +3491,7 @@ function charSheet(c) {
       ...c.loras.map((l, i) => h('div', { class: 'mv-row' }, h('button', { class: 'mv-btn', onclick: () => loraSheet(l.mv.uuid) }, mvLine(l.mv, null, 'lora')), h('div', { class: 'acts' }, weightStep(() => l.weight, v => { l.weight = v; save(); }), h('span', { class: 'spacer' }), ib('x', 'Remove', async () => { c.loras.splice(i, 1); await save(); draw(); })))),
       h('button', { class: 'small', onclick: async () => { const mv = await tgPickModel('lora', st?.ck?.model_base || Form.get().ck?.model_base); if (!mv) return; if (!c.loras.some(x => x.mv.uuid === mv.uuid)) c.loras.push({ mv: TgMv.slim(mv), weight: 1 }); await save(); draw(); } }, icon('plus', { cls: 'sm' }), 'Add a LoRA'),
       h('div', { class: 'label' }, 'Notes'), noteBox(c, save),
-      made.length ? h('div', null, h('div', { class: 'label' }, 'Pictures of ' + c.name + ' (' + made.length + ')'), h('div', { class: 'ggrid' }, made.slice(0, 30).map(p => h('button', { class: 'pic', onclick: () => openViewer(p.id, ids) }, picImg(p))))) : null]));
+      made.length ? h('div', null, Grid.label('Pictures of ' + c.name + ' (' + made.length + ')'), Grid.make('gal', made.slice(0, 30).map(p => h('button', { class: 'pic', onclick: () => openViewer(p.id, ids) }, picImg(p))))) : null]));
   };
   m = Modal.open({ title: c.name, wide: true, body }); draw();
 }
@@ -3441,7 +3588,7 @@ function cmpTile(i, ids, big) {
 function compareSheet(preset = {}) {
   const f = Form.get(), sp = Form.spec();
   if (!f.ck) return toast('Pick a model first', 'err');
-  if (!Form.on(f.pos).length) return toast('Add some tags to the prompt first', 'err');
+  if (f.posOff || !Form.on(f.pos).length) return toast(f.posOff ? 'The prompt is switched off: tap the eye next to Prompt' : 'Add some tags to the prompt first', 'err');
   const P = SETTINGS.cmp = { axis: 'w', same: true, ...(SETTINGS.cmp || {}) };
   const st = { axis: preset.axis || (f.loras.length || P.axis !== 'w' ? P.axis : 'lora'), lora: f.loras[0]?.mv.uuid || null, vals: null, mvs: [], ids: [], without: true };
   let m; const body = h('div', { class: 'stack' }), info = h('div', { class: 'hint' });
@@ -3536,8 +3683,8 @@ const tgPicCache = new Map(); let tgPicBusy = 0; const tgPicQueue = [];
 function tgPicNext() { while (tgPicBusy < 4 && tgPicQueue.length) { const [url, ok, no] = tgPicQueue.shift(); tgPicBusy++; TgApi.blob(url).then(b => ok(URL.createObjectURL(b)), no).finally(() => { tgPicBusy--; tgPicNext(); }); } }
 function tgPicVia(url) { let p = tgPicCache.get(url); if (!p) { p = new Promise((ok, no) => { tgPicQueue.push([url, ok, no]); tgPicNext(); }); tgPicCache.set(url, p); p.catch(() => tgPicCache.delete(url)); } return p; }
 function tgImg(im) {
+  const have = Pics.byTg().get(im.uuid); if (have?.blobId) return picImg(have);
   const img = h('img', { alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' });
-  const have = Pics.byTg().get(im.uuid); if (have?.blobId) { setImgSrc(img, have.blobId, 'thumb'); return img; }
   const url = tgUrl(im, false); if (url) tgPicVia(url).then(u => { img.src = u; }, () => { img.alt = '×'; });
   return img;
 }
@@ -3562,6 +3709,11 @@ function tgBrowseSheet() {
   if (!TgApi.linked()) return relaySheet();
   let m, tab = SETTINGS.tgbTab === 'lib' ? 'lib' : 'ws', sel = new Set(), picking = false;
   const body = h('div', { class: 'stack' }), foot = h('div', { class: 'row grow', style: { gap: '8px', flexWrap: 'wrap' } });
+  const bring = (btn, list) => busy(btn, 'Bringing…', async () => {
+    let n = 0, bad = 0; const have = Pics.byTg(), todo = [...list].reverse().filter(im => !have.has(im.uuid));
+    for (const im of todo) { if (btn.isConnected) btn.textContent = `Bringing ${n + bad + 1} of ${todo.length}…`; try { await tgArchive(im, { project: Projects.cur()?.id }); n++; } catch (er) { bad++; } }
+    sel.clear(); App.redraw('gal'); App.redraw('lib', true); draw(); toast(`${plural(n, 'picture')} in ${Projects.cur()?.name || 'Studio'}` + (bad ? `, ${bad} failed` : ''), bad ? 'err' : 'ok');
+  });
   const draw = TgBrowse.draw = () => {
     if (!m?.el.isConnected && m) return;
     const st = TgBrowse.st[tab], have = Pics.byTg(), items = st.items || [];
@@ -3572,10 +3724,10 @@ function tgBrowseSheet() {
       h('div', { class: 'hint', style: { marginTop: 0 } }, tab === 'ws' ? 'Tungsten deletes Workspace pictures after 14 days unless they are saved to its Library.' + (soon ? ` ${plural(soon, 'picture')} not in Studio go within 3 days.` : '') : 'Pictures saved to Tungsten\'s Library stay there.'),
       tab === 'lib' && st.tags?.length ? h('div', { class: 'row wrap' }, [['', 'All'], ...st.tags.map(t => [t, t]), ['-', 'Untagged']].map(([k, l]) => h('button', { class: 'chip' + ((st.tag || '') === k ? ' on' : ''), onclick: () => { st.tag = k; st.items = null; sel.clear(); TgBrowse.load(st); draw(); } }, l))) : null,
       h('div', { class: 'row' }, h('span', { class: 'dim grow', style: { fontSize: '12px' } }, st._busy && !items.length ? 'Loading…' : st.err ? st.err : `${plural(items.length, 'picture')}${st.next ? '+' : ''} · ${notIn.length} not in Studio`),
-        notIn.length ? h('button', { class: 'small ghost', onclick: () => { const all = notIn.every(im => sel.has(im.uuid)); for (const im of notIn) all ? sel.delete(im.uuid) : sel.add(im.uuid); draw(); } }, notIn.every(im => sel.has(im.uuid)) ? 'Unselect' : 'Select all not in Studio') : null,
+        picking && notIn.length ? h('button', { class: 'small ghost', onclick: () => { const all = notIn.every(im => sel.has(im.uuid)); for (const im of notIn) all ? sel.delete(im.uuid) : sel.add(im.uuid); draw(); } }, notIn.every(im => sel.has(im.uuid)) ? 'Unselect' : 'All new') : null,
         h('button', { class: 'small ghost', onclick: () => { picking = !picking; if (!picking) sel.clear(); draw(); } }, picking ? 'Done' : 'Select'),
-        ib('retry', 'Reload', () => { st.items = null; sel.clear(); TgBrowse.load(st); draw(); })),
-      h('div', { class: 'ggrid' }, items.map(im => {
+        ib('retry', 'Reload', () => { st.items = null; sel.clear(); TgBrowse.load(st); draw(); }), Grid.button('gal')),
+      Grid.make('gal', items.map(im => {
         const p = have.get(im.uuid), left = tab === 'ws' && !im.saved ? tgDaysLeft(tgCreated(im), false) : null, on = sel.has(im.uuid);
         return h('button', { class: 'pic' + (on ? ' sel' : ''), onclick: () => { if (p && !sel.size && !picking) return openViewer(p.id, items.map(x => have.get(x.uuid)?.id).filter(Boolean)); on ? sel.delete(im.uuid) : sel.add(im.uuid); draw(); } }, tgImg(im),
           sel.size || on || picking ? h('span', { class: 'ck' }, on ? icon('check', { cls: 'sm' }) : null) : null,
@@ -3584,10 +3736,7 @@ function tgBrowseSheet() {
       st.next ? h('button', { onclick: () => TgBrowse.load(st, true), disabled: st._busy }, st._busy ? 'Loading…' : 'Load more') : null]));
     const picked = items.filter(im => sel.has(im.uuid));
     foot.replaceChildren(...(picked.length ? [
-      h('button', { class: 'primary grow', onclick: e => busy(e.currentTarget, 'Bringing…', async () => {
-        let n = 0, bad = 0; for (const im of picked) { try { if (!have.has(im.uuid)) { await tgArchive(im, { project: Projects.cur()?.id }); n++; } } catch (er) { bad++; } }
-        sel.clear(); App.redraw('gal'); App.redraw('lib', true); draw(); toast(`${plural(n, 'picture')} in ${Projects.cur()?.name || 'Studio'}` + (bad ? `, ${bad} failed` : ''), bad ? 'err' : 'ok');
-      }) }, icon('download', { cls: 'sm' }), `Bring ${picked.length} into Studio`),
+      h('button', { class: 'primary grow', onclick: e => bring(e.currentTarget, picked) }, icon('download', { cls: 'sm' }), `Bring ${picked.length} into Studio`),
       ib('more', 'More', () => Modal.menu(plural(picked.length, 'picture'), [
         tab === 'ws' ? { icon: 'bookmark', label: 'Save to Tungsten\'s Library', onClick: async () => { const tags = []; try { for (const im of picked) { await TgApi.post('/generated_images/' + im.uuid + '/save', { tags }); im.saved = true; const p = have.get(im.uuid); if (p?.tg) { p.tg.saved = true; await Data.put('pics', p); } } toast('Saved to Tungsten\'s Library', 'ok'); } catch (er) { toast(er.message, 'err'); } sel.clear(); draw(); } } : null,
         { icon: 'trash', label: 'Delete on Tungsten', danger: true, onClick: async () => {
@@ -3595,9 +3744,9 @@ function tgBrowseSheet() {
           if (!await Modal.confirm({ title: 'Delete on Tungsten?', body: `${plural(picked.length, 'picture')} go from Tungsten for good.` + (kept < picked.length ? ` ${picked.length - kept} of them are not in Studio either.` : ' Studio keeps its copies.'), okLabel: 'Delete', danger: true })) return;
           let bad = 0; for (const im of picked) { try { await TgApi.del('/generated_images/' + im.uuid); } catch (er) { if (er.status !== 404) { bad++; continue; } } const p = have.get(im.uuid); if (p?.tg) { p.tg.deleted = true; await Data.put('pics', p); } }
           const gone = new Set(picked.map(im => im.uuid)); TgBrowse.st[tab].items = items.filter(im => !gone.has(im.uuid)); sel.clear(); draw(); toast(bad ? bad + ' could not be deleted' : 'Deleted on Tungsten', bad ? 'err' : 'ok');
-        } }])), h('button', { onclick: () => { sel.clear(); picking = false; draw(); } }, 'Cancel')] : [h('span', { class: 'dim grow', style: { fontSize: '12px' } }, 'Tap pictures to pick them (Select for ones already in Studio)'), h('button', { onclick: () => m.close() }, 'Close')]));
+        } }])), h('button', { onclick: () => { sel.clear(); picking = false; draw(); } }, 'Cancel')] : [notIn.length ? h('button', { class: 'primary grow', onclick: e => bring(e.currentTarget, notIn) }, icon('download', { cls: 'sm' }), `Bring in all ${notIn.length} new`) : h('span', { class: 'dim grow', style: { fontSize: '12px' } }, items.length ? 'Everything here is in Studio' : ''), h('button', { onclick: () => m.close() }, 'Close')]));
   };
-  m = Modal.open({ title: 'On Tungsten', wide: true, body, foot, onClose: () => { TgBrowse.draw = null; } });
+  m = Modal.open({ title: 'From Tungsten', wide: true, body, foot, onClose: () => { TgBrowse.draw = null; } });
   const st = TgBrowse.st[tab]; if (!st.items || Date.now() - (st._at || 0) > 60000) { st._at = Date.now(); TgBrowse.load(st); } draw();
 }
 
@@ -3920,7 +4069,7 @@ const PoserScreen = {
       const c = mkCanvas(w, hh); c.getContext('2d').drawImage(R.domElement, 0, 0);
       R.setClearColor(0x1b1b1c, 1); grid.visible = true; R.setPixelRatio(pr); R.setSize(keep.x, keep.y); sel = was; highlight(); placeCam();
       const blob = await canvasBlob(c);
-      if (!Paint.doc) Paint.newDoc(w, hh, null, 'Canvas');
+      await Paint.load(); if (!Paint.doc) Paint.newDoc(w, hh, null, 'Canvas');
       await Paint.addBlob(blob, 'Pose ' + (s.bodyName || 'figure'));
       PoserUI.close(); toast('Figure placed on a new layer: lower its opacity in Layers to paint over it');
     };
@@ -4098,7 +4247,7 @@ const App = {
   tabs() {
     const busy = typeof Gen !== 'undefined' ? Gen.busy() : 0;
     $('#tabs').replaceChildren(...TABS.map(([t, label, ic]) => h('button', { class: 'tab' + (this.tab === t ? ' on' : ''), 'aria-current': this.tab === t ? 'page' : null, onclick: () => { if (this.tab === t) { const p = this.panes[t]; p.scroll.scrollTo({ top: 0, behavior: 'smooth' }); } else this.show(t); } },
-      h('span', { class: 'tic' }, icon(ic), (t === 'gen' && busy) || (t === 'edit' && typeof Paint !== 'undefined' && editRunning().length) ? h('span', { class: 'tdot' }) : null), label)));
+      h('span', { class: 'tic' }, icon(ic), (t === 'gen' && busy) ? h('span', { class: 'tdot' }) : null), label)));
   },
   top() {
     const pr = Projects.cur(), st = TabLink.state();
@@ -4158,7 +4307,8 @@ async function boot() {
   try { localStorage.removeItem('studioNext'); } catch (e) { }
   $('#app').replaceChildren(h('div', { class: 'empty' }, 'Loading Studio…'));
   try {
-    await DB.open(); await loadSettings(); await Data.load(); await Projects.ensure();
+    await DB.open(); await loadSettings(); await Data.load(); await Projects.ensure(); delete SETTINGS.galTakes; delete SETTINGS.inp;
+    { const old = [...Data.runs.values()].filter(r => r.edit); const ids = old.map(r => r.edit.maskId); for (const r of old) { delete r.edit; delete r.take; Data.put('runs', r); } if (ids.length) Blobs.gc(ids.filter(Boolean)); }
     try { navigator.storage?.persist?.(); } catch (e) { }
     App.init();
     if (Gen.pending().length) Gen.poll();
