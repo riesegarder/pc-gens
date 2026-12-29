@@ -354,7 +354,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v1.1.0: Prompt sections, editor tabs, up to 4 generations at once, gallery views">
+<meta name="publish-note" content="v1.1.1: Tag box no longer scrolls the page on a PC">
 </head>
 <body>
 <div id="app"></div>
@@ -362,7 +362,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.1.1';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1177,6 +1177,15 @@ function lev(a, b) {
 }
 const fmtCount = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(n);
 
+const Kb = {
+  touch: false, full: 0, w: 0,
+  height() { return Math.min(innerHeight, visualViewport ? visualViewport.height * visualViewport.scale : Infinity); },
+  top() { return this.full - this.height() > 120 ? this.height() : this.full * 0.55; },
+  seen() { const hh = this.height(); if (innerWidth !== this.w) { this.w = innerWidth; this.full = hh; } else if (hh > this.full) this.full = hh; },
+  wait(fn) { const f = () => setTimeout(fn, 30), ts = [window, visualViewport].filter(Boolean); for (const t of ts) t.addEventListener('resize', f); setTimeout(() => { for (const t of ts) t.removeEventListener('resize', f); }, 1200); },
+  init() { this.seen(); addEventListener('resize', () => this.seen()); addEventListener('pointerdown', e => { this.touch = e.pointerType === 'touch'; }, true); addEventListener('keydown', e => { if (e.key === 'Tab') this.touch = false; }, true); },
+};
+Kb.init();
 const TagUI = new WeakMap();
 function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', mark, extra, sections = true } = {}) {
   const wrap = h('div', { class: 'stack' }), lines = h('div', { class: 'tags' }), sugs = h('div', { class: 'sugs' }), bar = h('div'), foot = h('div', { class: 'row wrap' });
@@ -1298,9 +1307,13 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
   };
   const still = fn => { const sc = inp.closest('.pscroll, .sheet-body'), top = sc ? sc.scrollTop : 0; fn(); if (document.activeElement !== inp) inp.focus({ preventScroll: true }); if (sc) sc.scrollTop = top; };
   const pick = t => still(() => { add([t]); inp.value = ''; suggest(); });
-  const keep = () => { const sc = inp.closest('.pscroll'); if (!sc || document.activeElement !== inp) return; const d = inp.getBoundingClientRect().top - (sc.getBoundingClientRect().top + 64); if (Math.abs(d) > 24) sc.scrollTop += d; };
+  const keep = () => {
+    const sc = inp.closest('.pscroll'); if (!sc || document.activeElement !== inp || !Kb.touch) return;
+    const b = inp.getBoundingClientRect(), p = sc.getBoundingClientRect(), d = Math.min(b.bottom + 190 - Math.min(p.bottom, Kb.top()), b.top - p.top - 8);
+    if (d > 0) sc.scrollTop += d;
+  };
   const go = debounce(suggest, 70);
-  inp.addEventListener('focus', () => { setTimeout(keep, 350); TagDB.ensure()?.then(() => { if (document.activeElement === inp && inp.value) suggest(); }); });
+  inp.addEventListener('focus', () => { if (Kb.touch) { setTimeout(keep, 350); Kb.wait(keep); } TagDB.ensure()?.then(() => { if (document.activeElement === inp && inp.value) suggest(); }); });
   const typed = e => { if (e && e.isComposing) { go(); return; } if (/^\s/.test(inp.value)) inp.value = inp.value.replace(/^\s+/, ''); if (/[,\n]/.test(inp.value)) still(() => { cut(); suggest(); }); else go(); };
   inp.addEventListener('input', typed); inp.addEventListener('compositionend', () => setTimeout(typed, 0));
   inp.addEventListener('keydown', e => {
