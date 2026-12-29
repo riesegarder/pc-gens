@@ -260,10 +260,12 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 .src-th .src-mask { position: absolute; inset: 0; background: none; opacity: .55; pointer-events: none; }
 
 .run { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
-.run-h { width: 100%; border: none; background: transparent; border-radius: 0; min-height: 50px; padding: 6px 12px; justify-content: flex-start; gap: 8px; text-align: left; }
+.run-h { width: 100%; border: none; background: transparent; border-radius: 0; min-height: 50px; padding: 8px 12px; justify-content: flex-start; gap: 8px; text-align: left; }
 .run-h .ti { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
 .run-h .ti b { font-size: 12.5px; color: var(--fg2); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .run-h .ti span { font-size: 11px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-h .ti .rchips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.run-h .ti .rchips span { font-size: 11px; line-height: 1.3; color: var(--fg); background: var(--bg3); border: 1px solid var(--border); border-radius: 7px; padding: 1px 7px; font-variant-numeric: tabular-nums; }
 .run-b { padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px; }
 .pics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .pic { position: relative; padding: 0; border: 0; border-radius: 10px; overflow: hidden; aspect-ratio: 3 / 4; background: var(--bg4); min-height: 0; display: block; width: 100%; }
@@ -312,7 +314,7 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v1.0.2: Noise also masks, noise a whole mask, no scroll jump when adding tags">
+<meta name="publish-note" content="v1.0.3: Strength, steps and CFG chips on each run">
 </head>
 <body>
 <div id="app"></div>
@@ -320,7 +322,7 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.0.3';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -843,7 +845,7 @@ const Gen = {
   },
   async fix(kind, p) {
     const res = await TgApi.post('/generations', { type: kind === 'face' ? 'face_detailer' : 'upscale', data: { generated_image_uuid: p.tg.uuid } }, { fp: true, ms: 60000 });
-    return this.add(res, { kind, label: (kind === 'face' ? 'Enhance face · ' : 'Upscale · ') + trunc(p.name, 60), sub: recipeLine(p.recipe), recipe: { ...(p.recipe || {}), fixOf: p.id } });
+    return this.add(res, { kind, label: (kind === 'face' ? 'Enhance face · ' : 'Upscale · ') + trunc(p.name, 60), sub: [p.recipe?.model?.name, ...(p.recipe?.loras || []).map(l => l.name + ' ' + l.weight)].filter(Boolean).join(' · '), recipe: { ...(p.recipe || {}), fixOf: p.id } });
   },
   async place() {
     if (this._placing) return; this._placing = true; let again = false;
@@ -980,7 +982,7 @@ async function generate(f = Form.get(), run = {}) {
   }
   const ed = f.src?.edit, toEdit = sp.img2img && ed && f.src.maskId && Paint.doc?.key === ed.doc && Paint.doc.w === ed.dw && Paint.doc.h === ed.dh;
   const res = await TgApi.post('/generations', { type, data }, { fp: true, ms: 60000 });
-  return Gen.add(res, { ...(toEdit ? { edit: { doc: ed.doc, rect: { x: 0, y: 0, w: ed.dw, h: ed.dh }, dw: ed.dw, dh: ed.dh, maskId: f.src.maskId } } : {}), kind: 'gen', label: trunc(fin.posTags.slice(0, 8).join(', '), 90), sub: [TgMv.label(f.ck), ...f.loras.map(l => TgMv.label(l.mv) + ' ' + fmtW(l.weight))].join(' · '), recipe: extra, ...run });
+  return Gen.add(res, { ...(toEdit ? { edit: { doc: ed.doc, rect: { x: 0, y: 0, w: ed.dw, h: ed.dh }, dw: ed.dw, dh: ed.dh, maskId: f.src.maskId } } : {}), kind: 'gen', set: { steps: data.steps, cfg: data.cfg }, label: trunc(fin.posTags.slice(0, 8).join(', '), 90), sub: [TgMv.label(f.ck), ...f.loras.map(l => TgMv.label(l.mv) + ' ' + fmtW(l.weight))].join(' · '), recipe: extra, ...run });
 }
 
 const TAGDB_URL = 'https://raw.githubusercontent.com/DominikDoom/a1111-sd-webui-tagcomplete/main/tags/danbooru.csv';
@@ -1306,6 +1308,12 @@ async function recipeSource(p) {
   const bm = await blobBitmap((await Blobs.get(blobId)).blob);
   return { blobId, maskId, w: bm.width, h: bm.height, denoise: i2i.denoise ?? 0.8, name: 'Source of ' + trunc(p.name || 'picture', 40) };
 }
+function runChips(r, p) {
+  const fix = r.kind === 'upscale' || r.kind === 'face', d = { ...(r.recipe || {}), ...(r.set || {}), ...(p?.recipe || {}) };
+  const st = fix ? null : d.denoise ?? d.inpaint?.denoise ?? d.src?.denoise ?? d.i2i?.denoise, masked = d.inpaint || d.src?.masked || d.i2i?.mask;
+  const out = [st != null ? (masked ? 'Inpaint ' : 'Img2img ') + fmtW(st) : '', d.steps != null ? d.steps + ' steps' : '', d.cfg != null ? 'CFG ' + d.cfg : ''].filter(Boolean);
+  return out.length ? h('span', { class: 'rchips' }, out.map(x => h('span', null, x))) : null;
+}
 function runCard(r) {
   const closed = (SETTINGS.runClosed || []).includes(r.id);
   const toggle = () => { const s = new Set(SETTINGS.runClosed || []); closed ? s.delete(r.id) : s.add(r.id); SETTINGS.runClosed = [...s].slice(-300); saveSettings(); App.redraw('gen', true); };
@@ -1320,7 +1328,7 @@ function runCard(r) {
   };
   return h('div', { class: 'run' },
     h('button', { class: 'run-h', 'aria-expanded': String(!closed), onclick: toggle }, h('span', { class: 'chev dim' }, icon(closed ? 'right' : 'down', { cls: 'sm' })),
-      h('span', { class: 'ti' }, h('b', null, r.label || 'Generation'), h('span', null, [fmtAgo(r.at), status, r.sub].filter(Boolean).join(' · '))),
+      h('span', { class: 'ti' }, h('b', null, r.label || 'Generation'), h('span', null, [fmtAgo(r.at), status, r.sub].filter(Boolean).join(' · ')), runChips(r, pics[0])),
       closed && pics.length ? h('span', { class: 'row', style: { gap: '3px', flex: 'none' } }, pics.slice(0, 3).map(p => { const im = picImg(p); im.style.cssText = 'width:34px;height:34px;border-radius:6px;object-fit:cover'; return im; })) : null),
     closed ? null : h('div', { class: 'run-b' }, h('div', { class: 'pics' }, r.images.map(tile)),
       h('div', { class: 'acts' },
@@ -2784,7 +2792,7 @@ async function inpaintGo() {
   const maskId = uid('em_'); await Blobs.put(maskId, keepB, null);
   const res = await TgApi.post('/generations', { type, data }, { fp: true, ms: 60000 });
   extra.inpaint = { denoise: data.img2img.denoise, fill: o.fill, area: pl.whole ? 'whole' : 'crop', own: !!o.own };
-  await Gen.add(res, { kind: 'inpaint', label: 'Inpaint · ' + trunc(fin.posTags.slice(0, 6).join(', '), 70), sub: [TgMv.label(f.ck), ...f.loras.map(l => TgMv.label(l.mv) + ' ' + fmtW(l.weight))].join(' · '),
+  await Gen.add(res, { kind: 'inpaint', set: { steps: data.steps, cfg: data.cfg }, label: 'Inpaint · ' + trunc(fin.posTags.slice(0, 6).join(', '), 70), sub: [TgMv.label(f.ck), ...f.loras.map(l => TgMv.label(l.mv) + ' ' + fmtW(l.weight))].join(' · '),
     recipe: { ...extra }, take: true, edit: { doc: d.key, rect: r, dw: d.w, dh: d.h, maskId } });
   Paint.setMaskMode(false); Paint.emit('ui');
   toast(`Generating ${plural(data.num_images, 'take')}: they appear here as layers`);
