@@ -355,7 +355,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v1.1.2: No extra arrows in the strength boxes">
+<meta name="publish-note" content="v1.1.3: Previews in the shape of the picture">
 </head>
 <body>
 <div id="app"></div>
@@ -363,7 +363,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.1.2';
+const APP_VERSION = '1.1.3';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -693,7 +693,7 @@ const Grid = {
     } else if (el.style.height) { el.style.height = ''; for (const c of kids) c.style.left = c.style.top = c.style.width = c.style.height = ''; }
     const dpr = devicePixelRatio || 1;
     this.io = this.io || new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { this.io.unobserve(e.target); this.sharp(e.target); } }, { rootMargin: '300px' });
-    for (const c of kids) { const im = c.querySelector('img[data-blob]'); if (!im || im._hi) continue; const ar = nat ? this.ratio(c) : 0.75; if (Math.max(w, w / ar) * dpr > 600) { im._hi = true; this.io.observe(im); } }
+    for (const c of kids) { const im = c.querySelector('img[data-blob]'); if (!im || im._hi) continue; const ar = nat ? this.ratio(c) : parseFloat(c.style.aspectRatio) || 0.75; if (Math.max(w, w / ar) * dpr > 600) { im._hi = true; this.io.observe(im); } }
   },
   sharp(im) { Blobs.url(im.dataset.blob, 'full').then(async u => { if (!u) return; const t = new Image(); t.src = u; await t.decode(); im.src = u; }).catch(() => {}); },
   set(k, patch) { Object.assign(this.get(k), patch); saveSettings(); for (const el of document.querySelectorAll('[data-view="' + k + '"]')) this.lay(el); for (const b of document.querySelectorAll('.vbtn')) b._draw?.(); },
@@ -940,7 +940,7 @@ const Gen = {
   },
   async fix(kind, p) {
     const res = await TgApi.post('/generations', { type: kind === 'face' ? 'face_detailer' : 'upscale', data: { generated_image_uuid: p.tg.uuid } }, { fp: true, ms: 60000 });
-    return this.add(res, { kind, label: (kind === 'face' ? 'Enhance face · ' : 'Upscale · ') + trunc(p.name, 60), sub: [p.recipe?.model?.name, ...(p.recipe?.loras || []).map(l => l.name + ' ' + l.weight)].filter(Boolean).join(' · '), recipe: { ...(p.recipe || {}), fixOf: p.id } });
+    return this.add(res, { kind, set: p.w && p.h ? { ar: p.w / p.h } : {}, label: (kind === 'face' ? 'Enhance face · ' : 'Upscale · ') + trunc(p.name, 60), sub: [p.recipe?.model?.name, ...(p.recipe?.loras || []).map(l => l.name + ' ' + l.weight)].filter(Boolean).join(' · '), recipe: { ...(p.recipe || {}), fixOf: p.id } });
   },
   pending() { return this.runs().flatMap(r => r.images.filter(i => !i.picId && !/failed|gone/.test(i.status)).map(i => ({ r, i }))); },
   busy() { return this.pending().length; },
@@ -1549,6 +1549,7 @@ function runChips(r, p) {
   const out = [st != null ? (masked ? 'Inpaint ' : 'Img2img ') + fmtW(st) : '', d.steps != null ? d.steps + ' steps' : '', d.cfg != null ? 'CFG ' + d.cfg : ''].filter(Boolean), n = 1 + Math.max(0, ...r.images.map(i => i.g || 0));
   return out.length || n > 1 ? h('span', { class: 'rchips' }, n > 1 ? h('span', { class: 'rx' }, '×' + n) : null, out.map(x => h('span', null, x))) : null;
 }
+const runAr = r => { const p = r?.images.map(i => Data.pics.get(i.picId)).find(p => p?.w && p?.h), a = r?.set?.ar || (p ? p.w / p.h : 0); return a ? clamp(a, 0.3, 3.5) : null; };
 function runCard(r) {
   const closed = (SETTINGS.runClosed || []).includes(r.id);
   const toggle = () => { const s = new Set(SETTINGS.runClosed || []); closed ? s.delete(r.id) : s.add(r.id); SETTINGS.runClosed = [...s].slice(-300); saveSettings(); App.redraw('gen', true); };
@@ -1556,11 +1557,12 @@ function runCard(r) {
   const n = 1 + Math.max(0, ...r.images.map(i => i.g || 0));
   const status = wait && n > 1 ? `${done} of ${r.images.length} pictures` : wait ? `${wait} coming` : fail ? `${fail} failed` : plural(done, 'picture');
   const pics = r.images.map(i => Data.pics.get(i.picId)).filter(Boolean);
+  const ar = runAr(r), shape = ar ? { aspectRatio: String(ar) } : {};
   const tile = i => {
     const p = i.picId && Data.pics.get(i.picId);
-    if (p) return h('button', { class: 'pic', onclick: () => openViewer(p.id, pics.map(x => x.id)) }, picImg(p));
+    if (p) return h('button', { class: 'pic', style: shape, onclick: () => openViewer(p.id, pics.map(x => x.id)) }, picImg(p));
     const bad = /failed|gone/.test(i.status); const l = i.gen && Gen.live.get(i.gen);
-    return h('div', { class: 'pic' + (bad ? '' : ' wait'), 'data-ar': r.set?.ar || null }, h('div', { class: 'st' + (bad ? ' bad' : ''), 'data-gen': bad ? null : i.gen }, bad ? (i.status === 'gone' ? 'Could not fetch' : 'Failed') + (i.reason ? ': ' + trunc(i.reason, 60) : '') : l?.progress != null ? Math.round(l.progress * (l.progress <= 1 ? 100 : 1)) + '%' : i.status === 'pending' ? 'Waiting…' : 'Working…'));
+    return h('div', { class: 'pic' + (bad ? '' : ' wait'), 'data-ar': ar, style: shape }, h('div', { class: 'st' + (bad ? ' bad' : ''), 'data-gen': bad ? null : i.gen }, bad ? (i.status === 'gone' ? 'Could not fetch' : 'Failed') + (i.reason ? ': ' + trunc(i.reason, 60) : '') : l?.progress != null ? Math.round(l.progress * (l.progress <= 1 ? 100 : 1)) + '%' : i.status === 'pending' ? 'Waiting…' : 'Working…'));
   };
   return h('div', { class: 'run' },
     h('button', { class: 'run-h', 'aria-expanded': String(!closed), onclick: toggle }, h('span', { class: 'chev dim' }, icon(closed ? 'right' : 'down', { cls: 'sm' })),
@@ -3593,11 +3595,12 @@ async function cmpRun(plan) {
   App.redraw('lib', true); return c;
 }
 function cmpPics(c) { return c.variants.map(v => { const r = v.runId && Data.runs.get(v.runId); return { v, r, items: r ? r.images : [] }; }); }
-function cmpTile(i, ids, big) {
+function cmpTile(i, ids, big, ar) {
+  const shape = ar ? { aspectRatio: String(ar) } : {};
   const p = i?.picId && Data.pics.get(i.picId);
-  if (p) return h('button', { class: 'pic', onclick: () => openViewer(p.id, ids) }, picImg(p, big ? 'full' : 'thumb'));
+  if (p) return h('button', { class: 'pic', style: shape, onclick: () => openViewer(p.id, ids) }, picImg(p, big ? 'full' : 'thumb'));
   const bad = i && /failed|gone/.test(i.status), l = i?.gen && Gen.live.get(i.gen);
-  return h('div', { class: 'pic' + (bad || !i ? '' : ' wait') }, h('div', { class: 'st' + (bad ? ' bad' : '') }, !i ? '—' : bad ? 'Failed' : l?.progress != null ? Math.round(l.progress * 100) + '%' : 'Waiting'));
+  return h('div', { class: 'pic' + (bad || !i ? '' : ' wait'), style: shape }, h('div', { class: 'st' + (bad ? ' bad' : '') }, !i ? '—' : bad ? 'Failed' : l?.progress != null ? Math.round(l.progress * 100) + '%' : 'Waiting'));
 }
 function compareSheet(preset = {}) {
   const f = Form.get(), sp = Form.spec();
@@ -3675,8 +3678,8 @@ function openCompare(c) {
       h('div', { class: 'row' }, seg([['pic', 'Side by side'], ['var', 'By variant']], mode, v => { SETTINGS.cmpView = v; saveSettings(); draw(); }), h('span', { class: 'spacer' }),
         mode === 'pic' && n > 1 ? h('div', { class: 'row', style: { gap: '2px' } }, ib('back', 'Previous picture', () => { j = (j - 1 + n) % n; draw(); }), h('span', { class: 'dim', style: { fontSize: '12px', minWidth: '34px', textAlign: 'center' } }, `${j + 1}/${n}`), ib('right', 'Next picture', () => { j = (j + 1) % n; draw(); })) : null),
       mode === 'pic'
-        ? h('div', { class: 'cmp-grid' }, rows.map(x => h('div', { class: 'cmp-cell' }, cmpTile(x.items[j], ids, true), lab(x), verdict(x))))
-        : h('div', { class: 'stack' }, rows.map(x => h('div', { class: 'cmp-row' }, h('div', { class: 'row' }, lab(x), h('span', { class: 'spacer' }), verdict(x)), h('div', { class: 'cmp-strip' }, (x.items.length ? x.items : [null]).map(i => cmpTile(i, ids)))))),
+        ? h('div', { class: 'cmp-grid' }, rows.map(x => h('div', { class: 'cmp-cell' }, cmpTile(x.items[j], ids, true, runAr(x.r)), lab(x), verdict(x))))
+        : h('div', { class: 'stack' }, rows.map(x => h('div', { class: 'cmp-row' }, h('div', { class: 'row' }, lab(x), h('span', { class: 'spacer' }), verdict(x)), h('div', { class: 'cmp-strip' }, (x.items.length ? x.items : [null]).map(i => cmpTile(i, ids, false, runAr(x.r))))))),
       h('div', { class: 'row wrap' },
         c.axis === 'w' && c.variants[0]?.lora ? h('button', { class: 'small', onclick: () => loraSheet(c.variants[0].lora) }, icon('layers', { cls: 'sm' }), 'LoRA page') : null,
         h('button', { class: 'small ghost', onclick: async () => { if (!await Modal.confirm('Delete this comparison? Its pictures stay in the Gallery.', { okLabel: 'Delete', danger: true })) return; for (const v of c.variants) if (v.runId) await Data.remove('runs', v.runId); await Data.remove('compares', c.id); App.redraw('gen', true); App.redraw('lib', true); m.close(); } }, icon('trash', { cls: 'sm' }), 'Delete the comparison')));
@@ -3690,7 +3693,7 @@ function compareCard(c) {
   return h('div', { class: 'run cmp-card' },
     h('button', { class: 'run-h', onclick: () => openCompare(c) }, h('span', { class: 'chev dim' }, icon('flask', { cls: 'sm' })),
       h('span', { class: 'ti' }, h('b', null, 'Compare · ' + cmpAxisName(c.axis) + (c.what ? ' · ' + c.what : '') + (c.inpaint ? ' · inpaint' : '')), h('span', null, [fmtAgo(c.at), wait ? wait + ' coming' : plural(done, 'picture'), plural(c.variants.length, 'variant')].join(' · '))), icon('right', { cls: 'sm' })),
-    h('div', { class: 'run-b' }, h('div', { class: 'cmp-mini' }, rows.map(x => h('div', { class: 'cmp-cell' }, cmpTile(x.items[0], ids), h('div', { class: 'cmp-l' }, h('b', null, x.v.label)))))));
+    h('div', { class: 'run-b' }, h('div', { class: 'cmp-mini' }, rows.map(x => h('div', { class: 'cmp-cell' }, cmpTile(x.items[0], ids, false, runAr(x.r)), h('div', { class: 'cmp-l' }, h('b', null, x.v.label)))))));
 }
 
 const tgPicCache = new Map(); let tgPicBusy = 0; const tgPicQueue = [];
