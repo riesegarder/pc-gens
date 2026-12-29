@@ -312,7 +312,7 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v1.0.1: Tweak brings back the Image source and mask">
+<meta name="publish-note" content="v1.0.2: Noise also masks, noise a whole mask, no scroll jump when adding tags">
 </head>
 <body>
 <div id="app"></div>
@@ -320,7 +320,7 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.0.2';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1078,14 +1078,15 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
     sugs.replaceChildren(...present([...shown.map(row), !exact ? h('button', { class: 'sug new', onpointerdown: e => e.preventDefault(), onclick: () => pick(q.trim()) }, h('span', { class: 'sx' }, q.trim()), h('span', { class: 'sm' }, TagDB.list && !TagDB.has(q.trim()) ? 'new tag: add as typed' : 'add')) : null,
       !TagDB.list ? h('div', { class: 'hint', style: { margin: '2px 4px' } }, TagDB.err ? 'Tag list not loaded (' + TagDB.err + '): only your own tags are suggested' : 'Loading the tag list…') : null]));
   };
-  const pick = t => { add([t]); inp.value = ''; suggest(); inp.focus(); keep(); };
+  const still = fn => { const sc = inp.closest('.pscroll, .sheet-body'), top = sc ? sc.scrollTop : 0; fn(); if (document.activeElement !== inp) inp.focus({ preventScroll: true }); if (sc) sc.scrollTop = top; };
+  const pick = t => still(() => { add([t]); inp.value = ''; suggest(); });
   const keep = () => { const sc = inp.closest('.pscroll'); if (!sc || document.activeElement !== inp) return; const d = inp.getBoundingClientRect().top - (sc.getBoundingClientRect().top + 64); if (Math.abs(d) > 24) sc.scrollTop += d; };
   const go = debounce(suggest, 70);
   inp.addEventListener('focus', () => { setTimeout(keep, 350); TagDB.ensure()?.then(() => { if (document.activeElement === inp && inp.value) suggest(); }); });
-  const typed = e => { if (e && e.isComposing) { go(); return; } if (/^\s/.test(inp.value)) inp.value = inp.value.replace(/^\s+/, ''); if (/[,\n]/.test(inp.value)) { cut(); suggest(); keep(); } else go(); };
+  const typed = e => { if (e && e.isComposing) { go(); return; } if (/^\s/.test(inp.value)) inp.value = inp.value.replace(/^\s+/, ''); if (/[,\n]/.test(inp.value)) still(() => { cut(); suggest(); }); else go(); };
   inp.addEventListener('input', typed); inp.addEventListener('compositionend', () => setTimeout(typed, 0));
   inp.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); if (hi >= 0 && shown[hi]) pick(shown[hi].t); else if (inp.value.trim()) { add(splitTags(inp.value)); inp.value = ''; suggest(); } }
+    if (e.key === 'Enter') { e.preventDefault(); if (hi >= 0 && shown[hi]) pick(shown[hi].t); else if (inp.value.trim()) still(() => { add(splitTags(inp.value)); inp.value = ''; suggest(); }); }
     else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && shown.length) { e.preventDefault(); hi = e.key === 'ArrowDown' ? (hi + 1 >= shown.length ? -1 : hi + 1) : (hi - 1 < -1 ? shown.length - 1 : hi - 1); [...sugs.querySelectorAll('.sug')].forEach((b, i) => b.classList.toggle('hi', i === hi)); }
     else if (e.key === 'Tab' && shown.length && inp.value.trim()) { e.preventDefault(); pick(shown[Math.max(0, hi)].t); }
     else if (e.key === 'Escape') { inp.value = ''; suggest(); }
@@ -1479,7 +1480,7 @@ function openViewer(id, ids) {
 }
 
 const PAINT_MAX_SIDE = 4096, PAINT_MAX_LAYERS = 24, PAINT_UNDO_BYTES = 160e6, PAINT_UNDO_STEPS = 40;
-const PAINT_DEFAULTS = { size: 24, hard: 0.85, alpha: 1, fxStr: 0.5, noiseKind: 'scene', penSize: true, penAlpha: false, penMin: 0.15, penTilt: true, color: '#e7e7e7', tol: 32, contig: true, all: false, selMode: 'new', recent: [] };
+const PAINT_DEFAULTS = { size: 24, hard: 0.85, alpha: 1, fxStr: 0.5, noiseKind: 'scene', noiseMask: true, maskFeather: 1, penSize: true, penAlpha: false, penMin: 0.15, penTilt: true, color: '#e7e7e7', tol: 32, contig: true, all: false, selMode: 'new', recent: [] };
 const PAINT_TOOLS = [['brush', 'Brush', 'b'], ['eraser', 'Eraser', 'e'], ['blur', 'Blur', 'r'], ['smudge', 'Smudge', 's'], ['noise', 'Noise', 'j'], ['fill', 'Fill', 'g'], ['picker', 'Pick colour', 'i'], ['rect', 'Box select', 'm'],
   ['lasso', 'Lasso', 'l'], ['poly', 'Polygon select', 'p'], ['wand', 'Magic wand', 'w'], ['move', 'Move & resize', 'v'], ['hand', 'Pan', 'h']];
 const PAINT_MASK = '#143cff';
@@ -1776,7 +1777,6 @@ const Paint = {
     return { p, t: clamp((deg - 12) / 48, 0, 1), az: Math.atan2(ty, tx) };
   },
   strokeStart(p, e) {
-    if (this.tool === 'noise' && this.maskMode) { toast('The noise brush paints the picture: stop editing the mask first'); return; }
     if (this.tool === 'blur' || this.tool === 'smudge' || this.tool === 'noise') return this.fxStart(p, e);
     const d = this.doc, o = this.opt(); const tmp = this.scratch(0); tmp.getContext('2d').clearRect(0, 0, d.w, d.h);
     const erase = this.tool === 'eraser', mk = !!this.maskMode;
@@ -1840,12 +1840,13 @@ const Paint = {
     if (!st.erase && !st.mk) this.addRecent(st.color);
   },
   fxStart(p, e) {
-    const d = this.doc, o = this.opt(), l = this.target(), W = d.w, H = d.h;
+    const d = this.doc, o = this.opt(), l = this.tool === 'noise' ? this.layer() : this.target(), W = d.w, H = d.h;
     const img = l.c.getContext('2d').getImageData(0, 0, W, H);
     const sel = d.sel ? d.sel.getContext('2d').getImageData(0, 0, W, H).data : null;
     const str = clamp(o.fxStr ?? 0.5, 0.05, 1);
     this.stroke = { fx: this.tool, l, img, orig: new Uint8ClampedArray(img.data), sel, str, kind: o.noiseKind === 'plain' ? 'plain' : 'scene', hard: o.hard, size: o.size, last: null, carry: 0, prev: null, dirty: null, box: [Infinity, Infinity, -Infinity, -Infinity] };
     if (this.tool === 'blur') { this.stroke.blur = paintBlurred(l.c, Math.max(0.6, 0.6 + 9 * str * str)); this.stroke.cov = new Float32Array(W * H); }
+    if (this.tool === 'noise' && (this.maskMode || o.noiseMask !== false) && d.mask && l !== d.mask) this.stroke.mcov = new Float32Array(W * H);
     this.fxTo(p, e);
   },
   fxTo(p, e) {
@@ -1901,6 +1902,7 @@ const Paint = {
       }
       put(cur); mark(); return;
     }
+    if (st.mcov) { const M = st.mcov; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = wt[y * w + x], q = (y1 + y) * W + x1 + x; if (v > M[q]) M[q] = v; } }
     const cur = pm(x1, y1, w, h), f = st.str, plain = st.kind === 'plain';
     let mean = null;
     if (!plain) { const kb = Math.max(2, Math.round(r / 2)), mx1 = Math.max(0, x1 - kb * 2), my1 = Math.max(0, y1 - kb * 2), mx2 = Math.min(W, x2 + kb * 2), my2 = Math.min(H, y2 + kb * 2), ww = mx2 - mx1, hh = my2 - my1;
@@ -1920,7 +1922,27 @@ const Paint = {
     const after = g.getImageData(x1, y1, w, h), before = new ImageData(w, h);
     for (let y = 0; y < h; y++) before.data.set(st.orig.subarray(((y1 + y) * st.img.width + x1) * 4, ((y1 + y) * st.img.width + x2) * 4), y * w * 4);
     g.putImageData(before, x1, y1);
-    this.tx(st.fx === 'blur' ? 'Blur' : st.fx === 'noise' ? 'Noise' : 'Smudge', () => { this.touch(st.l, x1, y1, w, h); g.putImageData(after, x1, y1); });
+    this.tx(st.fx === 'blur' ? 'Blur' : st.fx === 'noise' ? 'Noise' : 'Smudge', () => { this.touch(st.l, x1, y1, w, h); g.putImageData(after, x1, y1); if (st.mcov) this.noiseToMask(st, x1, y1, x2, y2); });
+  },
+  noiseToMask(st, bx1, by1, bx2, by2) {
+    const d = this.doc, W = d.w, H = d.h, R = clamp(Math.round(this.opt().maskFeather ?? 1), 0, 50), M = st.mcov;
+    const x1 = Math.max(0, bx1 - R - 1), y1 = Math.max(0, by1 - R - 1), x2 = Math.min(W, bx2 + R + 1), y2 = Math.min(H, by2 + R + 1), w = x2 - x1, h = y2 - y1;
+    if (w <= 0 || h <= 0) return;
+    const A = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) A[y * w + x] = M[(y1 + y) * W + x1 + x];
+    if (R > 0) {
+      const D = new Float32Array(w * h), S2 = Math.SQRT2, INF = 1e9;
+      for (let i = 0; i < D.length; i++) D[i] = A[i] >= 0.5 ? 0 : INF;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; let v = D[i]; if (!v) continue;
+        if (x > 0) v = Math.min(v, D[i - 1] + 1); if (y > 0) { v = Math.min(v, D[i - w] + 1); if (x > 0) v = Math.min(v, D[i - w - 1] + S2); if (x < w - 1) v = Math.min(v, D[i - w + 1] + S2); } D[i] = v; }
+      for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; let v = D[i]; if (!v) continue;
+        if (x < w - 1) v = Math.min(v, D[i + 1] + 1); if (y < h - 1) { v = Math.min(v, D[i + w] + 1); if (x < w - 1) v = Math.min(v, D[i + w + 1] + S2); if (x > 0) v = Math.min(v, D[i + w - 1] + S2); } D[i] = v; }
+      for (let i = 0; i < A.length; i++) { const f = D[i] ? 1 - D[i] / (R + 1) : 1; if (f > A[i]) A[i] = f; }
+    }
+    const m = d.mask, g = m.c.getContext('2d'); this.touch(m, x1, y1, w, h);
+    const id = g.getImageData(x1, y1, w, h), P = id.data;
+    for (let i = 0; i < A.length; i++) { const a = Math.round(A[i] * 255); if (a > P[i * 4 + 3]) { P[i * 4] = 20; P[i * 4 + 1] = 60; P[i * 4 + 2] = 255; P[i * 4 + 3] = a; } }
+    g.putImageData(id, x1, y1); m.vis = true; m.ver++;
   },
   fillAt(p) {
     const d = this.doc, o = this.opt(); const x = Math.floor(p.x), y = Math.floor(p.y);
@@ -2089,6 +2111,41 @@ const Paint = {
     const name = (MASK_FILLS.find(x => x[0] === mode) || [0, 'Fill'])[1];
     this.tx('Fill the mask', () => { const l = this.mkLayer(name, t); d.layers.splice(d.active + 1, 0, l); d.active += 1; });
     toast(name + ' is a new layer: hide or delete it to get the painted picture back');
+  },
+  noiseMaskArea({ str = 0.8, inset = 0, kind = 'scene' } = {}) {
+    const d = this.doc; if (!d) return; if (!this.maskHas()) return toast('Paint the inpaint mask first: the noise goes where it is');
+    this.commitFloat(); const l = this.layer(); if (!l) return;
+    const W = d.w, H = d.h, M = d.mask.c.getContext('2d').getImageData(0, 0, W, H).data, wt = new Float32Array(W * H);
+    let bx1 = W, by1 = H, bx2 = 0, by2 = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const a = M[(y * W + x) * 4 + 3]; if (!a) continue; wt[y * W + x] = a / 255; if (x < bx1) bx1 = x; if (y < by1) by1 = y; if (x >= bx2) bx2 = x + 1; if (y >= by2) by2 = y + 1; }
+    if (bx2 <= bx1) return toast('The mask is empty');
+    inset = clamp(Math.round(inset), 0, 200);
+    if (inset > 0) {
+      const D = new Float32Array(W * H), S2 = Math.SQRT2;
+      for (let i = 0; i < D.length; i++) D[i] = wt[i] >= 0.5 ? 1e9 : 0;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; let v = D[i]; if (!v) continue;
+        v = Math.min(v, x > 0 ? D[i - 1] + 1 : 1, y > 0 ? D[i - W] + 1 : 1, x > 0 && y > 0 ? D[i - W - 1] + S2 : S2, x < W - 1 && y > 0 ? D[i - W + 1] + S2 : S2); D[i] = v; }
+      for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; let v = D[i]; if (!v) continue;
+        v = Math.min(v, x < W - 1 ? D[i + 1] + 1 : 1, y < H - 1 ? D[i + W] + 1 : 1, x < W - 1 && y < H - 1 ? D[i + W + 1] + S2 : S2, x > 0 && y < H - 1 ? D[i + W - 1] + S2 : S2); D[i] = v; }
+      for (let i = 0; i < wt.length; i++) if (wt[i]) wt[i] *= clamp(D[i] - inset, 0, 1);
+    }
+    const f = clamp(str, 0.05, 1), plain = kind === 'plain', g = l.c.getContext('2d');
+    const bw = bx2 - bx1, bh = by2 - by1, id = g.getImageData(bx1, by1, bw, bh), P = id.data;
+    let mean = null;
+    if (!plain) { const kb = 8, mx1 = Math.max(0, bx1 - kb * 2), my1 = Math.max(0, by1 - kb * 2), mx2 = Math.min(W, bx2 + kb * 2), my2 = Math.min(H, by2 + kb * 2), ww = mx2 - mx1, hh = my2 - my1;
+      const src = g.getImageData(mx1, my1, ww, hh).data, a = new Float32Array(ww * hh * 4), b = new Float32Array(a.length);
+      for (let i = 0; i < ww * hh; i++) { const al = src[i * 4 + 3] / 255; a[i * 4] = src[i * 4] * al; a[i * 4 + 1] = src[i * 4 + 1] * al; a[i * 4 + 2] = src[i * 4 + 2] * al; a[i * 4 + 3] = src[i * 4 + 3]; }
+      paintBoxBlur(a, b, ww, hh, kb); paintBoxBlur(a, b, ww, hh, kb); mean = { a, mx1, my1, ww }; }
+    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+      const k = wt[(by1 + y) * W + bx1 + x] * f; if (!k) continue; const j = (y * bw + x) * 4; let Rr, G, B;
+      if (plain) { Rr = Math.random() * 255; G = Math.random() * 255; B = Math.random() * 255; }
+      else { const i = ((by1 + y - mean.my1) * mean.ww + bx1 + x - mean.mx1) * 4, al = Math.max(1, mean.a[i + 3]) / 255, lum = (Math.random() - 0.5) * 70;
+        Rr = mean.a[i] / al + lum + (Math.random() - 0.5) * 90; G = mean.a[i + 1] / al + lum + (Math.random() - 0.5) * 90; B = mean.a[i + 2] / al + lum + (Math.random() - 0.5) * 90; }
+      const a0 = P[j + 3], a1 = a0 + (255 - a0) * k, keep = a0 * (1 - k);
+      P[j] = clamp((P[j] * keep + Rr * 255 * k) / Math.max(1, a1), 0, 255); P[j + 1] = clamp((P[j + 1] * keep + G * 255 * k) / Math.max(1, a1), 0, 255); P[j + 2] = clamp((P[j + 2] * keep + B * 255 * k) / Math.max(1, a1), 0, 255); P[j + 3] = a1;
+    }
+    this.tx('Noise the mask', () => { this.touch(l, bx1, by1, bw, bh); g.putImageData(id, bx1, by1); });
+    toast('Noised the masked area of ' + (l.name || 'the layer'));
   },
   clearMask() { const d = this.doc; if (!this.maskHas()) return toast('The mask is already empty'); this.setMask(mkCanvas(d.w, d.h), 'Clear mask'); },
   invertMask() {
@@ -2537,6 +2594,20 @@ function paintKeysSheet() {
 function paintFillMenu() {
   Modal.menu('Fill the masked area with', MASK_FILLS.slice(1).map(([k, label, meta]) => ({ icon: k === 'blur' ? 'droplet' : 'noise', label, meta, onClick: () => Paint.fillMask(k) })));
 }
+function noiseMaskSheet() {
+  if (!Paint.doc) return; if (!Paint.maskHas()) return toast('Paint the inpaint mask first: the noise goes where it is');
+  const o = Paint.opt(); let kind = o.maskNoiseKind === 'plain' ? 'plain' : 'scene';
+  const slider = (min, max, step, val, show, set) => { const out = h('span', { class: 'mono', style: { minWidth: '44px', textAlign: 'right' } }, show(val));
+    const r = h('input', { type: 'range', min, max, step, value: val, style: { flex: 1 }, oninput: () => { out.textContent = show(Number(r.value)); set(Number(r.value)); } });
+    return h('div', { class: 'row', style: { alignItems: 'center', gap: '10px' } }, r, out); };
+  let str = o.maskNoiseStr ?? 0.8, inset = o.maskInset ?? 0;
+  const m = Modal.open({ title: 'Noise the masked area', body: h('div', { class: 'col', style: { gap: '14px' } },
+    field('Colours', seg([['scene', 'Scene colours'], ['plain', 'Plain']], kind, v => { kind = v; })),
+    field('Strength', slider(0.05, 1, 0.05, str, v => Math.round(v * 100) + '%', v => { str = v; }), '100% replaces the colours completely.'),
+    field('Inside edge', slider(0, 50, 1, inset, v => v + 'px', v => { inset = v; }), 'Leaves this much of the picture untouched along the inside of the mask\'s edge. 0 = the whole mask.'),
+    h('div', { class: 'hint', style: { margin: 0 } }, 'Paints the active layer. One Undo takes it back.')),
+    foot: [h('button', { onclick: () => m.close() }, 'Cancel'), h('button', { class: 'primary', onclick: () => { Paint.setOpt({ maskNoiseStr: str, maskInset: inset, maskNoiseKind: kind }, true); m.close(); Paint.noiseMaskArea({ str, inset, kind }); } }, icon('noise', { cls: 'sm' }), 'Apply')] });
+}
 function paintMaskMenu() {
   const d = Paint.doc; if (!d) return; const has = Paint.maskHas();
   Modal.menu('Inpaint mask', [
@@ -2551,6 +2622,7 @@ function paintMaskMenu() {
     { icon: 'retry', label: 'Invert (mask everything else)', onClick: () => Paint.invertMask() },
     has && { icon: 'trash', label: 'Clear the mask', danger: true, onClick: () => Paint.clearMask() },
     has && { sep: true },
+    has && { icon: 'noise', label: 'Noise the masked area…', meta: 'strength, inside edge', onClick: () => noiseMaskSheet() },
     has && { icon: 'noise', label: 'Fill the masked area with…', meta: 'blur / noise, as a new layer', onClick: () => paintFillMenu() },
     { sep: true },
     has && { icon: 'zap', label: 'Generate here…', meta: 'inpaint the masked area', onClick: () => inpaintSheet() },
@@ -2799,6 +2871,13 @@ const EditPane = {
       { icon: 'mask', label: 'Add it to the inpaint mask', onClick: () => Paint.selToMask(true) },
       Paint.maskHas() && { icon: 'mask', label: 'Take it out of the inpaint mask', onClick: () => Paint.selToMask(false) }]);
     const maskBtn = () => h('button', { class: 'small pt-mchip', onclick: paintMaskMenu }, icon('mask', { cls: 'sm' }), 'Mask', icon('down', { cls: 'sm' }));
+    const noiseOpts = inMask => { const o = Paint.opt(), on = inMask || o.noiseMask !== false;
+      return [seg([['scene', 'Scene colours'], ['plain', 'Plain']], o.noiseKind === 'plain' ? 'plain' : 'scene', v => { o.noiseKind = v; saveSettings(); drawOpts(); }),
+        rng('Size', 1, 300, 1, o.size, v => v + 'px', optSet('size'), true), rng('Strength', 0.05, 1, 0.05, o.fxStr ?? 0.5, v => Math.round(v * 100) + '%', optSet('fxStr'), true), rng('Hardness', 0, 1, 0.05, o.hard, v => Math.round(v * 100) + '%', optSet('hard'), true),
+        ...(inMask ? [] : [h('button', { class: 'small' + (on ? ' tonal on' : ''), 'aria-pressed': String(on), onclick: () => Paint.setOpt({ noiseMask: !on }) }, ...(on ? [icon('check', { cls: 'sm' })] : []), 'Add to mask')]),
+        ...(on ? [rng('Mask feather', 0, 50, 1, o.maskFeather ?? 1, v => v + 'px', optSet('maskFeather'), true)] : []),
+        ...(Paint.maskHas() ? [h('button', { class: 'small', onclick: noiseMaskSheet }, icon('noise', { cls: 'sm' }), 'Noise the masked area…')] : []),
+        note(inMask ? 'Noises the picture and adds the area to the mask' : 'Paint over what the model should invent freely when it redraws (inpaint / img2img)' + (on ? '; the area is masked too' : ''))]; };
     const drawOpts = () => {
       opts.innerHTML = ''; const t = Paint.tool, o = Paint.opt(), d = Paint.doc; if (!d) return;
       if (Paint.maskMode) {
@@ -2808,25 +2887,23 @@ const EditPane = {
         else if (t === 'blur' || t === 'smudge') opts.append(rng('Size', 1, 300, 1, o.size, v => v + 'px', optSet('size'), true), rng('Strength', 0.05, 1, 0.05, o.fxStr ?? 0.5, v => Math.round(v * 100) + '%', optSet('fxStr'), true), rng('Hardness', 0, 1, 0.05, o.hard, v => Math.round(v * 100) + '%', optSet('hard'), true));
         else if (t === 'fill') opts.append(rng('Tolerance', 0, 255, 1, o.tol, v => String(v), optSet('tol')), toggle('Connected', 'contig'), note('Fills the mask where the picture has this colour'));
         else if (t === 'move') { if (Paint.float) opts.append(h('button', { class: 'small', onclick: () => Paint.cancelFloat() }, 'Cancel'), h('button', { class: 'small primary', onclick: () => Paint.commitFloat() }, icon('check', { cls: 'sm' }), 'Done')); else opts.append(note('Drag to move the mask')); }
-        else if (t === 'noise') opts.append(note('The noise brush paints the picture: stop editing the mask to use it'), Paint.maskHas() ? h('button', { class: 'small', onclick: () => paintFillMenu() }, icon('noise', { cls: 'sm' }), 'Fill the mask…') : null);
+        else if (t === 'noise') opts.append(...noiseOpts(true));
         else if (!d.sel) opts.append(note(t === 'wand' || t === 'rect' || t === 'lasso' || t === 'poly' ? 'Select an area, then Add to mask' : 'Brush paints the mask, eraser removes it'));
         if (t === 'wand' || t === 'rect' || t === 'lasso' || t === 'poly') opts.append(modeSeg());
         return;
       }
       if (d.sel && t !== 'move') opts.append(h('button', { class: 'small tonal', onclick: selMenu }, icon('rectsel', { cls: 'sm' }), 'Selection'), h('button', { class: 'small ghost icon', 'aria-label': 'Deselect', onclick: () => Paint.deselect() }, icon('x', { cls: 'sm' })));
-      if (t === 'brush' || t === 'eraser') opts.append(t === 'brush' ? colorPick() : null,
+      if (t === 'brush' || t === 'eraser') opts.append(...(t === 'brush' ? [colorPick()] : []),
         rng('Size', 1, 300, 1, o.size, v => v + 'px', optSet('size'), true), rng('Opacity', 0.05, 1, 0.05, o.alpha, v => Math.round(v * 100) + '%', optSet('alpha'), true),
         rng('Hardness', 0, 1, 0.05, o.hard, v => Math.round(v * 100) + '%', optSet('hard'), true), ...[penBtn()].filter(Boolean));
-      else if (t === 'noise') opts.append(seg([['scene', 'Scene colours'], ['plain', 'Plain']], o.noiseKind === 'plain' ? 'plain' : 'scene', v => { o.noiseKind = v; saveSettings(); drawOpts(); }),
-        rng('Size', 1, 300, 1, o.size, v => v + 'px', optSet('size'), true), rng('Strength', 0.05, 1, 0.05, o.fxStr ?? 0.5, v => Math.round(v * 100) + '%', optSet('fxStr'), true), rng('Hardness', 0, 1, 0.05, o.hard, v => Math.round(v * 100) + '%', optSet('hard'), true),
-        note('Paint over what the model should invent freely when it redraws (inpaint / img2img)'));
+      else if (t === 'noise') opts.append(...noiseOpts(false));
       else if (t === 'blur' || t === 'smudge') opts.append(rng('Size', 1, 300, 1, o.size, v => v + 'px', optSet('size'), true), rng('Strength', 0.05, 1, 0.05, o.fxStr ?? 0.5, v => Math.round(v * 100) + '%', optSet('fxStr'), true), rng('Hardness', 0, 1, 0.05, o.hard, v => Math.round(v * 100) + '%', optSet('hard'), true));
       else if (t === 'fill') opts.append(colorPick(), rng('Tolerance', 0, 255, 1, o.tol, v => String(v), optSet('tol')), rng('Opacity', 0.05, 1, 0.05, o.alpha, v => Math.round(v * 100) + '%', optSet('alpha')), toggle('Connected', 'contig'), toggle('All layers', 'all'));
       else if (t === 'wand') opts.append(modeSeg(), rng('Tolerance', 0, 255, 1, o.tol, v => String(v), optSet('tol')), toggle('Connected', 'contig'), toggle('All layers', 'all'));
       else if (t === 'rect' || t === 'lasso') opts.append(modeSeg(), note(t === 'rect' ? 'Drag a box' : 'Draw around the area'));
-      else if (t === 'poly') opts.append(modeSeg(), Paint.poly ? h('button', { class: 'small', onclick: () => Paint.polyBack() }, icon('undo', { cls: 'sm' }), 'Point') : null,
+      else if (t === 'poly') opts.append(...present([modeSeg(), Paint.poly ? h('button', { class: 'small', onclick: () => Paint.polyBack() }, icon('undo', { cls: 'sm' }), 'Point') : null,
         Paint.poly && Paint.poly.length >= 3 ? h('button', { class: 'small primary', onclick: () => Paint.polyClose() }, icon('check', { cls: 'sm' }), 'Close') : null,
-        note(Paint.poly ? 'Tap the first point (or Close) to finish' : 'Tap corner points'));
+        note(Paint.poly ? 'Tap the first point (or Close) to finish' : 'Tap corner points')]));
       else if (t === 'move') {
         const f = Paint.float;
         if (!f) opts.append(note(d.sel ? 'Drag to move what is selected' : 'Drag to move the layer'));
