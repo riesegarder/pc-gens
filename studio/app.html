@@ -312,7 +312,7 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v1.0.0: the new Studio replaces the old app">
+<meta name="publish-note" content="v1.0.1: Tweak brings back the Image source and mask">
 </head>
 <body>
 <div id="app"></div>
@@ -320,7 +320,7 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -499,6 +499,7 @@ const Blobs = {
     for (const p of Data.pics.values()) used.add(p.blobId);
     for (const s of Data.styles.values()) for (const b of s.pics || []) used.add(b);
     for (const c of Data.chars.values()) for (const x of c.refs || []) used.add(x.blobId);
+    for (const p of Data.pics.values()) { const s = p.recipe?.src; if (s?.blobId) used.add(s.blobId); if (s?.maskId) used.add(s.maskId); }
     const src = SETTINGS.form?.src; if (src) { used.add(src.blobId); if (src.maskId) used.add(src.maskId); }
     for (const r of Data.runs.values()) if (r.edit?.maskId) used.add(r.edit.maskId);
     const dead = [...new Set(ids)].filter(i => i && !used.has(i));
@@ -567,11 +568,11 @@ const Modal = {
   },
   confirm(body, opts = {}) {
     if (body && typeof body === 'object' && !body.nodeType && !Array.isArray(body)) { opts = body; body = opts.body; }
-    const { title = 'Are you sure?', okLabel = 'OK', danger } = opts;
+    const { title = 'Are you sure?', okLabel = 'OK', cancelLabel = 'Cancel', danger } = opts;
     return new Promise(res => {
       let done = false;
       const m = this.open({ title, body: typeof body === 'string' ? h('div', { style: { lineHeight: 1.5 } }, body) : body,
-        foot: [h('button', { onclick: () => m.close() }, 'Cancel'), h('button', { class: danger ? 'danger' : 'primary', onclick: () => { done = true; m.close(); res(true); } }, okLabel)],
+        foot: [h('button', { onclick: () => m.close() }, cancelLabel), h('button', { class: danger ? 'danger' : 'primary', onclick: () => { done = true; m.close(); res(true); } }, okLabel)],
         onClose: () => { if (!done) res(false); } });
     });
   },
@@ -814,7 +815,8 @@ function tgRecipe(im) {
   const list = a => (a || []).map(l => ({ ...ref(l.model_version_uuid), weight: l.weight }));
   return { gtype: g.type || null, model: d.model_version_uuid ? ref(d.model_version_uuid) : null, loras: list(d.loras), embeddings: list(d.embeddings),
     pos: d.prompt || '', neg: d.negative_prompt || '', steps: d.steps ?? null, cfg: d.cfg ?? null, sampler: d.sampler || null, scheduler: d.scheduler || null,
-    seed: d.seed ?? im.seed ?? null, clip_skip: d.clip_skip ?? null, w: d.width ?? null, h: d.height ?? null, denoise: d.img2img?.denoise ?? null };
+    seed: d.seed ?? im.seed ?? null, clip_skip: d.clip_skip ?? null, w: d.width ?? null, h: d.height ?? null, denoise: d.img2img?.denoise ?? null,
+    i2i: d.img2img?.image_uuid ? { image: d.img2img.image_uuid, mask: d.img2img.mask_uuid || null } : null };
 }
 const tgUrl = (im, full) => full ? (im.original_url || im.original_url_png || im.original_url_webp || im.url || im.presigned_url || im.resized_url) : (im.resized_url || im.url || im.original_url_webp || im.original_url);
 const tgDaysLeft = (created, saved) => saved ? null : Math.ceil(TG_EXPIRE_DAYS - (Date.now() - created) / 864e5);
@@ -974,7 +976,7 @@ async function generate(f = Form.get(), run = {}) {
     const i2i = { image_uuid: await sized(pic.blob, f.src.blobId), denoise: clamp(Number(f.src.denoise ?? 0.6), 0.1, 1) };
     if (f.src.maskId) { const mk = await Blobs.get(f.src.maskId); if (mk?.blob) i2i.mask_uuid = await sized(mk.blob, f.src.maskId); }
     data.img2img = i2i; data.width = fit.w; data.height = fit.h;
-    extra.src = { picId: f.src.picId || null, denoise: i2i.denoise, masked: !!i2i.mask_uuid };
+    extra.src = { picId: f.src.picId || null, denoise: i2i.denoise, masked: !!i2i.mask_uuid, blobId: f.src.blobId, maskId: i2i.mask_uuid ? f.src.maskId : null, w: f.src.w, h: f.src.h, name: f.src.name || '' };
   }
   const ed = f.src?.edit, toEdit = sp.img2img && ed && f.src.maskId && Paint.doc?.key === ed.doc && Paint.doc.w === ed.dw && Paint.doc.h === ed.dh;
   const res = await TgApi.post('/generations', { type, data }, { fp: true, ms: 60000 });
@@ -1270,6 +1272,39 @@ async function setSource(p, mask, edit = null) {
   const old = f.src; f.src = { blobId: p.blobId, maskId, picId: p.id, denoise: old?.denoise ?? (mask ? 1 : 0.6), w: p.w, h: p.h, name: p.name, edit }; Form.save();
   if (old) Blobs.gc([old.blobId, old.maskId].filter(x => x && x !== p.blobId));
 }
+async function tweakPic(p, keepSeed) {
+  const r = p.recipe; if (!r) return;
+  Form.load(r, keepSeed);
+  if (!(r.src || r.i2i || r.denoise != null)) return;
+  let src; try { src = await recipeSource(p); } catch (e) { toast('The Image source did not come back: ' + e.message, 'err'); return; }
+  if (!src) return;
+  const f = Form.get(), cur = f.src;
+  if (cur && !(cur.blobId === src.blobId && (cur.maskId || null) === (src.maskId || null))) {
+    const what = src.maskId ? 'a picture + mask (inpainting)' : 'a picture (img2img)';
+    if (!await Modal.confirm({ title: 'Replace the Image source?', body: h('div', { class: 'stack' }, h('div', null, `This picture was made from ${what} at strength ${fmtW(src.denoise)}. Generate already has another Image source.`), h('div', { class: 'src', style: { gap: '14px' } }, h('div', { class: 'stack', style: { alignItems: 'center', gap: '4px' } }, srcImg(cur), h('span', { class: 'dim', style: { fontSize: '12px' } }, 'Now')), h('div', { class: 'stack', style: { alignItems: 'center', gap: '4px' } }, srcImg(src), h('span', { class: 'dim', style: { fontSize: '12px' } }, 'This picture\'s')))), okLabel: 'Replace', cancelLabel: 'Keep the current one' })) { toast('Settings loaded; the Image source stayed'); return; }
+  }
+  f.src = { blobId: src.blobId, maskId: src.maskId || null, picId: src.picId || null, denoise: clamp(Number(src.denoise ?? 0.8), 0.1, 1), w: src.w, h: src.h, name: src.name || 'Image source', edit: null };
+  Form.save(); if (cur) Blobs.gc([cur.blobId, cur.maskId].filter(x => x && x !== src.blobId && x !== src.maskId));
+  setOpen('src', true); App.redraw('gen'); toast(src.maskId ? 'Settings, picture + mask loaded' : 'Settings and Image source loaded');
+}
+async function recipeSource(p) {
+  const r = p.recipe, s = r.src;
+  if (s?.blobId && await Blobs.get(s.blobId) && (!s.masked || (s.maskId && await Blobs.get(s.maskId)))) return { ...s, maskId: s.masked ? s.maskId : null };
+  if (!p.tg?.uuid) return null;
+  if (!TgApi.linked()) throw new Error('link Tungsten to fetch it');
+  const full = await TgApi.get('/generated_images/' + p.tg.uuid), g = full?.generation || {}, d = g.origin_data || g.data || {}, i2i = d.img2img;
+  if (!i2i?.image_uuid) return null;
+  const ups = g.upload_inputs || full.upload_inputs || [], up = id => ups.find(x => x.uuid === id);
+  const get = async (id, kind) => {
+    const key = 'tgu_' + id; if (await Blobs.get(key)) return key;
+    const u = up(id); if (!u?.download_url) throw new Error('Tungsten did not send the ' + kind);
+    const b = await TgApi.blob(u.download_url); await Blobs.put(key, b, kind === 'picture' ? (await makeThumb(b)).thumb : null); return key;
+  };
+  const blobId = await get(i2i.image_uuid, 'picture'), maskId = i2i.mask_uuid ? await get(i2i.mask_uuid, 'mask') : null;
+  TgApi._up.set(blobId, i2i.image_uuid); if (maskId) TgApi._up.set(maskId, i2i.mask_uuid);
+  const bm = await blobBitmap((await Blobs.get(blobId)).blob);
+  return { blobId, maskId, w: bm.width, h: bm.height, denoise: i2i.denoise ?? 0.8, name: 'Source of ' + trunc(p.name || 'picture', 40) };
+}
 function runCard(r) {
   const closed = (SETTINGS.runClosed || []).includes(r.id);
   const toggle = () => { const s = new Set(SETTINGS.runClosed || []); closed ? s.delete(r.id) : s.add(r.id); SETTINGS.runClosed = [...s].slice(-300); saveSettings(); App.redraw('gen', true); };
@@ -1288,7 +1323,7 @@ function runCard(r) {
       closed && pics.length ? h('span', { class: 'row', style: { gap: '3px', flex: 'none' } }, pics.slice(0, 3).map(p => { const im = picImg(p); im.style.cssText = 'width:34px;height:34px;border-radius:6px;object-fit:cover'; return im; })) : null),
     closed ? null : h('div', { class: 'run-b' }, h('div', { class: 'pics' }, r.images.map(tile)),
       h('div', { class: 'acts' },
-        pics[0] ? h('button', { class: 'small', onclick: () => Form.load(pics[0].recipe) }, icon('retry', { cls: 'sm' }), 'Tweak') : null,
+        pics[0] ? h('button', { class: 'small', onclick: () => tweakPic(pics[0]) }, icon('retry', { cls: 'sm' }), 'Tweak') : null,
         pics.length ? h('button', { class: 'small ghost', onclick: () => tgDeleteOn(pics.filter(p => p.tg && !p.tg.deleted)) }, icon('trash', { cls: 'sm' }), 'Delete on Tungsten') : null,
         h('span', { class: 'spacer' }),
         h('button', { class: 'small ghost', onclick: async () => { await Data.remove('runs', r.id); App.redraw('gen', true); toast(pics.length ? 'Hidden: the pictures stay in the Gallery' : 'Hidden'); } }, 'Hide'))));
@@ -1420,8 +1455,8 @@ function openViewer(id, ids) {
       ...present([h('div', { class: 'vnav' }, h('button', { class: 'ghost icon', 'aria-label': 'Previous', disabled: i <= 0, onclick: () => go(-1) }, icon('back')), h('span', { class: 'dim', style: { fontSize: '12px' } }, ids.length > 1 ? `${i + 1} / ${ids.length}` : ''), h('button', { class: 'ghost icon', 'aria-label': 'Next', disabled: i >= ids.length - 1, onclick: () => go(1) }, icon('right'))),
       big,
       h('div', { class: 'acts' },
-        r ? act('retry', 'Tweak', () => { m.close(); Form.load(r); }) : null,
-        r && r.seed != null ? act('retry', 'Same seed', () => { m.close(); Form.load(r, true); }) : null,
+        r ? act('retry', 'Tweak', () => { m.close(); tweakPic(p); }) : null,
+        r && r.seed != null ? act('retry', 'Same seed', () => { m.close(); tweakPic(p, true); }) : null,
         act('brush', 'Edit', () => { m.close(); editOpen(p); }),
         act('image', 'Use as source', async () => { await setSource(p); m.close(); GenPane.changed && App.redraw('gen'); App.show('gen'); toast('It is the Image source now'); }),
         onTg ? act('upload', 'Upscale', async () => { try { await Gen.fix('upscale', p); toast('Upscaling: see Generate'); } catch (e) { toast(e.message, 'err'); } }) : null,
