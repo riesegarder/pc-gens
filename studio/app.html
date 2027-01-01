@@ -364,11 +364,14 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 #toast-root { position: fixed; left: 0; right: 0; bottom: calc(76px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 6px; z-index: 60; pointer-events: none; }
 .toast { background: #3a3a3d; color: var(--fg2); padding: 10px 14px; border-radius: var(--r); font-size: 13px; max-width: 90vw; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
 .toast.err { background: #5a1d1d; color: var(--red); }
+.toast.act { margin-bottom: 58px; pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 15px; background: #333337; border: 1px solid #55555b; border-radius: 13px; } .toast.act span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .toast.act button { flex: none; min-height: 36px; background: var(--accent-bg); border-color: var(--accent-bg); color: #fff; }
+.hbtn { flex: none; width: 36px; min-width: 36px; min-height: 40px; padding: 0; color: #d6d6d6; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; } .hbtn:disabled { opacity: .3; }
+.popm.hist { width: min(310px, calc(100vw - 16px)); max-height: min(420px, 62vh); overflow-y: auto; } .popm.hist .hh { padding: 5px 11px 7px; font-size: 11.5px; color: var(--dim); } .popm.hist button { min-height: 40px; font-size: 13px; } .popm.hist button span { color: var(--fg2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .popm.hist button i { font-style: normal; font-size: 11.5px; color: var(--dim); flex: none; } .popm.hist .fut span { color: #85858b; }
 .toast.ok { background: #183b2b; color: var(--green); }
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v1.2.1: Delete key removes the selected tag or section">
+<meta name="publish-note" content="v1.3.0: Undo and redo for the prompt, with a list of steps">
 </head>
 <body>
 <div id="app"></div>
@@ -376,7 +379,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.2.1';
+const APP_VERSION = '1.3.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1055,7 +1058,7 @@ const Form = {
     if (!f || typeof f !== 'object') f = SETTINGS.form = { pos: [], neg: [], ck: null, loras: [], embeddings: (SETTINGS.defNeg || []).map(x => ({ ...x })), width: 832, height: 1216, steps: 28, cfg: 5, sampler: 'euler_ancestral', scheduler: '', seed: '', clip_skip: 2, count: null, src: null };
     f.pos = f.pos || []; f.neg = f.neg || []; f.loras = f.loras || []; f.embeddings = f.embeddings || []; return f;
   },
-  save() { saveSettings(); },
+  save() { Hist.note(); saveSettings(); },
   type() { return tgType(this.get().ck?.model_base); },
   spec() { return tgSpec(this.type()); },
   on(list) { return Secs.walk(list).filter(o => !isSec(o.x) && o.x.t && !o.x.off && !o.off).map(o => tagTimes(o.x.t, o.m)); },
@@ -1083,11 +1086,74 @@ const Form = {
     for (const k of ['steps', 'cfg', 'sampler', 'scheduler', 'clip_skip']) if (r[k] != null) f[k] = r[k];
     if (r.w && r.h) { f.width = r.w; f.height = r.h; }
     f.seed = keepSeed && r.seed != null ? r.seed : '';
-    this.save(); App.redraw('gen'); App.show('gen');
+    Hist.say('Tweak: loaded a prompt', 'retry', true); this.save(); App.redraw('gen'); App.show('gen');
   },
 };
 const loraNoteLine = (key, uuid) => Loras.note(uuid);
 
+const Hist = {
+  MAX: 150, h: {}, hint: null, hold: 0, LISTS: { prompt: 'pos', neg: 'neg' },
+  of(k) { return this.h[k] = this.h[k] || { cur: null, past: [], future: [] }; },
+  snap(list) { return Secs.norm(list).map(x => { const v = { ...x }; delete v.fold; if (!v.off) delete v.off; if (v.sec != null) v.w = v.w ?? 1; return { x, v }; }); },
+  eq(a, b) { const o = v => [v.sec ?? '', v.t ?? '', v.w ?? '', v.l || 0, !!v.off].join('\u0001'); return a.length === b.length && a.every((e, i) => o(e.v) === o(b[i].v)); },
+  say(label, ic, loud) { this.hint = { label, icon: ic, loud }; },
+  note() {
+    if (this.hold) return; const f = Form.get();
+    for (const [k, p] of Object.entries(this.LISTS)) {
+      const H = this.of(k), now = this.snap(f[p]); if (!H.cur) { H.cur = now; continue; } if (this.eq(H.cur, now)) { H.cur = now; continue; }
+      let d = this.diff(H.cur, now); const had = H.cur.length; if (this.hint) d = { ...d, kind: 'big', key: '', ...this.hint, loud: this.hint.loud && had > 0 };
+      const last = H.past[H.past.length - 1], t = Date.now();
+      if (last && !H.future.length && last.kind === d.kind && last.key === d.key && { text: 1, w: 1, move: 1 }[d.kind] && t - last.at < (d.kind === 'text' ? 15000 : 2500)) {
+        if (this.eq(last.snap, now)) H.past.pop(); else { Object.assign(last, { at: t, label: d.kind === 'move' ? d.label : this.diff(last.snap, now).label }); }
+      } else { H.past.push({ snap: H.cur, label: d.label, icon: d.icon, kind: d.kind, key: d.key, at: t }); if (H.past.length > this.MAX) H.past.shift(); }
+      H.future = []; H.cur = now; this.draw(k); this.offer(k, d.loud ? H.past[H.past.length - 1] : null);
+    }
+    this.hint = null;
+  },
+  diff(a, b) {
+    const A = new Map(a.map((e, i) => [e.x, { ...e, i }])), B = new Map(b.map((e, i) => [e.x, { ...e, i }])), q = v => '"' + trunc(v.sec ?? tagParse(v.t).name, 26) + '"', id = es => es.map(e => this.id(e.x)).join();
+    const add = b.filter(e => !A.has(e.x)), rm = a.filter(e => !B.has(e.x)), both = a.filter(e => B.has(e.x)).map(e => ({ x: e.x, o: e.v, n: B.get(e.x).v })), secs = es => es.filter(e => e.v.sec != null), tags = es => es.filter(e => e.v.sec == null);
+    const what = es => { const S = secs(es), T = tags(es); return S.length === 1 ? q(S[0].v) + (T.length ? ' and ' + plural(T.length, 'tag') : '') : S.length ? plural(S.length, 'section') + (T.length ? ' and ' + plural(T.length, 'tag') : '') : T.length === 1 ? q(T[0].v) : plural(T.length, 'tag'); };
+    if (add.length && rm.length) return { kind: 'all', key: '', icon: 'lines', label: both.length ? 'Changed several tags' : 'Changed the whole prompt' };
+    if (add.length) return add.length === 1 && secs(add).length ? { kind: 'add', key: '', icon: 'folder', label: 'New section ' + q(add[0].v) } : { kind: 'add', key: '', icon: 'plus', label: 'Added ' + what(add) };
+    if (rm.length) { const un = rm.length === 1 && rm[0].v.sec != null && both.some(e => (e.o.l || 0) !== (e.n.l || 0)); return un ? { kind: 'un', key: '', icon: 'layers', label: 'Ungrouped ' + q(rm[0].v) } : { kind: 'rm', key: '', icon: 'trash', label: (b.length ? 'Removed ' : 'Cleared ') + what(rm), loud: true }; }
+    const name = v => v.sec ?? tagParse(v.t).name, wt = v => v.sec != null ? v.w : tagParse(v.t).w, pick = f => both.filter(e => f(e.o) !== f(e.n)), es = xs => xs.map(e => ({ x: e.x, v: e.n }));
+    const n = pick(name); if (n.length) return { kind: 'text', key: id(n), icon: 'pen', label: n.length === 1 ? (n[0].n.sec != null ? 'Renamed ' : 'Changed ') + q(n[0].o) + ' to ' + q(n[0].n) : 'Changed ' + plural(n.length, 'tag') };
+    const w = pick(wt); if (w.length) return { kind: 'w', key: id(w), icon: 'sliders', label: w.length === 1 ? q(w[0].n) + ': strength ' + (w[0].n.sec != null ? '×' : '') + fmtW(wt(w[0].n)) : 'Strength of ' + what(es(w)) };
+    const o = pick(v => !!v.off); if (o.length) return { kind: 'off', key: '', icon: o[0].n.off ? 'eyeoff' : 'eye', label: (o[0].n.off ? 'Hid ' : 'Showed ') + what(es(o)) };
+    const m = both.filter(e => (e.o.l || 0) !== (e.n.l || 0)).map(e => ({ x: e.x, v: e.n })); return { kind: 'move', key: '', icon: 'drag', label: m.length ? 'Moved ' + what(m) : 'Moved lines' };
+  },
+  moved(items, roots) { const R = roots; this.hint = { kind: 'move', key: items.map(x => this.id(x)).join(), icon: 'drag', label: 'Moved ' + (R.length === 1 ? '"' + trunc(R[0].sec ?? tagParse(R[0].t).name, 26) + '"' : plural(R.length, 'line')) }; },
+  ids: new WeakMap(), n: 0, id(x) { if (!this.ids.has(x)) this.ids.set(x, ++this.n); return this.ids.get(x); },
+  go(k, n, fwd) {
+    const H = this.of(k), list = Form.get()[this.LISTS[k]], from = fwd ? H.future : H.past, to = fwd ? H.past : H.future; n = Math.min(n, from.length); if (!n) return false; let st = null;
+    for (; n > 0; n--) { st = from.pop(); to.push({ ...st, snap: H.cur, kind: 'x' }); H.cur = st.snap; }
+    list.splice(0, list.length, ...H.cur.map(({ x, v }) => { const fold = x.fold; for (const q of Object.keys(x)) delete x[q]; return Object.assign(x, v, fold ? { fold } : {}); }));
+    saveSettings(); this.offer(k, null); const ed = this.eds[k]; if (ed?.isConnected) ed.refresh(); else GenPane.re(k); this.draw(k); return true;
+  },
+  eds: {},
+  buttons(k) {
+    const mk = (dir, name) => { let t = 0, held = false; const b = h('button', { class: 'ghost hbtn', 'data-h': dir, onclick: () => { if (held) { held = false; return; } this.go(k, 1, dir === 'redo'); }, oncontextmenu: e => { e.preventDefault(); if (!Kb.touch) this.sheet(k, b); },
+      onpointerdown: e => { held = false; if (e.pointerType === 'touch') t = setTimeout(() => { held = true; this.sheet(k, b); }, 450); }, onpointerup: () => clearTimeout(t), onpointercancel: () => clearTimeout(t), onpointerleave: () => clearTimeout(t) }, icon(name, { cls: 'sm' })); return b; };
+    const box = h('div', { 'data-hist': k, style: { display: 'flex', flex: 'none' } }, mk('undo', 'undo'), mk('redo', 'redo')); this.paint(box, k); return box;
+  },
+  paint(box, k) { const H = this.of(k); for (const b of box.children) { const a = b.dataset.h === 'undo' ? H.past : H.future, l = a[a.length - 1]; b.disabled = !l; const t = (b.dataset.h === 'undo' ? 'Undo' : 'Redo') + (l ? ': ' + l.label : ''); b.title = t + (l ? ' (right-click or hold: all steps)' : ''); b.setAttribute('aria-label', t); } },
+  draw(k) { for (const b of document.querySelectorAll('[data-hist="' + k + '"]')) this.paint(b, k); },
+  sheet(k, btn) {
+    const H = this.of(k); if (!H.past.length && !H.future.length) return; $('.popm')?._close(); let close = null;
+    const row = (st, n, fwd) => h('button', { class: fwd ? 'fut' : '', role: 'menuitem', onclick: () => { close(); this.go(k, n, fwd); } }, icon(st.icon, { cls: 'sm' }), h('span', null, st.label), h('i', null, fwd ? 'undone' : fmtAgo(st.at)));
+    close = popBox(btn, [h('div', { class: 'hh' }, 'Tap a step to undo it and everything above it'), ...H.future.map((st, i) => row(st, H.future.length - i, true)), h('button', { class: 'on', onclick: () => close() }, icon('check', { cls: 'sm' }), h('span', null, 'Now')), ...[...H.past].reverse().map((st, i) => row(st, i + 1, false))], true, 'hist');
+  },
+  offer(k, st) {
+    this._of?.remove(); this._of = null; clearTimeout(this._oft); if (!st) return;
+    setTimeout(() => { const H = this.of(k); if (App.tab !== 'gen' || H.past[H.past.length - 1] !== st) return; const el = this._of = h('div', { class: 'toast act', role: 'status' }, h('span', null, st.label), h('button', { class: 'small', onclick: () => { el.remove(); this.go(k, 1); } }, icon('undo', { cls: 'sm' }), 'Undo')); $('#toast-root').append(el); this._oft = setTimeout(() => el.remove(), 7000); }, 30);
+  },
+};
+document.addEventListener('keydown', e => {
+  const z = e.key.toLowerCase(); if (!(e.ctrlKey || e.metaKey) || e.altKey || !(z === 'z' || (z === 'y' && !e.shiftKey)) || e.defaultPrevented || App.tab !== 'gen' || $('#modal-root').children.length) return;
+  const a = document.activeElement, ed = Object.entries(Hist.eds).find(([, w]) => w?.isConnected && w === (a?.closest?.('.tged') || tagLast)); if (/^(INPUT|TEXTAREA|SELECT)$/.test(a?.tagName) && !(ed && a === ed[1].input && !ed[1].busy())) return;
+  e.preventDefault(); const k = ed ? ed[0] : 'prompt', fwd = z === 'y' || e.shiftKey; if (!Hist.go(k, 1, fwd)) toast(fwd ? 'Nothing to redo' : 'Nothing to undo');
+});
 function tgGenData(f, { pos, list } = {}) {
   if (!f.ck) throw new Error('Pick a model first');
   const type = tgType(f.ck.model_base), sp = tgSpec(type), fin = Form.final(pos, f);
@@ -1209,7 +1275,7 @@ document.addEventListener('keydown', e => {
   if (tagLast._del?.()) e.preventDefault();
 });
 function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', mark, extra, sections = true } = {}) {
-  const wrap = h('div', { class: 'stack' }), lines = h('div', { class: 'tags' }), sugs = h('div', { class: 'sugs' }), bar = h('div', { class: 'ops' }), foot = h('div', { class: 'row wrap' });
+  const wrap = h('div', { class: 'stack tged' }), lines = h('div', { class: 'tags' }), sugs = h('div', { class: 'sugs' }), bar = h('div', { class: 'ops' }), foot = h('div', { class: 'row wrap' });
   const inp = h('input', { type: 'text', placeholder, enterkeyhint: 'enter', autocapitalize: 'off', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' });
   const toBtn = h('button', { class: 'small tonal tto', onmousedown: e => e.preventDefault(), onclick: () => pickTo() });
   const chip = h('span', { class: 'tchip' }), doneBtn = h('button', { class: 'small', onclick: () => { leave(); done(); } }, 'Done'), box = h('div', { class: 'tadd' }, chip, inp, toBtn), line = h('div', { class: 'tline' }, box, doneBtn), top = h('div', { class: 'top' }), dock = h('div', { class: 'tdock' }, sugs, line, top, bar);
@@ -1265,7 +1331,7 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
     num.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); num.blur(); } };
     drawMath();
     const B = (k, label, fn, kid, dis) => h('button', { 'aria-label': label, title: label, 'data-k': k, disabled: dis, onclick: fn }, kid);
-    const bump = d => { for (const x of W) setW(x, wOf(x) + d); upd(); }, G = (cls, label, r, ...kids) => h('div', { class: 'g ' + cls }, h('div', { class: 'r ' + r }, kids), label), mv = d => { Secs.move(list, S, d); upd(); if (d > 0) seen(S[S.length - 1]); };
+    const bump = d => { for (const x of W) setW(x, wOf(x) + d); upd(); }, G = (cls, label, r, ...kids) => h('div', { class: 'g ' + cls }, h('div', { class: 'r ' + r }, kids), label), mv = d => { Secs.move(list, S, d); Hist.moved(S, Secs.roots(list, S)); upd(); Hist.hint = null; if (d > 0) seen(S[S.length - 1]); };
     bar.replaceChildren(
         G('w3', math, 'st', B('dec', 'Weaker', () => bump(-0.05), '−', !W.length), num, B('inc', 'Stronger', () => bump(0.05), '+', !W.length)),
         G('w2', 'Move', '', h('button', { class: 'up', 'aria-label': 'Move up', title: 'Move up', 'data-k': 'up', disabled: !S.length, onclick: () => mv(-1) }, icon('down', { cls: 'sm' })), B('dn', 'Move down', () => mv(1), icon('down', { cls: 'sm' }), !S.length)),
@@ -1411,7 +1477,7 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
       for (const el of [g.ghost, g.tip, g.line]) el.remove(); for (const el of rows.values()) el.classList.remove('lifted'); document.body.style.userSelect = ''; noClick = true; setTimeout(() => { noClick = false; }, 60);
       if (!drop) return; if (!g.moved) { if (touch) several(x); return; } if (!g.to) return;
       const { l, before, par } = g.to, blocks = g.items.map(y => Secs.take(list, y)).filter(b => b.length); for (const b of blocks) Secs.level(b, l);
-      list.splice(before ? list.indexOf(before) : list.length, 0, ...blocks.flat()); if (par) par.fold = undefined; upd();
+      list.splice(before ? list.indexOf(before) : list.length, 0, ...blocks.flat()); if (par) par.fold = undefined; Hist.moved(g.items, g.items); upd(); Hist.hint = null;
     };
     const evs = [['pointermove', e2 => {
       if (e2.pointerId !== e.pointerId) return; g.px = e2.clientX; g.py = e2.clientY; const far = Math.hypot(g.px - g.x0, g.py - g.y0);
@@ -1422,12 +1488,13 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
   };
   foot.append(...(sections ? [h('button', { class: 'small ghost', onclick: () => newSection() }, icon('folder', { cls: 'sm' }), 'New section')] : []),
     h('button', { class: 'small ghost', 'data-k': 'multi', onclick: () => several() }, icon('select', { cls: 'sm' }), 'Several'),
-    h('button', { class: 'small ghost', onclick: () => tagTextSheet(list, () => upd(), sections) }, icon('lines', { cls: 'sm' }), 'Edit as text'),
+    h('button', { class: 'small ghost', onclick: () => tagTextSheet(list, () => { Hist.say('Edited as text', 'lines'); upd(); Hist.hint = null; }, sections) }, icon('lines', { cls: 'sm' }), 'Edit as text'),
     h('button', { class: 'small ghost', onclick: () => copyText(tagsText(Form.on(list)), 'Tags copied') }, icon('copy', { cls: 'sm' }), 'Copy'),
     h('button', { class: 'small ghost', onclick: async () => { const hs = Secs.heads(list).length, n = list.length - hs; if (list.length && await Modal.confirm('Remove all ' + plural(n, 'tag') + (hs ? ' and ' + plural(hs, 'section') : '') + '?', { okLabel: 'Remove all', danger: true })) { list.splice(0); done(); } } }, icon('trash', { cls: 'sm' }), 'Clear'));
   drawLines();
   wrap.append(lines, dock, foot);
   wrap.redraw = drawLines; wrap.input = inp;
+  wrap.refresh = () => { still0(() => { changed(); drawLines(); if (cur) { inp.value = orig = nameOf(cur); w0 = wOf(cur); fresh = true; } closeSugs(); }); }; wrap.busy = () => !cur && !!inp.value;
   return wrap;
 }
 function tagTextSheet(list, done, sections) {
@@ -1451,12 +1518,12 @@ function tagTextSheet(list, done, sections) {
 }
 async function copyText(t, msg) { try { await navigator.clipboard.writeText(t); toast(msg || 'Copied'); } catch (e) { Modal.open({ title: 'Copy this', body: h('textarea', { rows: 8, class: 'mono', value: t, readonly: true, onfocus: e2 => e2.target.select() }) }); } }
 
-function section(key, title, { open: dflt, preview, body, badge, badgeCls, re, eye }) {
+function section(key, title, { open: dflt, preview, body, badge, badgeCls, re, eye, tools }) {
   const open = isOpen(key, dflt);
   const toggle = () => { setOpen(key, !open); re(); };
   const hd = h('button', { class: 'sec-h', 'aria-expanded': String(open), onclick: toggle }, h('span', { class: 'chev' }, icon(open ? 'down' : 'right', { cls: 'sm' })), h('span', { class: 't' }, title), badge ? h('span', { class: 'badge' + (badgeCls ? ' ' + badgeCls : '') }, badge) : null);
   return h('section', { class: 'sec' + (eye?.off ? ' isoff' : ''), 'data-sec': key },
-    eye ? h('div', { class: 'sec-hw' }, hd, h('button', { class: 'ghost sec-eye', 'aria-pressed': String(!eye.off), 'aria-label': (eye.off ? 'Turn on: ' : 'Turn off: ') + title, onclick: () => { eye.set(!eye.off); re(); } }, icon(eye.off ? 'eyeoff' : 'eye'))) : hd,
+    eye ? h('div', { class: 'sec-hw' }, hd, tools || null, h('button', { class: 'ghost sec-eye', 'aria-pressed': String(!eye.off), 'aria-label': (eye.off ? 'Turn on: ' : 'Turn off: ') + title, onclick: () => { eye.set(!eye.off); re(); } }, icon(eye.off ? 'eyeoff' : 'eye'))) : hd,
     open ? h('div', { class: 'sec-b' }, body()) : h('div', { class: 'sec-p', role: 'button', tabindex: 0, onclick: toggle }, preview()));
 }
 const tgModelUrl = k => k?.model_uuid ? 'https://tungsten.run/model/' + encodeURIComponent(k.model_uuid) + '?model_version=' + encodeURIComponent(k.uuid) : '';
@@ -1558,18 +1625,18 @@ const GenPane = {
       miss.length > 1 ? h('button', { class: 'small ghost', onclick: () => { f.pos.unshift(...miss.map(m => ({ t: m.t }))); after(); ed.redraw(); } }, 'Add all') : null)] : [])); };
     const after = () => { Form.save(); drawMiss(); this.badge('prompt', ...badge()); };
     const [bt, bc] = badge();
-    return section('prompt', 'Prompt', { open: true, re: () => this.re('prompt'), badge: bt, badgeCls: bc, eye: { off: f.posOff, set: v => { f.posOff = v; Form.save(); } },
+    return section('prompt', 'Prompt', { open: true, re: () => this.re('prompt'), badge: bt, badgeCls: bc, tools: Hist.buttons('prompt'), eye: { off: f.posOff, set: v => { f.posOff = v; Form.save(); } },
       preview: () => h('div', { class: 'ptext' }, Form.on(f.pos).join(', ') || '—'),
-      body: () => { const tk = new Set(trigs().map(x => x.n)); ed = tagEditor(f.pos, after, { placeholder: 'Type tags, comma adds…', extra: trigs, mark: x => tk.has(tagKey(x.t)) ? 'trig' : '' }); drawMiss(); return [missBox, ed]; } });
+      body: () => { const tk = new Set(trigs().map(x => x.n)); ed = tagEditor(f.pos, after, { placeholder: 'Type tags, comma adds…', extra: trigs, mark: x => tk.has(tagKey(x.t)) ? 'trig' : '' }); Hist.eds.prompt = ed; drawMiss(); return [missBox, ed]; } });
   },
   s_neg() {
     const f = Form.get(), sp = Form.spec();
     if (!sp.neg) return null;
     const embs = f.embeddings.filter(e => TgMv.of(e.mv)?.negative).map(e => TgMv.of(e.mv).name);
     const bt = () => f.negOff ? (embs.length ? embs.join(', ') + ' only' : 'off') : (embs.length ? embs.join(', ') + ' + ' : '') + plural(Form.on(f.neg).filter(t => t !== 'BREAK').length, 'tag');
-    return section('neg', 'Negative', { open: false, re: () => this.re('neg'), badge: bt(), eye: { off: f.negOff, set: v => { f.negOff = v; Form.save(); } },
+    return section('neg', 'Negative', { open: false, re: () => this.re('neg'), badge: bt(), tools: Hist.buttons('neg'), eye: { off: f.negOff, set: v => { f.negOff = v; Form.save(); } },
       preview: () => h('div', { class: 'ptext neg' }, [...embs, ...Form.on(f.neg)].join(', ') || '—'),
-      body: () => [embs.length ? h('div', { class: 'hint' }, 'Embeddings go first: ' + embs.join(', ')) : null, tagEditor(f.neg, () => { Form.save(); this.badge('neg', bt()); }, { placeholder: 'Type negative tags, comma adds…' })] });
+      body: () => [embs.length ? h('div', { class: 'hint' }, 'Embeddings go first: ' + embs.join(', ')) : null, Hist.eds.neg = tagEditor(f.neg, () => { Form.save(); this.badge('neg', bt()); }, { placeholder: 'Type negative tags, comma adds…' })] });
   },
   s_settings() {
     const f = Form.get(), sp = Form.spec();
@@ -3474,18 +3541,18 @@ function applyStyle(f, s) {
   f.use.style = { id: s.id, pos: tagsAdd(f.pos, s.pos), neg: tagsAdd(f.neg, s.neg) };
 }
 function useStyle(s, { quiet } = {}) {
-  applyStyle(Form.get(), s);
+  applyStyle(Form.get(), s); Hist.say('Style "' + trunc(s.name, 24) + '"', 'palette');
   s.used = Date.now(); Data.put('styles', s); Form.save(); App.redraw('gen');
   if (!quiet) { App.show('gen'); toast('Style "' + s.name + '" is in Generate'); }
 }
 function useChar(c, outfit) {
-  const f = Form.get(); f.use = f.use || {};
+  const f = Form.get(); f.use = f.use || {}; Hist.hold++;
   const st = c.style && Data.styles.get(c.style); if (st && f.use.style?.id !== st.id) useStyle(st, { quiet: true });
   if (f.use.char) dropUse('char', true);
   const o = outfit || c.outfits[0] || null, added = [];
   for (const l of c.loras) if (!f.loras.some(x => x.mv.uuid === l.mv.uuid)) { f.loras.push({ mv: { ...l.mv }, weight: l.weight }); added.push(l.mv.uuid); }
   const pos = tagsAdd(f.pos, [...c.look, ...(o?.tags || [])], true);
-  f.use.char = { id: c.id, outfit: o?.name || '', pos, loras: added };
+  f.use.char = { id: c.id, outfit: o?.name || '', pos, loras: added }; Hist.hold--; Hist.say('Character "' + trunc(c.name, 24) + '"', 'user');
   Form.save(); App.redraw('gen'); App.show('gen');
   toast(c.name + (o ? ' (' + o.name + ')' : '') + ' is in the prompt');
 }
@@ -3493,7 +3560,7 @@ function dropUse(kind, quiet) {
   const f = Form.get(), u = f.use?.[kind]; if (!u) return;
   tagsDrop(f.pos, u.pos); if (u.neg) tagsDrop(f.neg, u.neg);
   if (u.loras) f.loras = f.loras.filter(l => !u.loras.includes(l.mv.uuid));
-  delete f.use[kind]; Form.save(); if (!quiet) { App.redraw('gen'); toast(kind === 'style' ? 'Style detached: its tags are out, the model and settings stay' : 'Character taken out of the prompt'); }
+  delete f.use[kind]; if (!quiet) Hist.say((kind === 'style' ? 'Style' : 'Character') + ' taken out', 'x'); Form.save(); if (!quiet) { App.redraw('gen'); toast(kind === 'style' ? 'Style detached: its tags are out, the model and settings stay' : 'Character taken out of the prompt'); }
 }
 async function newStyleSheet(from) {
   const f = Form.get();
@@ -4461,7 +4528,7 @@ async function boot() {
   try { localStorage.removeItem('studioNext'); } catch (e) { }
   $('#app').replaceChildren(h('div', { class: 'empty' }, 'Loading Studio…'));
   try {
-    await DB.open(); await loadSettings(); await Data.load(); await Projects.ensure(); delete SETTINGS.galTakes; delete SETTINGS.inp;
+    await DB.open(); await loadSettings(); await Data.load(); await Projects.ensure(); Hist.note(); delete SETTINGS.galTakes; delete SETTINGS.inp;
     { const old = [...Data.runs.values()].filter(r => r.edit); const ids = old.map(r => r.edit.maskId); for (const r of old) { delete r.edit; delete r.take; Data.put('runs', r); } if (ids.length) Blobs.gc(ids.filter(Boolean)); }
     try { navigator.storage?.persist?.(); } catch (e) { }
     App.init();
