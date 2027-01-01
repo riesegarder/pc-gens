@@ -323,6 +323,9 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 .popm .vq { display: flex; align-items: center; justify-content: space-between; padding: 3px 4px 8px 11px; margin-bottom: 5px; border-bottom: 1px solid #3c3c40; font-size: 13px; color: var(--dim); }
 .popm .vst { display: flex; align-items: center; border: 1px solid #45454a; border-radius: 10px; overflow: hidden; } .popm .vst button { width: 40px; min-height: 38px; justify-content: center; border-radius: 0; font-size: 19px; background: #333337; } .popm .vst b { min-width: 42px; width: auto; text-align: center; color: var(--fg2); font-size: 14px; }
 .popm button .i { color: var(--dim); } .popm button.on .i { color: var(--accent); }
+.popm.two { width: 264px; } .popm.two button { min-height: 52px; } .popm.two button > span { display: flex; flex-direction: column; gap: 1px; font-size: 11.5px; } .popm.two b { width: auto; font-size: 13.5px; color: var(--fg2); }
+.bsplit { display: inline-flex; gap: 1px; } .bsplit button:first-child { border-radius: var(--r) 0 0 var(--r); border-right: 0; } .bsplit button:last-child { border-radius: 0 var(--r) var(--r) 0; padding: 0; width: 36px; min-width: 36px; }
+.pt-hint { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 2; padding: 9px 12px; border-radius: 11px; background: #10304aee; border: 1px solid #1f6fae; font-size: 12.5px; line-height: 1.4; color: #dcebf8; pointer-events: none; }
 .gl { display: flex; align-items: center; gap: 8px; } .gl .label { flex: 1; min-width: 0; }
 .gbar { display: flex; gap: 6px; align-items: center; }
 .gbar input { flex: 1; }
@@ -359,7 +362,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v1.1.5: Link arrows stay on their line">
+<meta name="publish-note" content="v1.1.6: Tweak + use as source, Tweak + edit">
 </head>
 <body>
 <div id="app"></div>
@@ -367,7 +370,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.1.5';
+const APP_VERSION = '1.1.6';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1507,7 +1510,7 @@ const GenPane = {
         h('div', { class: 'src' }, srcImg(s), h('div', { class: 'stack grow' },
           h('div', { class: 'hint' }, (s.maskId ? 'Picture + mask: only the masked area changes.' : 'Picture: the whole picture is redrawn.') + ' Strength: how much changes (1 = all).'),
           weightStep(() => s.denoise, v => { s.denoise = clamp(v, 0.1, 1); Form.save(); }, 0.05, 0.1, 1))),
-        h('div', { class: 'row wrap' }, h('button', { class: 'small', onclick: pick }, 'Another picture'), h('button', { class: 'small ghost', onclick: () => { const old = f.src; f.src = null; Form.save(); Blobs.gc([old.blobId, old.maskId]); this.changed('src', 'settings'); } }, icon('x', { cls: 'sm' }), 'Remove'))]
+        h('div', { class: 'row wrap' }, s.maskId ? null : h('button', { class: 'small', onclick: sourceMask }, icon('mask', { cls: 'sm' }), 'Paint a mask'), h('button', { class: 'small', onclick: pick }, 'Another picture'), h('button', { class: 'small ghost', onclick: () => { const old = f.src; f.src = null; Form.save(); Blobs.gc([old.blobId, old.maskId]); this.changed('src', 'settings'); } }, icon('x', { cls: 'sm' }), 'Remove'))]
         : [h('div', { class: 'hint' }, 'Start from a picture (img2img). Inpainting with a mask comes from the editor.'), h('button', { class: 'small', onclick: pick }, icon('image', { cls: 'sm' }), 'Pick a picture')] });
   },
   s_runs() {
@@ -1543,6 +1546,24 @@ async function tweakPic(p, keepSeed) {
   f.src = { blobId: src.blobId, maskId: src.maskId || null, picId: src.picId || null, denoise: clamp(Number(src.denoise ?? 0.8), 0.1, 1), w: src.w, h: src.h, name: src.name || 'Image source', edit: null };
   Form.save(); if (cur) Blobs.gc([cur.blobId, cur.maskId].filter(x => x && x !== src.blobId && x !== src.maskId));
   setOpen('src', true); App.redraw('gen'); toast(src.maskId ? 'Settings, picture + mask loaded' : 'Settings and Image source loaded');
+}
+async function tweakSource(p) {
+  const f = Form.get(), was = f.src; Form.load(p.recipe);
+  try { await setSource(p); } catch (e) { return toast(e.message, 'err'); }
+  if (was?.maskId) { f.src.denoise = 0.6; Form.save(); }
+  setOpen('src', true); App.redraw('gen'); App.show('gen'); setTimeout(() => GenPane.boxes.src?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60);
+  toast('Settings loaded, and this picture is the Image source', 'ok');
+}
+async function tweakEdit(p) { Form.load(p.recipe); if (await editInTab(p)) editMaskNow('Settings are loaded in Generate. Paint over what should change, then Use in Generate.'); }
+async function sourceMask() {
+  const s = Form.get().src; if (!s) return;
+  try {
+    await Paint.load(); const pic = s.picId && Data.pics.get(s.picId);
+    if (s.edit && Paint.tabs.some(t => t.key === s.edit.doc)) await Paint.show(s.edit.doc);
+    else if (pic && pic.blobId === s.blobId) { if (!await editInTab(pic)) return; }
+    else { const r = await Blobs.get(s.blobId); if (!r?.blob) throw new Error('The Image source picture is gone: pick it again'); await Paint.openBlob(r.blob, s.name || 'Image source', s.picId || null); }
+    App.show('edit'); editMaskNow('Paint over what should change, then Use in Generate.');
+  } catch (e) { toast(e.message, 'err'); }
 }
 async function recipeSource(p) {
   const r = p.recipe, s = r.src;
@@ -1721,7 +1742,10 @@ function openViewer(id, ids) {
       ...present([h('div', { class: 'vnav' }, h('button', { class: 'ghost icon', 'aria-label': 'Previous', disabled: i <= 0, onclick: () => go(-1) }, icon('back')), h('span', { class: 'dim', style: { fontSize: '12px' } }, ids.length > 1 ? `${i + 1} / ${ids.length}` : ''), h('button', { class: 'ghost icon', 'aria-label': 'Next', disabled: i >= ids.length - 1, onclick: () => go(1) }, icon('right'))),
       big,
       h('div', { class: 'acts' },
-        r ? act('retry', 'Tweak', () => { m.close(); tweakPic(p); }) : null,
+        r ? h('div', { class: 'bsplit' }, act('retry', 'Tweak', () => { m.close(); tweakPic(p); }), h('button', { class: 'small', 'aria-label': 'More ways to tweak', 'aria-haspopup': 'menu', title: 'Tweak + use as source, Tweak + edit', onclick: e => {
+          const row = (ic, t, sub, fn) => h('button', { role: 'menuitem', onclick: () => { close(); m.close(); fn(p); } }, icon(ic, { cls: 'sm' }), h('span', null, h('b', null, t), sub));
+          const close = popBox(e.currentTarget, [row('retry', 'Tweak', 'load its settings', tweakPic), row('image', 'Tweak + use as source', 'settings and this picture', tweakSource), row('brush', 'Tweak + edit', 'settings, then paint a mask', tweakEdit)], false, 'two');
+        } }, icon('down', { cls: 'sm' }))) : null,
         r && r.seed != null ? act('retry', 'Same seed', () => { m.close(); tweakPic(p, true); }) : null,
         act('brush', 'Edit', () => { m.close(); editOpen(p); }),
         act('image', 'Use as source', async () => { await setSource(p); m.close(); GenPane.changed && App.redraw('gen'); App.show('gen'); toast('It is the Image source now'); }),
@@ -2850,7 +2874,11 @@ function paintFromStudio(asLayer = !!Paint.doc) {
   });
 }
 async function editInTab(p) {
-  try { await Paint.load(); const t = Paint.doc?.srcId === p.id && !Paint.doc.dirty; if (!t) await Paint.openPic(p); App.show('edit'); } catch (e) { toast(e.message, 'err'); }
+  try { await Paint.load(); const t = Paint.doc?.srcId === p.id && !Paint.doc.dirty; if (!t) await Paint.openPic(p); App.show('edit'); return true; } catch (e) { toast(e.message, 'err'); return false; }
+}
+function editMaskNow(text) {
+  Paint.setMaskMode(true); Paint.setTool('brush'); const st = $('#paint .pt-stage'); if (!st) return; st.querySelector('.pt-hint')?.remove();
+  const el = h('div', { class: 'pt-hint' }, text), off = k => { if (k && k !== 'doc') return; el.remove(); st.removeEventListener('pointerdown', gone, true); Paint.listeners.delete(off); }, gone = () => off(); st.append(el); st.addEventListener('pointerdown', gone, true); Paint.listeners.add(off);
 }
 async function editAsLayer(p, key) {
   try {
@@ -2967,13 +2995,13 @@ function seg(options, value, onChange) {
 }
 function field(label, input, hint) { return h('div', null, h('div', { class: 'label' }, label), input, hint ? h('div', { class: 'hint' }, hint) : null); }
 function popMenu(btn, items) { const close = popBox(btn, items.map(it => h('button', { role: 'menuitemradio', 'aria-checked': String(!!it.on), class: it.on ? 'on' : '', onclick: () => { close(); it.onClick(); } }, h('b', null, it.b), h('span', null, it.label), it.on ? icon('check', { cls: 'sm' }) : null))); }
-function popBox(btn, kids, below) {
+function popBox(btn, kids, below, cls) {
   const old = $('.popm'); if (old) { old._close(); if (old._btn === btn) return () => {}; }
-  const el = h('div', { class: 'popm', role: 'menu' }, kids);
+  const el = h('div', { class: 'popm' + (cls ? ' ' + cls : ''), role: 'menu' }, kids);
   const out = e => { if (e.type === 'keydown') { if (e.key === 'Escape') { e.stopPropagation(); close(); } } else if (!el.contains(e.target) && !btn.contains(e.target)) close(); };
   const close = () => { el.remove(); document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', out, true); };
   el._close = close; el._btn = btn; document.body.append(el);
-  const r = btn.getBoundingClientRect(); el.style.right = Math.max(8, innerWidth - r.right) + 'px';
+  const r = btn.getBoundingClientRect(); el.style.right = Math.max(8, Math.min(innerWidth - r.right, innerWidth - el.offsetWidth - 8)) + 'px';
   if (below && r.bottom + 8 + el.offsetHeight < innerHeight) el.style.top = r.bottom + 6 + 'px'; else el.style.bottom = Math.max(8, Math.min(innerHeight - r.top + 8, innerHeight - el.offsetHeight - 8)) + 'px';
   document.addEventListener('pointerdown', out, true); document.addEventListener('keydown', out, true); return close;
 }
