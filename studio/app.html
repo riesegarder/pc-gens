@@ -362,7 +362,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v1.1.6: Tweak + use as source, Tweak + edit">
+<meta name="publish-note" content="v1.1.7: Tapping a suggestion fills in the whole tag">
 </head>
 <body>
 <div id="app"></div>
@@ -370,7 +370,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.1.6';
+const APP_VERSION = '1.1.7';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1199,7 +1199,7 @@ const TagUI = new WeakMap();
 function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', mark, extra, sections = true } = {}) {
   const wrap = h('div', { class: 'stack' }), lines = h('div', { class: 'tags' }), sugs = h('div', { class: 'sugs' }), bar = h('div'), foot = h('div', { class: 'row wrap' });
   const inp = h('input', { type: 'text', placeholder, enterkeyhint: 'enter', autocapitalize: 'off', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' });
-  const toBtn = h('button', { class: 'small tonal tto', onpointerdown: e => e.preventDefault(), onclick: () => pickTo() });
+  const toBtn = h('button', { class: 'small tonal tto', onmousedown: e => e.preventDefault(), onclick: () => pickTo() });
   let hi = -1, shown = [], rows = new Map();
   if (!TagUI.has(list)) TagUI.set(list, { multi: false, sel: new Set(), to: null, last: null });
   const st = TagUI.get(list);
@@ -1304,18 +1304,20 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
     if (at < 0) return; add(splitTags(v.slice(0, at))); inp.value = v.slice(at + 1).replace(/^\s+/, '');
   };
   const suggest = () => {
+    if (press && !press.done) return;
     const q = inp.value; hi = -1;
     if (!q.trim()) { shown = []; sugs.replaceChildren(); return; }
     shown = TagDB.search(q, { extra: extra ? extra() : [], skip: new Set(list.map(x => tagKey(x.t))), max: 6 });
     const exact = shown.some(s => s.k === tagNorm(q)) || list.some(x => tagKey(x.t) === tagNorm(q));
-    const row = (s, i) => h('button', { class: 'sug' + (i === hi ? ' hi' : ''), onpointerdown: e => e.preventDefault(), onclick: () => pick(s.t) },
+    const row = (s, i) => h('button', { class: 'sug' + (i === hi ? ' hi' : ''), 'data-t': s.t, onclick: () => choose(s.t) },
       h('span', { class: 'sx' }, s.t.replace(/\\/g, '')), s.via ? h('span', { class: 'sv' }, '← ' + s.via) : null, s.typo ? h('span', { class: 'sv' }, 'typo?') : null,
       h('span', { class: 'sm ' + (s.kind || 'c' + (s.cat || 0)) }, s.kind === 'trigger' ? 'trigger · ' + trunc(s.from, 18) : s.kind === 'mine' ? (s.count ? fmtCount(s.count) + ' · ' : '') + 'used ' + (s.uses || '') : [TAG_CATS[s.cat], s.count ? fmtCount(s.count) : ''].filter(Boolean).join(' · ')));
-    sugs.replaceChildren(...present([...shown.map(row), !exact ? h('button', { class: 'sug new', onpointerdown: e => e.preventDefault(), onclick: () => pick(q.trim()) }, h('span', { class: 'sx' }, q.trim()), h('span', { class: 'sm' }, TagDB.list && !TagDB.has(q.trim()) ? 'new tag: add as typed' : 'add')) : null,
+    sugs.replaceChildren(...present([...shown.map(row), !exact ? h('button', { class: 'sug new', 'data-t': q.trim(), onclick: () => choose(q.trim()) }, h('span', { class: 'sx' }, q.trim()), h('span', { class: 'sm' }, TagDB.list && !TagDB.has(q.trim()) ? 'new tag: add as typed' : 'add')) : null,
       !TagDB.list ? h('div', { class: 'hint', style: { margin: '2px 4px' } }, TagDB.err ? 'Tag list not loaded (' + TagDB.err + '): only your own tags are suggested' : 'Loading the tag list…') : null]));
   };
   const still = fn => { const sc = inp.closest('.pscroll, .sheet-body'), top = sc ? sc.scrollTop : 0; fn(); if (document.activeElement !== inp) inp.focus({ preventScroll: true }); if (sc) sc.scrollTop = top; };
   const pick = t => still(() => { add([t]); inp.value = ''; suggest(); });
+  let press = null; const choose = (t, p = press) => { if (p) { if (p.done) return; p.done = true; } pick(t); };
   const keep = () => {
     const sc = inp.closest('.pscroll'); if (!sc || document.activeElement !== inp || !Kb.touch) return;
     const b = inp.getBoundingClientRect(), p = sc.getBoundingClientRect(), d = Math.min(b.bottom + 190 - Math.min(p.bottom, Kb.top()), b.top - p.top - 8);
@@ -1331,7 +1333,18 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
     else if (e.key === 'Tab' && shown.length && inp.value.trim()) { e.preventDefault(); pick(shown[Math.max(0, hi)].t); }
     else if (e.key === 'Escape') { inp.value = ''; suggest(); }
   });
-  inp.addEventListener('blur', () => { if (inp.value.trim()) { add(splitTags(inp.value)); inp.value = ''; } sugs.replaceChildren(); shown = []; });
+  const leave = () => { if (inp.value.trim()) { add(splitTags(inp.value)); inp.value = ''; } sugs.replaceChildren(); shown = []; };
+  inp.addEventListener('blur', () => { if (!press) leave(); });
+  sugs.addEventListener('mousedown', e => e.preventDefault());
+  sugs.addEventListener('pointerdown', e => {
+    const b = e.target.closest('.sug'); if (!b) return; const p = press = { t: b.dataset.t, x: e.clientX, y: e.clientY };
+    const end = ev => {
+      for (const k of ['pointerup', 'pointercancel']) document.removeEventListener(k, end, true);
+      if (ev.type === 'pointerup' && Math.hypot(ev.clientX - p.x, ev.clientY - p.y) < 14) { setTimeout(() => { choose(p.t, p); if (press === p) press = null; }, 120); return; }
+      press = null; if (document.activeElement !== inp) leave();
+    };
+    for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, end, true);
+  });
   foot.append(...(sections ? [h('button', { class: 'small ghost', onclick: () => newSection() }, icon('folder', { cls: 'sm' }), 'New section')] : []),
     h('button', { class: 'small ghost', onclick: () => tagTextSheet(list, () => upd(), sections) }, icon('lines', { cls: 'sm' }), 'Edit as text'),
     h('button', { class: 'small ghost', onclick: () => copyText(tagsText(Form.on(list)), 'Tags copied') }, icon('copy', { cls: 'sm' }), 'Copy'),
