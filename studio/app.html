@@ -154,34 +154,40 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 .tl.hd .tl-w { background: transparent; color: #b5b5ba; font-size: 12px; } .tl.off .tl-w { display: none; }
 .tbrk { flex: 1; display: flex; align-items: center; gap: 8px; color: #a9a9ae; font: 700 11px var(--font); letter-spacing: .08em; } .tbrk::before, .tbrk::after { content: ''; flex: 1; border-top: 1.5px dashed #5a5a60; }
 .tl.off .tbrk { opacity: .45; text-decoration: line-through; }
-.tdock { position: sticky; bottom: 0; z-index: 3; display: flex; flex-direction: column; gap: 7px; padding: 8px; border: 1px solid #4a4a50; border-radius: 12px; background: #2a2a2c; box-shadow: 0 -8px 20px rgba(0, 0, 0, .45); }
-.pscroll .tdock { bottom: -14px; } .sheet-body .tdock { bottom: -12px; }
-.tdock .top { display: flex; align-items: center; gap: 4px; } .tdock .top input { flex: 1; min-width: 0; min-height: 36px; font: 13px var(--mono); } .tdock .top b { flex: 1; font-size: 13px; padding-left: 4px; } .tdock .top button { min-height: 36px; }
+.tdock { position: relative; z-index: 3; display: flex; flex-direction: column; gap: 7px; } .sec:has(.tdock) { overflow: visible; }
+.tdock.act { position: sticky; bottom: 0; padding: 8px; border: 1px solid #4a4a50; border-radius: 12px; background: #2a2a2c; box-shadow: 0 -8px 20px rgba(0, 0, 0, .45); } .pscroll .tdock.act { bottom: -14px; } .sheet-body .tdock.act { bottom: -12px; }
+.tdock .top { display: flex; align-items: center; gap: 4px; } .tdock .top b { flex: 1; font-size: 13px; padding-left: 4px; } .tdock .top button { min-height: 36px; }
 .tdock .ops { display: flex; gap: 5px; } .tdock .g { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; color: #a5a5aa; white-space: nowrap; } .tdock .g.w2 { flex-grow: 2; } .tdock .g.w3 { flex-grow: 2.9; }
 .tdock .r { display: flex; width: 100%; height: 38px; border-radius: 9px; overflow: hidden; background: #3c3c41; }
 .tdock .r button { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 0; border: 0; border-radius: 0; background: transparent; color: #f0f0f0; font-size: 20px; } .tdock .r button + button { border-left: 1px solid #2a2a2c; } .tdock .r button:disabled { opacity: .35; }
 .tdock .r.st { background: var(--accent-bg); } .tdock .r.st input { flex: 1.2 1 0; min-width: 0; width: 0; height: 100%; min-height: 0; padding: 0 2px; border: 0; border-radius: 0; background: #17171a; text-align: center; font: 600 14px var(--font); font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
 .tdock .r.st input::-webkit-inner-spin-button { display: none; } .up svg { transform: rotate(180deg); }
-.tadd .tto { flex: none; max-width: 42%; } .tadd .tto span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tadd .tto { flex: none; max-width: 42%; min-height: 32px; height: 32px; padding: 0 6px 0 9px; gap: 3px; font-size: 12.5px; } .tadd .tto span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sec-hw { display: flex; align-items: center; } .sec-hw .sec-h { flex: 1; min-width: 0; } .sec-eye { flex: none; width: 42px; min-width: 42px; padding: 0; color: #8a8a90; } .sec.isoff .sec-b .tags, .sec.isoff .sec-p { opacity: .45; }
-.tadd { display: flex; gap: 6px; }
-.tadd input { font-family: var(--mono); font-size: 13px; }
+.tline { display: flex; gap: 6px; align-items: center; } .tline[hidden], .tdock .top[hidden] { display: none; } .tline > button { flex: none; min-height: 42px; }
+.tadd { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; height: 42px; padding: 0 4px; border: 1px solid #45454a; border-radius: 11px; background: #1b1b1c; } .tadd:focus-within { border-color: var(--accent-bg); }
+.tadd input { flex: 1; min-width: 0; width: 0; height: 100%; min-height: 0; padding: 0 2px; border: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent; font-family: var(--mono); font-size: 13px; }
+.tchip { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 9px; border-radius: 8px; background: #38383c; color: #fff; font-size: 12.5px; font-weight: 600; } .tadd.ed .tchip { background: var(--accent-bg); }
+.tl.lifted { opacity: .25; } .tags { position: relative; } .tl .tl-t { touch-action: pan-y; }
+.tghost { position: fixed; z-index: 900; pointer-events: none; border-radius: 11px; overflow: hidden; background: #1f1f20; box-shadow: 0 14px 34px #000d, 0 0 0 1.5px var(--accent); transform: rotate(-1deg); } .tghost .tl { opacity: 1; }
+.tdrop { position: fixed; height: 3px; margin-top: -2px; border-radius: 2px; background: var(--accent); z-index: 902; pointer-events: none; box-shadow: 0 0 0 1px #0008; } .tdrop::before { content: ''; position: absolute; left: -4px; top: -3.5px; width: 10px; height: 10px; border-radius: 5px; background: var(--accent); }
+.ttip { position: fixed; z-index: 901; pointer-events: none; padding: 4px 10px; border-radius: 8px; background: var(--accent-bg); color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .tmiss { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: #e9a700; }
 .wstep { display: flex; align-items: center; gap: 4px; }
 .wstep input { width: 70px; text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
 .wstep input::-webkit-inner-spin-button, .wstep input::-webkit-outer-spin-button { -webkit-appearance: none; display: none; margin: 0; }
 .wstep button { min-width: 40px; padding: 0; }
 
-.sugs { display: flex; flex-direction: column; gap: 2px; }
+.sugs { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 6px; z-index: 5; display: flex; flex-direction: column; gap: 2px; padding: 4px; max-height: 300px; overflow-y: auto; border: 1px solid #4a4a50; border-radius: 12px; background: #2a2a2c; box-shadow: 0 -8px 24px rgba(0, 0, 0, .7); } .sugs.down { bottom: auto; top: 46px; margin: 0; box-shadow: 0 12px 24px rgba(0, 0, 0, .7); }
 .sugs:empty { display: none; }
-.sug { justify-content: flex-start; gap: 8px; min-height: 38px; padding: 4px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); text-align: left; font-weight: 400; }
-.sug.hi { border-color: var(--accent-bg); }
+.sug { justify-content: flex-start; gap: 8px; min-height: 38px; padding: 4px 10px; border-radius: 9px; border: 1px solid transparent; background: transparent; text-align: left; font-weight: 400; flex: none; }
+.sug.hi { background: #10304a; }
 .sug .sx { font: 13px var(--mono); color: var(--fg2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .sug .sv { font-size: 11px; color: var(--dim); white-space: nowrap; }
 .sug .sm { margin-left: auto; font-size: 11px; color: var(--dim); white-space: nowrap; flex: none; }
 .sug .sm.c4 { color: var(--green); } .sug .sm.c3 { color: var(--purple); } .sug .sm.c1 { color: var(--orange); } .sug .sm.c5 { color: #777; }
 .sug .sm.trigger { color: #e9a700; } .sug .sm.mine { color: var(--accent); }
-.sug.new .sx { color: var(--fg); } .sug.new { border-style: dashed; }
+.sug.new .sx { color: var(--fg); }
 #paint { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #1b1b1c; }
 .pt-opts { display: flex; gap: 10px; align-items: center; overflow-x: auto; padding: 6px 10px; min-height: 56px; border-bottom: 1px solid #333336; scrollbar-width: none; }
 .pt-opts > * { flex: none; }
@@ -362,7 +368,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v1.1.7: Tapping a suggestion fills in the whole tag">
+<meta name="publish-note" content="v1.2.0: One textbox to add and edit tags, drag tags and sections">
 </head>
 <body>
 <div id="app"></div>
@@ -370,7 +376,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.1.7';
+const APP_VERSION = '1.2.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1197,10 +1203,11 @@ const Kb = {
 Kb.init();
 const TagUI = new WeakMap();
 function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', mark, extra, sections = true } = {}) {
-  const wrap = h('div', { class: 'stack' }), lines = h('div', { class: 'tags' }), sugs = h('div', { class: 'sugs' }), bar = h('div'), foot = h('div', { class: 'row wrap' });
+  const wrap = h('div', { class: 'stack' }), lines = h('div', { class: 'tags' }), sugs = h('div', { class: 'sugs' }), bar = h('div', { class: 'ops' }), foot = h('div', { class: 'row wrap' });
   const inp = h('input', { type: 'text', placeholder, enterkeyhint: 'enter', autocapitalize: 'off', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' });
   const toBtn = h('button', { class: 'small tonal tto', onmousedown: e => e.preventDefault(), onclick: () => pickTo() });
-  let hi = -1, shown = [], rows = new Map();
+  const chip = h('span', { class: 'tchip' }), doneBtn = h('button', { class: 'small', onclick: () => { leave(); done(); } }, 'Done'), box = h('div', { class: 'tadd' }, chip, inp, toBtn), line = h('div', { class: 'tline' }, box, doneBtn), top = h('div', { class: 'top' }), dock = h('div', { class: 'tdock' }, sugs, line, top, bar);
+  let hi = -1, shown = [], rows = new Map(), cur = null, w0 = 1, orig = '', fresh = true;
   if (!TagUI.has(list)) TagUI.set(list, { multi: false, sel: new Set(), to: null, last: null });
   const st = TagUI.get(list);
   const sel = () => list.filter(x => st.sel.has(x)), isB = x => x.t === 'BREAK';
@@ -1208,12 +1215,15 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
   const setW = (x, w) => { w = clamp(Math.round(w * 100) / 100, 0, 3); if (isSec(x)) x.w = w; else if (!isB(x)) x.t = tagMake(tagParse(x.t).name, w); };
   const still0 = fn => { const sc = wrap.closest('.pscroll, .sheet-body'), top = sc ? sc.scrollTop : 0; fn(); if (sc) sc.scrollTop = top; };
   const upd = () => { const k = wrap.contains(document.activeElement) ? document.activeElement.dataset.k : null; still0(() => { changed(); drawLines(); }); if (k) wrap.querySelector('[data-k="' + k + '"]')?.focus({ preventScroll: true }); };
-  const seen = x => { const sc = wrap.closest('.pscroll, .sheet-body'), el = rows.get(x); if (!sc || !el || !bar.className) return; const d = el.getBoundingClientRect().bottom + 6 - bar.getBoundingClientRect().top; if (d > 0) sc.scrollTop += d; };
+  const seen = x => { const sc = wrap.closest('.pscroll, .sheet-body'), el = rows.get(x); if (!sc || !el || !dock.classList.contains('act')) return; const d = el.getBoundingClientRect().bottom + 6 - dock.getBoundingClientRect().top; if (d > 0) sc.scrollTop += d; };
   const tap = (x, e) => {
+    if (noClick) return; leave();
     if (e.shiftKey && st.last && list.includes(st.last)) { st.multi = true; const o = list.filter(y => rows.has(y)), a = o.indexOf(st.last), b = o.indexOf(x); for (let i = Math.min(a, b); i <= Math.max(a, b); i++) if (isSec(o[i]) === isSec(x)) st.sel.add(o[i]); return upd(); }
     if (e.ctrlKey || e.metaKey) st.multi = true;
     if (st.multi) st.sel.has(x) ? st.sel.delete(x) : st.sel.add(x); else { const was = st.sel.has(x); st.sel.clear(); if (!was) st.sel.add(x); }
-    st.last = x; upd(); if (st.sel.has(x)) seen(x);
+    st.last = x; if (!st.multi && st.sel.has(x)) st.to = isSec(x) ? x : Secs.parent(list, x);
+    upd(); if (st.sel.has(x)) seen(x);
+    if (!Kb.touch && !st.multi && st.sel.has(x) && !isB(x)) { inp.focus({ preventScroll: true }); if (cur) inp.select(); }
   };
   const done = () => { st.multi = false; st.sel.clear(); upd(); };
   const row = (o, max) => {
@@ -1222,52 +1232,57 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
       h('button', { class: 'tl-eye', 'aria-pressed': String(!x.off), 'aria-label': (x.off ? 'Show ' : 'Hide ') + name, onclick: () => { x.off = x.off ? undefined : true; upd(); } }, icon(x.off ? 'eyeoff' : 'eye', { cls: 'sm' })),
       Array.from({ length: l }, () => h('span', { class: 'tl-in' })),
       hd ? h('button', { class: 'tl-fold', 'aria-expanded': String(!x.fold), 'aria-label': (x.fold ? 'Open ' : 'Fold ') + name, onclick: () => { x.fold = x.fold ? undefined : true; upd(); } }, icon(x.fold ? 'right' : 'down', { cls: 'sm' })) : null,
-      h('button', { class: 'tl-t', 'aria-pressed': String(st.sel.has(x)), onclick: e => tap(x, e), oncontextmenu: e => { e.preventDefault(); st.multi = true; st.sel.add(x); st.last = x; upd(); } },
+      h('button', { class: 'tl-t', 'aria-pressed': String(st.sel.has(x)), onclick: e => tap(x, e), onpointerdown: e => grab(x, e), oncontextmenu: e => { e.preventDefault(); if (!Kb.touch) several(x); } },
         isB(x) ? h('span', { class: 'tbrk' }, 'BREAK') : h('span', { class: 'x' }, name, hd ? h('small', null, String(Secs.tags(list, x).filter(y => !isB(y)).length)) : trig ? h('small', null, 'trigger') : null),
         isB(x) || (hd && Math.abs(wOf(x) - 1) < 0.001) ? null : h('span', { class: 'tl-w' }, hd ? null : h('u', { style: { width: (max > 0 ? Math.round(clamp(eff / max, 0, 1) * 100) : 0) + '%' } }), h('b', null, (hd ? '×' : '') + fmtW(hd ? wOf(x) : eff)))));
     rows.set(x, el); return el;
   };
+  const several = x => { leave(); st.multi = true; if (x) { st.sel.add(x); st.last = x; } upd(); };
   const drawRows = () => {
     rows = new Map(); const w = Secs.walk(Secs.norm(list)), max = Math.max(0, ...w.filter(o => !isSec(o.x) && !isB(o.x) && !o.x.off && !o.off).map(o => wOf(o.x) * o.m));
     lines.replaceChildren(...(list.length ? w.filter(o => !o.fold).map(o => row(o, max)) : [h('div', { class: 'hint' }, 'No tags yet.')]));
   };
   const drawBar = () => {
     const S = sel(), one = S.length === 1 && !st.multi ? S[0] : null, W = S.filter(x => !isB(x));
-    bar.className = S.length || st.multi ? 'tdock' : ''; if (!bar.className) { bar.replaceChildren(); return; }
+    dock.classList.toggle('act', !!S.length || st.multi); drawBox(one);
     const tags = S.filter(x => !isSec(x)).length, secs = S.length - tags, anyOn = S.some(x => !x.off);
+    top.hidden = !st.multi; top.replaceChildren(...(st.multi ? [h('b', null, S.length ? [tags ? plural(tags, 'tag') : '', secs ? plural(secs, 'section') : ''].filter(Boolean).join(' + ') + ' selected' : 'Tap lines to select them'),
+      h('button', { class: 'small ghost', 'data-k': 'all', onclick: () => { for (const x of list) if (!isSec(x)) st.sel.add(x); upd(); } }, 'All tags'), h('button', { class: 'small ghost', 'data-k': 'done', onclick: done }, 'Done')] : []));
+    if (!S.length && !st.multi) { bar.replaceChildren(); bar.hidden = true; return; } bar.hidden = false;
     const live = () => { changed(); drawRows(); };
-    let name = null;
-    if (one && !isB(one)) {
-      name = h('input', { type: 'text', value: nameOf(one), 'aria-label': isSec(one) ? 'Section name' : 'Tag text', 'data-k': 'name', autocapitalize: 'off', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done' });
-      let w0 = wOf(one); name.onfocus = () => { w0 = wOf(one); };
-      name.oninput = () => { const v = name.value.trim(); if (!v) return; if (isSec(one)) one.sec = v; else one.t = tagMake(v, w0); live(); };
-      name.onchange = () => { const v = name.value.trim(); if (!v) { name.value = nameOf(one); return; } if (isSec(one)) return; const parts = splitTags(v), i = list.indexOf(one); if (i < 0 || (parts.length < 2 && tagParse(v).name === v)) return; const w = w0; setTimeout(() => { const at = list.indexOf(one); if (at < 0) return; one.t = tagParse(parts[0]).name === parts[0] ? tagMake(parts[0], w) : parts[0]; list.splice(at + 1, 0, ...parts.slice(1).map(t => ({ t, ...(one.l ? { l: one.l } : {}) }))); upd(); }, 0); };
-      name.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } };
-    }
     const same = W.length && W.every(x => Math.abs(wOf(x) - wOf(W[0])) < 0.001);
     const num = h('input', { type: 'number', step: '0.05', min: 0, max: 3, inputmode: 'decimal', enterkeyhint: 'done', value: same ? fmtW(wOf(W[0])) : '', placeholder: '–', disabled: !W.length, 'data-k': 'num', 'aria-label': 'Strength', onfocus: () => num.select() });
     const math = h('span'); const o1 = one && !isB(one) ? () => Secs.walk(list).find(o => o.x === one) : null;
     const drawMath = () => { const o = o1 && o1(); math.textContent = o && Math.abs(o.m - 1) > 0.001 ? fmtW(wOf(one)) + ' × ' + fmtW(o.m) + ' = ' + fmtW(wOf(one) * o.m) : isSec(one) ? 'Multiplier' : 'Strength'; };
-    num.oninput = () => { const v = Number(num.value); if (num.value.trim() === '' || isNaN(v)) return; for (const x of W) setW(x, v); live(); drawMath(); };
+    num.oninput = () => { const v = Number(num.value); if (num.value.trim() === '' || isNaN(v)) return; for (const x of W) setW(x, v); if (cur) w0 = wOf(cur); live(); drawMath(); };
     num.onchange = () => { if (num.value.trim() === '' ? same : true) num.value = W.length ? fmtW(wOf(W[0])) : ''; };
     num.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); num.blur(); } };
     drawMath();
     const B = (k, label, fn, kid, dis) => h('button', { 'aria-label': label, title: label, 'data-k': k, disabled: dis, onclick: fn }, kid);
     const bump = d => { for (const x of W) setW(x, wOf(x) + d); upd(); }, G = (cls, label, r, ...kids) => h('div', { class: 'g ' + cls }, h('div', { class: 'r ' + r }, kids), label), mv = d => { Secs.move(list, S, d); upd(); if (d > 0) seen(S[S.length - 1]); };
     bar.replaceChildren(
-      h('div', { class: 'top' }, name || h('b', null, one ? 'BREAK' : S.length ? [tags ? plural(tags, 'tag') : '', secs ? plural(secs, 'section') : ''].filter(Boolean).join(' + ') + ' selected' : 'Tap lines to select them'),
-        st.multi ? h('button', { class: 'small ghost', 'data-k': 'all', onclick: () => { for (const x of list) if (!isSec(x)) st.sel.add(x); upd(); } }, 'All tags') : h('button', { class: 'small ghost', 'data-k': 'multi', onclick: () => { st.multi = true; upd(); } }, 'Several'),
-        h('button', { class: 'small ghost', 'data-k': 'done', onclick: done }, 'Done')),
-      h('div', { class: 'ops' },
         G('w3', math, 'st', B('dec', 'Weaker', () => bump(-0.05), '−', !W.length), num, B('inc', 'Stronger', () => bump(0.05), '+', !W.length)),
         G('w2', 'Move', '', h('button', { class: 'up', 'aria-label': 'Move up', title: 'Move up', 'data-k': 'up', disabled: !S.length, onclick: () => mv(-1) }, icon('down', { cls: 'sm' })), B('dn', 'Move down', () => mv(1), icon('down', { cls: 'sm' }), !S.length)),
         G('', anyOn || !S.length ? 'Hide' : 'Show', '', B('hide', anyOn ? 'Hide' : 'Show', () => { for (const x of S) x.off = anyOn ? true : undefined; upd(); }, icon(anyOn || !S.length ? 'eyeoff' : 'eye', { cls: 'sm' }), !S.length)),
+        ...(one && isSec(one) ? [G('', 'Name', '', B('ren', 'Rename', async () => { const n = await Modal.prompt({ title: 'Rename the section', value: one.sec }); if (n?.trim()) { one.sec = n.trim(); upd(); } }, icon('pen', { cls: 'sm' })))] : []),
         ...(sections ? [G('', 'Section', '', B('sec', 'Put into a section', () => toSection(S), icon('folder', { cls: 'sm' }), !S.length))] : []),
         G('', 'Remove', '', B('del', 'Remove', async () => {
           const r = Secs.roots(list, S), n = new Set([...r, ...r.flatMap(x => Secs.inside(list, x))].filter(x => !isSec(x))).size, k = r.filter(isSec);
           if (k.some(x => Secs.inside(list, x).length) && !await Modal.confirm(`Remove ${k.length === 1 ? '"' + secName(k[0]) + '"' : plural(k.length, 'section')} and ${k.length === r.length ? 'what is in ' + (k.length > 1 ? 'them' : 'it') : 'the other selected tags'} (${plural(n, 'tag')})?`, { okLabel: 'Remove', danger: true })) return;
           for (const x of r) Secs.take(list, x); done();
-        }, icon('trash', { cls: 'sm' }), !S.length))));
+        }, icon('trash', { cls: 'sm' }), !S.length)));
+  };
+  const drawBox = one => {
+    const ed = one && !isB(one) && !isSec(one) ? one : null; line.hidden = st.multi; box.classList.toggle('ed', !!ed); chip.replaceChildren(icon(ed ? 'pen' : 'plus', { size: 13 }), ed ? 'Edit' : 'Add');
+    doneBtn.style.display = ed ? '' : 'none'; toBtn.style.display = !ed && list.some(isSec) ? '' : 'none'; inp.placeholder = ed ? 'Tag text' : st.to ? 'Add tags to ' + secName(st.to) + '…' : placeholder; inp.setAttribute('aria-label', ed ? 'Tag text' : 'Add tags');
+    if (ed !== cur) { cur = ed; inp.value = ed ? nameOf(ed) : ''; fresh = true; if (ed) { w0 = wOf(ed); orig = nameOf(ed); } closeSugs(); } else if (ed) { w0 = wOf(ed); if (document.activeElement !== inp) inp.value = nameOf(ed); }
+  };
+  const closeSugs = () => { shown = []; hi = -1; sugs.replaceChildren(); };
+  const commit = () => {
+    const x = cur, v = inp.value.trim(); if (!x || !list.includes(x)) return; if (!v) { x.t = tagMake(orig, w0); inp.value = nameOf(x); changed(); drawRows(); return; }
+    const parts = splitTags(v); if (!parts.length || (parts.length < 2 && parts[0] === nameOf(x))) return;
+    const first = tagParse(parts[0]); x.t = first.name === parts[0] ? tagMake(parts[0], w0) : parts[0]; w0 = wOf(x); inp.value = nameOf(x);
+    list.splice(list.indexOf(x) + 1, 0, ...parts.slice(1).map(t => ({ t, ...(x.l ? { l: x.l } : {}) }))); still0(() => { changed(); drawLines(); });
   };
   const newSection = async items => {
     const n = await Modal.prompt({ title: 'New section', label: 'Name', placeholder: 'e.g. Pose, Clothes, Background', okLabel: 'Create' }); if (n == null) return;
@@ -1283,14 +1298,13 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
       ...hs.map(x => ({ icon: 'folder', label: (one ? 'Put it into ' : '') + Secs.path(list, x), meta: plural(Secs.tags(list, x).length, 'tag'), onClick: () => go(x) })), hs.length ? { sep: true } : null,
       { icon: 'plus', label: 'New section around ' + (r.length === 1 ? 'it' : 'them') + '…', onClick: () => newSection(items) },
       r.some(x => Secs.lv(x)) ? { icon: 'x', label: 'Out of all sections', onClick: () => go(null) } : null,
-      one ? { icon: 'layers', label: 'Ungroup', meta: 'the tags stay', onClick: () => { Secs.ungroup(list, one); done(); } } : null,
-      one ? { icon: 'plus', label: 'Type tags into it', onClick: () => { st.to = one; one.fold = undefined; done(); inp.focus({ preventScroll: true }); } } : null]);
+      one ? { icon: 'layers', label: 'Ungroup', meta: 'the tags stay', onClick: () => { Secs.ungroup(list, one); done(); } } : null]);
   };
   const pickTo = () => Modal.menu('Typed tags go into', [{ icon: st.to ? 'dot' : 'check', label: 'No section', onClick: () => { st.to = null; upd(); } }, ...Secs.heads(list).map(x => ({ icon: st.to === x ? 'check' : 'dot', label: Secs.path(list, x), onClick: () => { st.to = x; upd(); } }))]);
   const drawLines = () => {
     for (const x of [...st.sel]) if (!list.includes(x)) st.sel.delete(x); if (st.to && !list.includes(st.to)) st.to = null;
     drawRows(); const to = st.to ? secName(st.to) : 'no section';
-    toBtn.style.display = list.some(isSec) ? '' : 'none'; toBtn.replaceChildren(h('span', null, 'into ' + to), icon('down', { cls: 'sm' })); toBtn.setAttribute('aria-label', 'Typed tags go into ' + to);
+    toBtn.replaceChildren(h('span', null, to), icon('down', { cls: 'sm' })); toBtn.setAttribute('aria-label', 'Typed tags go into ' + to);
     drawBar();
   };
   const add = tags => {
@@ -1306,35 +1320,42 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
   const suggest = () => {
     if (press && !press.done) return;
     const q = inp.value; hi = -1;
-    if (!q.trim()) { shown = []; sugs.replaceChildren(); return; }
-    shown = TagDB.search(q, { extra: extra ? extra() : [], skip: new Set(list.map(x => tagKey(x.t))), max: 6 });
-    const exact = shown.some(s => s.k === tagNorm(q)) || list.some(x => tagKey(x.t) === tagNorm(q));
+    if (!q.trim()) return closeSugs();
+    const others = list.filter(x => x !== cur); shown = TagDB.search(q, { extra: extra ? extra() : [], skip: new Set(others.map(x => tagKey(x.t))), max: 6 });
+    const exact = shown.some(s => s.k === tagNorm(q)) || others.some(x => tagKey(x.t) === tagNorm(q));
     const row = (s, i) => h('button', { class: 'sug' + (i === hi ? ' hi' : ''), 'data-t': s.t, onclick: () => choose(s.t) },
       h('span', { class: 'sx' }, s.t.replace(/\\/g, '')), s.via ? h('span', { class: 'sv' }, '← ' + s.via) : null, s.typo ? h('span', { class: 'sv' }, 'typo?') : null,
       h('span', { class: 'sm ' + (s.kind || 'c' + (s.cat || 0)) }, s.kind === 'trigger' ? 'trigger · ' + trunc(s.from, 18) : s.kind === 'mine' ? (s.count ? fmtCount(s.count) + ' · ' : '') + 'used ' + (s.uses || '') : [TAG_CATS[s.cat], s.count ? fmtCount(s.count) : ''].filter(Boolean).join(' · ')));
-    sugs.replaceChildren(...present([...shown.map(row), !exact ? h('button', { class: 'sug new', 'data-t': q.trim(), onclick: () => choose(q.trim()) }, h('span', { class: 'sx' }, q.trim()), h('span', { class: 'sm' }, TagDB.list && !TagDB.has(q.trim()) ? 'new tag: add as typed' : 'add')) : null,
+    sugs.replaceChildren(...present([...shown.map(row), !exact ? h('button', { class: 'sug new', 'data-t': q.trim(), onclick: () => choose(q.trim()) }, h('span', { class: 'sx' }, q.trim()), h('span', { class: 'sm' }, cur ? 'as typed' : TagDB.list && !TagDB.has(q.trim()) ? 'new tag: add as typed' : 'add')) : null,
       !TagDB.list ? h('div', { class: 'hint', style: { margin: '2px 4px' } }, TagDB.err ? 'Tag list not loaded (' + TagDB.err + '): only your own tags are suggested' : 'Loading the tag list…') : null]));
+    const sc = wrap.closest('.pscroll, .sheet-body'), b = dock.getBoundingClientRect(), a = sc ? sc.getBoundingClientRect() : { top: 0, bottom: innerHeight }, up = b.top - a.top - 12, dn = a.bottom - box.getBoundingClientRect().bottom - 12, below = up < Math.min(190, sugs.scrollHeight) && dn > up;
+    sugs.classList.toggle('down', below); sugs.style.maxHeight = clamp(below ? dn : up, 90, 300) + 'px'; if (below) sugs.style.top = box.getBoundingClientRect().bottom - b.top + 5 + 'px'; else sugs.style.top = '';
   };
   const still = fn => { const sc = inp.closest('.pscroll, .sheet-body'), top = sc ? sc.scrollTop : 0; fn(); if (document.activeElement !== inp) inp.focus({ preventScroll: true }); if (sc) sc.scrollTop = top; };
-  const pick = t => still(() => { add([t]); inp.value = ''; suggest(); });
+  const pick = t => still(() => { if (cur) { cur.t = tagMake(t, w0); inp.value = t; changed(); drawRows(); closeSugs(); } else { add([t]); inp.value = ''; suggest(); } });
   let press = null; const choose = (t, p = press) => { if (p) { if (p.done) return; p.done = true; } pick(t); };
   const keep = () => {
-    const sc = inp.closest('.pscroll'); if (!sc || document.activeElement !== inp || !Kb.touch) return;
-    const b = inp.getBoundingClientRect(), p = sc.getBoundingClientRect(), d = Math.min(b.bottom + 190 - Math.min(p.bottom, Kb.top()), b.top - p.top - 8);
+    const sc = inp.closest('.pscroll'); if (!sc || document.activeElement !== inp || !Kb.touch || dock.classList.contains('act')) return;
+    const b = inp.getBoundingClientRect(), p = sc.getBoundingClientRect(), d = Math.min(b.bottom + 14 - Math.min(p.bottom, Kb.top()), b.top - p.top - 8);
     if (d > 0) sc.scrollTop += d;
   };
   const go = debounce(suggest, 70);
-  inp.addEventListener('focus', () => { if (Kb.touch) { setTimeout(keep, 350); Kb.wait(keep); } TagDB.ensure()?.then(() => { if (document.activeElement === inp && inp.value) suggest(); }); });
-  const typed = e => { if (e && e.isComposing) { go(); return; } if (/^\s/.test(inp.value)) inp.value = inp.value.replace(/^\s+/, ''); if (/[,\n]/.test(inp.value)) still(() => { cut(); suggest(); }); else go(); };
+  inp.addEventListener('focus', () => { if (Kb.touch) { setTimeout(keep, 350); Kb.wait(keep); } TagDB.ensure()?.then(() => { if (document.activeElement === inp && inp.value && !fresh) suggest(); }); });
+  const typed = e => {
+    fresh = false;
+    if (cur) { const v = inp.value.trim(); if (v && splitTags(v).length < 2) { cur.t = tagMake(v, w0); changed(); drawRows(); } go(); return; }
+    if (e && e.isComposing) { go(); return; } if (/^\s/.test(inp.value)) inp.value = inp.value.replace(/^\s+/, ''); if (/[,\n]/.test(inp.value)) still(() => { cut(); suggest(); }); else go();
+  };
   inp.addEventListener('input', typed); inp.addEventListener('compositionend', () => setTimeout(typed, 0));
   inp.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); if (hi >= 0 && shown[hi]) pick(shown[hi].t); else if (inp.value.trim()) still(() => { add(splitTags(inp.value)); inp.value = ''; suggest(); }); }
+    if (e.key === 'Enter') { e.preventDefault(); if (hi >= 0 && shown[hi]) pick(shown[hi].t); else if (cur) { commit(); still(() => { st.sel.clear(); drawLines(); }); } else if (inp.value.trim()) still(() => { add(splitTags(inp.value)); inp.value = ''; suggest(); }); }
     else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && shown.length) { e.preventDefault(); hi = e.key === 'ArrowDown' ? (hi + 1 >= shown.length ? -1 : hi + 1) : (hi - 1 < -1 ? shown.length - 1 : hi - 1); [...sugs.querySelectorAll('.sug')].forEach((b, i) => b.classList.toggle('hi', i === hi)); }
     else if (e.key === 'Tab' && shown.length && inp.value.trim()) { e.preventDefault(); pick(shown[Math.max(0, hi)].t); }
-    else if (e.key === 'Escape') { inp.value = ''; suggest(); }
+    else if (e.key === 'Escape' && (cur || inp.value || st.sel.size)) { e.stopPropagation(); if (cur) { const ch = nameOf(cur) !== orig; cur.t = tagMake(orig, w0); inp.value = nameOf(cur); changed(); drawRows(); closeSugs(); if (!ch) done(); } else if (inp.value) { inp.value = ''; suggest(); } else if (st.sel.size) done(); }
   });
-  const leave = () => { if (inp.value.trim()) { add(splitTags(inp.value)); inp.value = ''; } sugs.replaceChildren(); shown = []; };
-  inp.addEventListener('blur', () => { if (!press) leave(); });
+  const leave = () => { if (cur) commit(); else if (inp.value.trim()) { const v = inp.value; inp.value = ''; add(splitTags(v)); } closeSugs(); };
+  let held = false; for (const el of [lines, bar]) el.addEventListener('pointerdown', () => { held = true; const end = () => { for (const k of ['pointerup', 'pointercancel']) document.removeEventListener(k, end, true); setTimeout(() => { held = false; if (document.activeElement !== inp && !drag) leave(); }, 80); }; for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, end, true); }, true);
+  inp.addEventListener('blur', () => { if (!press && !held) leave(); });
   sugs.addEventListener('mousedown', e => e.preventDefault());
   sugs.addEventListener('pointerdown', e => {
     const b = e.target.closest('.sug'); if (!b) return; const p = press = { t: b.dataset.t, x: e.clientX, y: e.clientY };
@@ -1345,12 +1366,54 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
     };
     for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, end, true);
   });
+  let drag = null, noClick = false;
+  lines.addEventListener('touchmove', e => { if (drag?.up) e.preventDefault(); }, { passive: false });
+  const grab = (x, e) => {
+    if (e.button || drag) return; const touch = e.pointerType === 'touch', g = drag = { x, x0: e.clientX, y0: e.clientY, px: e.clientX, py: e.clientY, up: false, moved: false };
+    const sc = wrap.closest('.pscroll, .sheet-body');
+    const lift = () => {
+      g.up = true; g.items = Secs.roots(list, st.sel.has(x) && st.sel.size > 1 ? sel() : [x]); g.set = new Set(g.items.flatMap(y => [y, ...Secs.inside(list, y)]));
+      const els = [...g.set].map(y => rows.get(y)).filter(Boolean), r = rows.get(x).getBoundingClientRect(); g.dx = g.px - r.left; g.dy = g.py - r.top;
+      g.ghost = h('div', { class: 'tghost', style: { width: r.width - 16 + 'px' } }, els.slice(0, 6).map(el => el.cloneNode(true)), els.length > 6 ? h('div', { class: 'hint', style: { padding: '5px 12px' } }, '+ ' + (els.length - 6) + ' more') : null);
+      g.tip = h('div', { class: 'ttip' }); g.line = h('div', { class: 'tdrop' }); document.body.append(g.ghost); els.forEach(el => el.classList.add('lifted')); document.body.style.userSelect = 'none';
+      if (touch) { try { navigator.vibrate?.(12); } catch (er) { } } place();
+    };
+    const where = () => {
+      const vis = [...rows].filter(([y]) => !g.set.has(y)); let i = 0; while (i < vis.length) { const r = vis[i][1].getBoundingClientRect(); if (g.py < r.top + r.height / 2) break; i++; }
+      const a = vis[i - 1]?.[0], b = vis[i]?.[0], ra = vis[i - 1]?.[1].getBoundingClientRect(), max = a ? Secs.lv(a) + (isSec(a) ? 1 : 0) : 0, min = b ? Math.min(Secs.lv(b), max) : 0;
+      let l = a && g.py <= ra.bottom + 2 ? max : min; const side = Math.trunc((g.px - g.x0) / 30); if (side) l = clamp(l + side, min, max);
+      const folded = a && isSec(a) && a.fold; if (!sections) l = 0;
+      let at = a ? (folded ? list.indexOf(a) + Secs.inside(list, a).length : list.indexOf(a)) + 1 : 0; while (at < list.length && g.set.has(list[at])) at++;
+      let par = null; if (l > 0) for (let k = a ? list.indexOf(a) : -1; k >= 0; k--) if (isSec(list[k]) && Secs.lv(list[k]) === l - 1 && !g.set.has(list[k])) { par = list[k]; break; }
+      return { l, before: list[at] || null, par, y: a ? ra.bottom : b ? vis[i][1].getBoundingClientRect().top : 0 };
+    };
+    const place = () => {
+      g.ghost.style.left = g.px - g.dx + 8 + (touch ? 10 : 0) + 'px'; g.ghost.style.top = g.py + 24 + 'px'; if (!g.moved) return;
+      const w = g.to = where(), L = lines.getBoundingClientRect(); if (!g.line.isConnected) document.body.append(g.line); const x1 = L.left + 40 + w.l * 18; g.line.style.top = clamp(w.y, L.top + 2, L.bottom - 2) + 'px'; g.line.style.left = x1 + 'px'; g.line.style.width = L.right - x1 - 5 + 'px';
+      if (list.some(isSec)) { g.tip.textContent = w.par ? 'into ' + secName(w.par) : 'no section'; if (!g.tip.isConnected) document.body.append(g.tip); g.tip.style.left = clamp(g.px - g.dx + 24, 8, innerWidth - g.tip.offsetWidth - 8) + 'px'; g.tip.style.top = g.py - (touch ? 74 : 50) + 'px'; }
+    };
+    const roll = () => { if (drag !== g) return; if (g.moved && sc) { const r = sc.getBoundingClientRect(), bot = dock.classList.contains('act') ? Math.min(r.bottom, dock.getBoundingClientRect().top) : r.bottom, v = g.py < r.top + 46 ? g.py - r.top - 46 : g.py > bot - 46 ? g.py - bot + 46 : 0; if (v) { const t = sc.scrollTop; sc.scrollTop += clamp(v / 4, -12, 12); if (sc.scrollTop !== t) place(); } } requestAnimationFrame(roll); };
+    const end = drop => {
+      clearTimeout(g.t); for (const [k, f] of evs) document.removeEventListener(k, f, true); drag = null; if (!g.up) return;
+      for (const el of [g.ghost, g.tip, g.line]) el.remove(); for (const el of rows.values()) el.classList.remove('lifted'); document.body.style.userSelect = ''; noClick = true; setTimeout(() => { noClick = false; }, 60);
+      if (!drop) return; if (!g.moved) { if (touch) several(x); return; } if (!g.to) return;
+      const { l, before, par } = g.to, blocks = g.items.map(y => Secs.take(list, y)).filter(b => b.length); for (const b of blocks) Secs.level(b, l);
+      list.splice(before ? list.indexOf(before) : list.length, 0, ...blocks.flat()); if (par) par.fold = undefined; upd();
+    };
+    const evs = [['pointermove', e2 => {
+      if (e2.pointerId !== e.pointerId) return; g.px = e2.clientX; g.py = e2.clientY; const far = Math.hypot(g.px - g.x0, g.py - g.y0);
+      if (!g.up) { if (touch) { if (far > 9) end(false); return; } if (far < 5) return; lift(); }
+      if (far > 6) g.moved = true; place();
+    }], ['pointerup', e2 => { if (e2.pointerId === e.pointerId) end(true); }], ['pointercancel', e2 => { if (e2.pointerId === e.pointerId) end(false); }], ['keydown', e2 => { if (e2.key === 'Escape' && g.up) { e2.stopPropagation(); e2.preventDefault(); end(false); } }]];
+    for (const [k, f] of evs) document.addEventListener(k, f, true); if (touch) g.t = setTimeout(lift, 300); requestAnimationFrame(roll);
+  };
   foot.append(...(sections ? [h('button', { class: 'small ghost', onclick: () => newSection() }, icon('folder', { cls: 'sm' }), 'New section')] : []),
+    h('button', { class: 'small ghost', 'data-k': 'multi', onclick: () => several() }, icon('select', { cls: 'sm' }), 'Several'),
     h('button', { class: 'small ghost', onclick: () => tagTextSheet(list, () => upd(), sections) }, icon('lines', { cls: 'sm' }), 'Edit as text'),
     h('button', { class: 'small ghost', onclick: () => copyText(tagsText(Form.on(list)), 'Tags copied') }, icon('copy', { cls: 'sm' }), 'Copy'),
     h('button', { class: 'small ghost', onclick: async () => { const hs = Secs.heads(list).length, n = list.length - hs; if (list.length && await Modal.confirm('Remove all ' + plural(n, 'tag') + (hs ? ' and ' + plural(hs, 'section') : '') + '?', { okLabel: 'Remove all', danger: true })) { list.splice(0); done(); } } }, icon('trash', { cls: 'sm' }), 'Clear'));
   drawLines();
-  wrap.append(lines, h('div', { class: 'tadd' }, inp, toBtn), sugs, foot, bar);
+  wrap.append(lines, dock, foot);
   wrap.redraw = drawLines; wrap.input = inp;
   return wrap;
 }
