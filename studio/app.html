@@ -368,7 +368,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v1.2.0: One textbox to add and edit tags, drag tags and sections">
+<meta name="publish-note" content="v1.2.1: Delete key removes the selected tag or section">
 </head>
 <body>
 <div id="app"></div>
@@ -376,7 +376,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.2.1';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1202,12 +1202,18 @@ const Kb = {
 };
 Kb.init();
 const TagUI = new WeakMap();
+let tagLast = null;
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Delete' || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || !tagLast?.isConnected || !tagLast.offsetParent || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
+  const top = $('#modal-root')?.lastElementChild; if (top && !top.contains(tagLast)) return;
+  if (tagLast._del?.()) e.preventDefault();
+});
 function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', mark, extra, sections = true } = {}) {
   const wrap = h('div', { class: 'stack' }), lines = h('div', { class: 'tags' }), sugs = h('div', { class: 'sugs' }), bar = h('div', { class: 'ops' }), foot = h('div', { class: 'row wrap' });
   const inp = h('input', { type: 'text', placeholder, enterkeyhint: 'enter', autocapitalize: 'off', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' });
   const toBtn = h('button', { class: 'small tonal tto', onmousedown: e => e.preventDefault(), onclick: () => pickTo() });
   const chip = h('span', { class: 'tchip' }), doneBtn = h('button', { class: 'small', onclick: () => { leave(); done(); } }, 'Done'), box = h('div', { class: 'tadd' }, chip, inp, toBtn), line = h('div', { class: 'tline' }, box, doneBtn), top = h('div', { class: 'top' }), dock = h('div', { class: 'tdock' }, sugs, line, top, bar);
-  let hi = -1, shown = [], rows = new Map(), cur = null, w0 = 1, orig = '', fresh = true;
+  let hi = -1, shown = [], rows = new Map(), cur = null, w0 = 1, orig = '', fresh = true, picked = false;
   if (!TagUI.has(list)) TagUI.set(list, { multi: false, sel: new Set(), to: null, last: null });
   const st = TagUI.get(list);
   const sel = () => list.filter(x => st.sel.has(x)), isB = x => x.t === 'BREAK';
@@ -1223,7 +1229,7 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
     if (st.multi) st.sel.has(x) ? st.sel.delete(x) : st.sel.add(x); else { const was = st.sel.has(x); st.sel.clear(); if (!was) st.sel.add(x); }
     st.last = x; if (!st.multi && st.sel.has(x)) st.to = isSec(x) ? x : Secs.parent(list, x);
     upd(); if (st.sel.has(x)) seen(x);
-    if (!Kb.touch && !st.multi && st.sel.has(x) && !isB(x)) { inp.focus({ preventScroll: true }); if (cur) inp.select(); }
+    if (!Kb.touch && !st.multi && st.sel.has(x) && !isB(x)) { inp.focus({ preventScroll: true }); if (cur) { inp.select(); picked = true; } }
   };
   const done = () => { st.multi = false; st.sel.clear(); upd(); };
   const row = (o, max) => {
@@ -1266,11 +1272,7 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
         G('', anyOn || !S.length ? 'Hide' : 'Show', '', B('hide', anyOn ? 'Hide' : 'Show', () => { for (const x of S) x.off = anyOn ? true : undefined; upd(); }, icon(anyOn || !S.length ? 'eyeoff' : 'eye', { cls: 'sm' }), !S.length)),
         ...(one && isSec(one) ? [G('', 'Name', '', B('ren', 'Rename', async () => { const n = await Modal.prompt({ title: 'Rename the section', value: one.sec }); if (n?.trim()) { one.sec = n.trim(); upd(); } }, icon('pen', { cls: 'sm' })))] : []),
         ...(sections ? [G('', 'Section', '', B('sec', 'Put into a section', () => toSection(S), icon('folder', { cls: 'sm' }), !S.length))] : []),
-        G('', 'Remove', '', B('del', 'Remove', async () => {
-          const r = Secs.roots(list, S), n = new Set([...r, ...r.flatMap(x => Secs.inside(list, x))].filter(x => !isSec(x))).size, k = r.filter(isSec);
-          if (k.some(x => Secs.inside(list, x).length) && !await Modal.confirm(`Remove ${k.length === 1 ? '"' + secName(k[0]) + '"' : plural(k.length, 'section')} and ${k.length === r.length ? 'what is in ' + (k.length > 1 ? 'them' : 'it') : 'the other selected tags'} (${plural(n, 'tag')})?`, { okLabel: 'Remove', danger: true })) return;
-          for (const x of r) Secs.take(list, x); done();
-        }, icon('trash', { cls: 'sm' }), !S.length)));
+        G('', 'Remove', '', B('del', 'Remove (Delete)', () => remove(), icon('trash', { cls: 'sm' }), !S.length)));
   };
   const drawBox = one => {
     const ed = one && !isB(one) && !isSec(one) ? one : null; line.hidden = st.multi; box.classList.toggle('ed', !!ed); chip.replaceChildren(icon(ed ? 'pen' : 'plus', { size: 13 }), ed ? 'Edit' : 'Add');
@@ -1284,6 +1286,14 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
     const first = tagParse(parts[0]); x.t = first.name === parts[0] ? tagMake(parts[0], w0) : parts[0]; w0 = wOf(x); inp.value = nameOf(x);
     list.splice(list.indexOf(x) + 1, 0, ...parts.slice(1).map(t => ({ t, ...(x.l ? { l: x.l } : {}) }))); still0(() => { changed(); drawLines(); });
   };
+  const remove = async () => {
+    const S = sel(); if (!S.length) return;
+    const r = Secs.roots(list, S), n = new Set([...r, ...r.flatMap(x => Secs.inside(list, x))].filter(x => !isSec(x))).size, k = r.filter(isSec);
+    if (k.some(x => Secs.inside(list, x).length) && !await Modal.confirm(`Remove ${k.length === 1 ? '"' + secName(k[0]) + '"' : plural(k.length, 'section')} and ${k.length === r.length ? 'what is in ' + (k.length > 1 ? 'them' : 'it') : 'the other selected tags'} (${plural(n, 'tag')})?`, { okLabel: 'Remove', danger: true })) return;
+    for (const x of r) Secs.take(list, x); done();
+  };
+  wrap._del = () => { if (!st.sel.size) return false; remove(); return true; };
+  wrap.addEventListener('pointerdown', () => { tagLast = wrap; }, true); wrap.addEventListener('focusin', () => { tagLast = wrap; });
   const newSection = async items => {
     const n = await Modal.prompt({ title: 'New section', label: 'Name', placeholder: 'e.g. Pose, Clothes, Background', okLabel: 'Create' }); if (n == null) return;
     const x = { sec: n.trim() || 'Section ' + (Secs.heads(list).length + 1), w: 1 };
@@ -1347,9 +1357,12 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
     if (e && e.isComposing) { go(); return; } if (/^\s/.test(inp.value)) inp.value = inp.value.replace(/^\s+/, ''); if (/[,\n]/.test(inp.value)) still(() => { cut(); suggest(); }); else go();
   };
   inp.addEventListener('input', typed); inp.addEventListener('compositionend', () => setTimeout(typed, 0));
+  inp.addEventListener('pointerdown', () => { picked = false; });
   inp.addEventListener('keydown', e => {
+    const was = picked; picked = false;
     if (e.key === 'Enter') { e.preventDefault(); if (hi >= 0 && shown[hi]) pick(shown[hi].t); else if (cur) { commit(); still(() => { st.sel.clear(); drawLines(); }); } else if (inp.value.trim()) still(() => { add(splitTags(inp.value)); inp.value = ''; suggest(); }); }
     else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && shown.length) { e.preventDefault(); hi = e.key === 'ArrowDown' ? (hi + 1 >= shown.length ? -1 : hi + 1) : (hi - 1 < -1 ? shown.length - 1 : hi - 1); [...sugs.querySelectorAll('.sug')].forEach((b, i) => b.classList.toggle('hi', i === hi)); }
+    else if (e.key === 'Delete' && st.sel.size && !e.ctrlKey && !e.altKey && (cur ? was : !inp.value)) { e.preventDefault(); e.stopPropagation(); remove(); }
     else if (e.key === 'Tab' && shown.length && inp.value.trim()) { e.preventDefault(); pick(shown[Math.max(0, hi)].t); }
     else if (e.key === 'Escape' && (cur || inp.value || st.sel.size)) { e.stopPropagation(); if (cur) { const ch = nameOf(cur) !== orig; cur.t = tagMake(orig, w0); inp.value = nameOf(cur); changed(); drawRows(); closeSugs(); if (!ch) done(); } else if (inp.value) { inp.value = ''; suggest(); } else if (st.sel.size) done(); }
   });
