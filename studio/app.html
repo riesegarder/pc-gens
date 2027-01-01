@@ -148,7 +148,7 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 .tl.off .x { color: #6b6b70; text-decoration: line-through; } .tl.off .tl-eye { color: #5c5c61; } .tl.under .x, .tl.under .tl-w { opacity: .45; }
 .tl.hd { background: var(--bg3); } .tl.hd .tl-t { padding-left: 0; } .tl.hd .x { font: 600 13px/19px var(--font); color: var(--fg2); }
 .tl > .tl-fold { flex: none; width: 28px; min-width: 28px; padding: 0; color: var(--dim); justify-content: flex-start; }
-.tl.sel { background: #10304a; box-shadow: inset 3px 0 0 var(--accent); } .tl.sel .tl-eye { color: var(--accent); }
+.tl.sel { background: #10304a; box-shadow: inset 3px 0 0 var(--accent); } .tl.sel .tl-eye { color: var(--accent); } .tl.ins { box-shadow: inset 3px 0 0 var(--accent), inset 0 -2px 0 var(--accent); }
 .tl-w { flex: none; position: relative; width: 42px; height: 17px; border-radius: 5px; overflow: hidden; background: #38383c; display: flex; align-items: center; justify-content: center; font: 600 11px/17px var(--font); color: #f0f0f0; font-variant-numeric: tabular-nums; }
 .tl-w u { position: absolute; left: 0; top: 0; bottom: 0; background: #0a62ad; } .tl-w b { position: relative; font-weight: 600; }
 .tl.hd .tl-w { background: transparent; color: #b5b5ba; font-size: 12px; } .tl.off .tl-w { display: none; }
@@ -157,10 +157,10 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 .tdock { position: relative; z-index: 3; display: flex; flex-direction: column; gap: 7px; } .sec:has(.tdock) { overflow: visible; }
 .tdock.act { position: sticky; bottom: 0; padding: 8px; border: 1px solid #4a4a50; border-radius: 12px; background: #2a2a2c; box-shadow: 0 -8px 20px rgba(0, 0, 0, .45); } .pscroll .tdock.act { bottom: -14px; } .sheet-body .tdock.act { bottom: -12px; }
 .tdock .top { display: flex; align-items: center; gap: 4px; } .tdock .top b { flex: 1; font-size: 13px; padding-left: 4px; } .tdock .top button { min-height: 36px; }
-.tdock .ops { display: flex; gap: 5px; } .tdock .g { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; color: #a5a5aa; white-space: nowrap; } .tdock .g.w2 { flex-grow: 2; } .tdock .g.w3 { flex-grow: 2.9; }
+.tdock .ops { display: flex; gap: 4px; } .tdock .g { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; letter-spacing: -.01em; color: #a5a5aa; white-space: nowrap; } .tdock .g.w2 { flex-grow: 2; } .tdock .g.w3 { flex-grow: 2.7; }
 .tdock .r { display: flex; width: 100%; height: 38px; border-radius: 9px; overflow: hidden; background: #3c3c41; }
 .tdock .r button { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 0; border: 0; border-radius: 0; background: transparent; color: #f0f0f0; font-size: 20px; } .tdock .r button + button { border-left: 1px solid #2a2a2c; } .tdock .r button:disabled { opacity: .35; }
-.tdock .r.st { background: var(--accent-bg); } .tdock .r.st input { flex: 1.2 1 0; min-width: 0; width: 0; height: 100%; min-height: 0; padding: 0 2px; border: 0; border-radius: 0; background: #17171a; text-align: center; font: 600 14px var(--font); font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+.tdock .r.st, .tdock .r.on { background: var(--accent-bg); } .tdock .r.st input { flex: 1 1 0; min-width: 0; width: 0; height: 100%; min-height: 0; padding: 0 2px; border: 0; border-radius: 0; background: #17171a; text-align: center; font: 600 14px var(--font); font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
 .tdock .r.st input::-webkit-inner-spin-button { display: none; } .up svg { transform: rotate(180deg); }
 .tadd .tto { flex: none; max-width: 42%; min-height: 32px; height: 32px; padding: 0 6px 0 9px; gap: 3px; font-size: 12.5px; } .tadd .tto span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sec-hw { display: flex; align-items: center; } .sec-hw .sec-h { flex: 1; min-width: 0; } .sec-eye { flex: none; width: 42px; min-width: 42px; padding: 0; color: #8a8a90; } .sec.isoff .sec-b .tags, .sec.isoff .sec-p { opacity: .45; }
@@ -371,7 +371,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v1.3.0: Undo and redo for the prompt, with a list of steps">
+<meta name="publish-note" content="v1.3.1: Tapping a tag adds under it, editing has its own button">
 </head>
 <body>
 <div id="app"></div>
@@ -379,7 +379,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.3.1';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1278,11 +1278,11 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
   const wrap = h('div', { class: 'stack tged' }), lines = h('div', { class: 'tags' }), sugs = h('div', { class: 'sugs' }), bar = h('div', { class: 'ops' }), foot = h('div', { class: 'row wrap' });
   const inp = h('input', { type: 'text', placeholder, enterkeyhint: 'enter', autocapitalize: 'off', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false' });
   const toBtn = h('button', { class: 'small tonal tto', onmousedown: e => e.preventDefault(), onclick: () => pickTo() });
-  const chip = h('span', { class: 'tchip' }), doneBtn = h('button', { class: 'small', onclick: () => { leave(); done(); } }, 'Done'), box = h('div', { class: 'tadd' }, chip, inp, toBtn), line = h('div', { class: 'tline' }, box, doneBtn), top = h('div', { class: 'top' }), dock = h('div', { class: 'tdock' }, sugs, line, top, bar);
-  let hi = -1, shown = [], rows = new Map(), cur = null, w0 = 1, orig = '', fresh = true, picked = false;
-  if (!TagUI.has(list)) TagUI.set(list, { multi: false, sel: new Set(), to: null, last: null });
+  const chip = h('span', { class: 'tchip' }), doneBtn = h('button', { class: 'small', onclick: () => endEdit() }, 'Done'), box = h('div', { class: 'tadd' }, chip, inp, toBtn), line = h('div', { class: 'tline' }, box, doneBtn), top = h('div', { class: 'top' }), dock = h('div', { class: 'tdock' }, sugs, line, top, bar);
+  let hi = -1, shown = [], rows = new Map(), cur = null, w0 = 1, orig = '', fresh = true, last = {}, added = null;
+  if (!TagUI.has(list)) TagUI.set(list, { multi: false, sel: new Set(), to: null, last: null, edit: null });
   const st = TagUI.get(list);
-  const sel = () => list.filter(x => st.sel.has(x)), isB = x => x.t === 'BREAK';
+  const sel = () => list.filter(x => st.sel.has(x)), under = () => { const S = st.multi ? [] : sel(); return S.length === 1 && !isSec(S[0]) ? S[0] : null; }, isB = x => x.t === 'BREAK';
   const secName = x => x.sec || 'Section', wOf = x => isSec(x) ? x.w ?? 1 : tagParse(x.t).w, nameOf = x => isSec(x) ? secName(x) : tagParse(x.t).name;
   const setW = (x, w) => { w = clamp(Math.round(w * 100) / 100, 0, 3); if (isSec(x)) x.w = w; else if (!isB(x)) x.t = tagMake(tagParse(x.t).name, w); };
   const still0 = fn => { const sc = wrap.closest('.pscroll, .sheet-body'), top = sc ? sc.scrollTop : 0; fn(); if (sc) sc.scrollTop = top; };
@@ -1292,15 +1292,22 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
     if (noClick) return; leave();
     if (e.shiftKey && st.last && list.includes(st.last)) { st.multi = true; const o = list.filter(y => rows.has(y)), a = o.indexOf(st.last), b = o.indexOf(x); for (let i = Math.min(a, b); i <= Math.max(a, b); i++) if (isSec(o[i]) === isSec(x)) st.sel.add(o[i]); return upd(); }
     if (e.ctrlKey || e.metaKey) st.multi = true;
+    if (!st.multi && last.x === x && e.timeStamp - last.t < 400) { last = {}; return edit(x); } last = { x, t: e.timeStamp };
     if (st.multi) st.sel.has(x) ? st.sel.delete(x) : st.sel.add(x); else { const was = st.sel.has(x); st.sel.clear(); if (!was) st.sel.add(x); }
     st.last = x; if (!st.multi && st.sel.has(x)) st.to = isSec(x) ? x : Secs.parent(list, x);
     upd(); if (st.sel.has(x)) seen(x);
-    if (!Kb.touch && !st.multi && st.sel.has(x) && !isB(x)) { inp.focus({ preventScroll: true }); if (cur) { inp.select(); picked = true; } }
+    if (!Kb.touch && !st.multi && st.sel.has(x)) inp.focus({ preventScroll: true });
   };
+  const rename = async x => { const n = await Modal.prompt({ title: 'Rename the section', value: x.sec }); if (n?.trim()) { x.sec = n.trim(); upd(); } };
+  const edit = x => {
+    leave(); st.multi = false; st.sel.clear(); st.sel.add(x); st.last = x; st.to = isSec(x) ? x : Secs.parent(list, x); st.edit = isSec(x) || isB(x) ? null : x; upd(); seen(x);
+    if (isSec(x)) return rename(x); inp.focus({ preventScroll: true }); if (st.edit) { if (Kb.touch) inp.setSelectionRange(inp.value.length, inp.value.length); else inp.select(); }
+  };
+  const endEdit = () => { leave(); st.edit = null; upd(); if (!Kb.touch) inp.focus({ preventScroll: true }); };
   const done = () => { st.multi = false; st.sel.clear(); upd(); };
   const row = (o, max) => {
     const { x, l, m } = o, hd = isSec(x), name = nameOf(x).replace(/\\([()])/g, '$1'), eff = wOf(x) * m, trig = !hd && mark && mark(x) === 'trig';
-    const el = h('div', { class: 'tl' + (hd ? ' hd' : '') + (x.off ? ' off' : '') + (o.off ? ' under' : '') + (st.sel.has(x) ? ' sel' : '') },
+    const el = h('div', { class: 'tl' + (hd ? ' hd' : '') + (x.off ? ' off' : '') + (o.off ? ' under' : '') + (st.sel.has(x) ? ' sel' : '') + (x === under() && x !== st.edit ? ' ins' : '') },
       h('button', { class: 'tl-eye', 'aria-pressed': String(!x.off), 'aria-label': (x.off ? 'Show ' : 'Hide ') + name, onclick: () => { x.off = x.off ? undefined : true; upd(); } }, icon(x.off ? 'eyeoff' : 'eye', { cls: 'sm' })),
       Array.from({ length: l }, () => h('span', { class: 'tl-in' })),
       hd ? h('button', { class: 'tl-fold', 'aria-expanded': String(!x.fold), 'aria-label': (x.fold ? 'Open ' : 'Fold ') + name, onclick: () => { x.fold = x.fold ? undefined : true; upd(); } }, icon(x.fold ? 'right' : 'down', { cls: 'sm' })) : null,
@@ -1336,13 +1343,13 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
         G('w3', math, 'st', B('dec', 'Weaker', () => bump(-0.05), '−', !W.length), num, B('inc', 'Stronger', () => bump(0.05), '+', !W.length)),
         G('w2', 'Move', '', h('button', { class: 'up', 'aria-label': 'Move up', title: 'Move up', 'data-k': 'up', disabled: !S.length, onclick: () => mv(-1) }, icon('down', { cls: 'sm' })), B('dn', 'Move down', () => mv(1), icon('down', { cls: 'sm' }), !S.length)),
         G('', anyOn || !S.length ? 'Hide' : 'Show', '', B('hide', anyOn ? 'Hide' : 'Show', () => { for (const x of S) x.off = anyOn ? true : undefined; upd(); }, icon(anyOn || !S.length ? 'eyeoff' : 'eye', { cls: 'sm' }), !S.length)),
-        ...(one && isSec(one) ? [G('', 'Name', '', B('ren', 'Rename', async () => { const n = await Modal.prompt({ title: 'Rename the section', value: one.sec }); if (n?.trim()) { one.sec = n.trim(); upd(); } }, icon('pen', { cls: 'sm' })))] : []),
+        ...(one && isSec(one) ? [G('', 'Name', '', B('ren', 'Rename', () => rename(one), icon('pen', { cls: 'sm' })))] : one && !isB(one) ? [G('', 'Edit', st.edit ? 'on' : '', B('edit', st.edit ? 'Done editing' : 'Edit the text (F2)', () => st.edit ? endEdit() : edit(one), icon('pen', { cls: 'sm' })))] : []),
         ...(sections ? [G('', 'Section', '', B('sec', 'Put into a section', () => toSection(S), icon('folder', { cls: 'sm' }), !S.length))] : []),
         G('', 'Remove', '', B('del', 'Remove (Delete)', () => remove(), icon('trash', { cls: 'sm' }), !S.length)));
   };
   const drawBox = one => {
-    const ed = one && !isB(one) && !isSec(one) ? one : null; line.hidden = st.multi; box.classList.toggle('ed', !!ed); chip.replaceChildren(icon(ed ? 'pen' : 'plus', { size: 13 }), ed ? 'Edit' : 'Add');
-    doneBtn.style.display = ed ? '' : 'none'; toBtn.style.display = !ed && list.some(isSec) ? '' : 'none'; inp.placeholder = ed ? 'Tag text' : st.to ? 'Add tags to ' + secName(st.to) + '…' : placeholder; inp.setAttribute('aria-label', ed ? 'Tag text' : 'Add tags');
+    const ed = st.edit, at = under(); line.hidden = st.multi; box.classList.toggle('ed', !!ed); chip.replaceChildren(icon(ed ? 'pen' : 'plus', { size: 13 }), ed ? 'Edit' : 'Add');
+    doneBtn.style.display = ed ? '' : 'none'; toBtn.style.display = !ed && list.some(isSec) ? '' : 'none'; inp.placeholder = ed ? 'Tag text' : at ? 'Under ' + (isB(at) ? 'BREAK' : trunc(nameOf(at).replace(/\\([()])/g, '$1'), 24)) + '…' : st.to ? 'Add tags to ' + secName(st.to) + '…' : placeholder; inp.setAttribute('aria-label', ed ? 'Tag text' : 'Add tags');
     if (ed !== cur) { cur = ed; inp.value = ed ? nameOf(ed) : ''; fresh = true; if (ed) { w0 = wOf(ed); orig = nameOf(ed); } closeSugs(); } else if (ed) { w0 = wOf(ed); if (document.activeElement !== inp) inp.value = nameOf(ed); }
   };
   const closeSugs = () => { shown = []; hi = -1; sugs.replaceChildren(); };
@@ -1363,7 +1370,7 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
   const newSection = async items => {
     const n = await Modal.prompt({ title: 'New section', label: 'Name', placeholder: 'e.g. Pose, Clothes, Background', okLabel: 'Create' }); if (n == null) return;
     const x = { sec: n.trim() || 'Section ' + (Secs.heads(list).length + 1), w: 1 };
-    if (items?.length) { Secs.wrap(list, items, x); st.sel.clear(); st.multi = false; } else { Secs.add(list, [x], st.to); st.to = x; }
+    if (items?.length) { Secs.wrap(list, items, x); st.sel.clear(); st.multi = false; } else { Secs.add(list, [x], st.to); st.sel.clear(); st.to = x; }
     upd();
   };
   const toSection = items => {
@@ -1376,9 +1383,10 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
       r.some(x => Secs.lv(x)) ? { icon: 'x', label: 'Out of all sections', onClick: () => go(null) } : null,
       one ? { icon: 'layers', label: 'Ungroup', meta: 'the tags stay', onClick: () => { Secs.ungroup(list, one); done(); } } : null]);
   };
-  const pickTo = () => Modal.menu('Typed tags go into', [{ icon: st.to ? 'dot' : 'check', label: 'No section', onClick: () => { st.to = null; upd(); } }, ...Secs.heads(list).map(x => ({ icon: st.to === x ? 'check' : 'dot', label: Secs.path(list, x), onClick: () => { st.to = x; upd(); } }))]);
+  const into = x => { st.sel.clear(); st.to = x; upd(); };
+  const pickTo = () => Modal.menu('Typed tags go into', [{ icon: st.to ? 'dot' : 'check', label: 'No section', onClick: () => into(null) }, ...Secs.heads(list).map(x => ({ icon: st.to === x ? 'check' : 'dot', label: Secs.path(list, x), onClick: () => into(x) }))]);
   const drawLines = () => {
-    for (const x of [...st.sel]) if (!list.includes(x)) st.sel.delete(x); if (st.to && !list.includes(st.to)) st.to = null;
+    for (const x of [...st.sel]) if (!list.includes(x)) st.sel.delete(x); if (st.to && !list.includes(st.to)) st.to = null; if (st.edit !== under()) st.edit = null;
     drawRows(); const to = st.to ? secName(st.to) : 'no section';
     toBtn.replaceChildren(h('span', null, to), icon('down', { cls: 'sm' })); toBtn.setAttribute('aria-label', 'Typed tags go into ' + to);
     drawBar();
@@ -1386,7 +1394,9 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
   const add = tags => {
     const have = new Set(list.map(x => tagKey(x.t))), out = [];
     for (const t of tags) { const k = tagKey(t); if (!t || (t !== 'BREAK' && have.has(k))) continue; out.push({ t }); have.add(k); }
-    if (out.length) { Secs.add(list, out, st.to); changed(); drawLines(); }
+    if (!out.length) return; const at = under(), k = bar.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+    if (at) { for (const x of out) Secs.set(x, Secs.lv(at)); list.splice(list.indexOf(at) + 1, 0, ...out); st.sel.clear(); st.sel.add(st.last = added = out[out.length - 1]); } else Secs.add(list, out, st.to);
+    changed(); drawLines(); if (k) bar.querySelector('[data-k="' + k + '"]')?.focus({ preventScroll: true });
   };
   const cut = () => {
     const v = inp.value; let depth = 0, at = -1;
@@ -1407,7 +1417,7 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
     const sc = wrap.closest('.pscroll, .sheet-body'), b = dock.getBoundingClientRect(), a = sc ? sc.getBoundingClientRect() : { top: 0, bottom: innerHeight }, up = b.top - a.top - 12, dn = a.bottom - box.getBoundingClientRect().bottom - 12, below = up < Math.min(190, sugs.scrollHeight) && dn > up;
     sugs.classList.toggle('down', below); sugs.style.maxHeight = clamp(below ? dn : up, 90, 300) + 'px'; if (below) sugs.style.top = box.getBoundingClientRect().bottom - b.top + 5 + 'px'; else sugs.style.top = '';
   };
-  const still = fn => { const sc = inp.closest('.pscroll, .sheet-body'), top = sc ? sc.scrollTop : 0; fn(); if (document.activeElement !== inp) inp.focus({ preventScroll: true }); if (sc) sc.scrollTop = top; };
+  const still = fn => { const sc = inp.closest('.pscroll, .sheet-body'), top = sc ? sc.scrollTop : 0; fn(); if (document.activeElement !== inp) inp.focus({ preventScroll: true }); if (sc) sc.scrollTop = top; if (added) { if (list.includes(added)) seen(added); added = null; } };
   const pick = t => still(() => { if (cur) { cur.t = tagMake(t, w0); inp.value = t; changed(); drawRows(); closeSugs(); } else { add([t]); inp.value = ''; suggest(); } });
   let press = null; const choose = (t, p = press) => { if (p) { if (p.done) return; p.done = true; } pick(t); };
   const keep = () => {
@@ -1423,14 +1433,13 @@ function tagEditor(list, changed, { placeholder = 'Type tags, comma adds…', ma
     if (e && e.isComposing) { go(); return; } if (/^\s/.test(inp.value)) inp.value = inp.value.replace(/^\s+/, ''); if (/[,\n]/.test(inp.value)) still(() => { cut(); suggest(); }); else go();
   };
   inp.addEventListener('input', typed); inp.addEventListener('compositionend', () => setTimeout(typed, 0));
-  inp.addEventListener('pointerdown', () => { picked = false; });
   inp.addEventListener('keydown', e => {
-    const was = picked; picked = false;
-    if (e.key === 'Enter') { e.preventDefault(); if (hi >= 0 && shown[hi]) pick(shown[hi].t); else if (cur) { commit(); still(() => { st.sel.clear(); drawLines(); }); } else if (inp.value.trim()) still(() => { add(splitTags(inp.value)); inp.value = ''; suggest(); }); }
+    if (e.key === 'Enter') { e.preventDefault(); if (hi >= 0 && shown[hi]) pick(shown[hi].t); else if (cur) { commit(); still(() => { st.edit = null; drawLines(); }); } else if (inp.value.trim()) still(() => { add(splitTags(inp.value)); inp.value = ''; suggest(); }); }
     else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && shown.length) { e.preventDefault(); hi = e.key === 'ArrowDown' ? (hi + 1 >= shown.length ? -1 : hi + 1) : (hi - 1 < -1 ? shown.length - 1 : hi - 1); [...sugs.querySelectorAll('.sug')].forEach((b, i) => b.classList.toggle('hi', i === hi)); }
-    else if (e.key === 'Delete' && st.sel.size && !e.ctrlKey && !e.altKey && (cur ? was : !inp.value)) { e.preventDefault(); e.stopPropagation(); remove(); }
+    else if (e.key === 'Delete' && st.sel.size && !e.ctrlKey && !e.altKey && !e.repeat && !cur && !inp.value) { e.preventDefault(); e.stopPropagation(); remove(); }
+    else if (e.key === 'F2' && !cur && under()) { e.preventDefault(); edit(under()); }
     else if (e.key === 'Tab' && shown.length && inp.value.trim()) { e.preventDefault(); pick(shown[Math.max(0, hi)].t); }
-    else if (e.key === 'Escape' && (cur || inp.value || st.sel.size)) { e.stopPropagation(); if (cur) { const ch = nameOf(cur) !== orig; cur.t = tagMake(orig, w0); inp.value = nameOf(cur); changed(); drawRows(); closeSugs(); if (!ch) done(); } else if (inp.value) { inp.value = ''; suggest(); } else if (st.sel.size) done(); }
+    else if (e.key === 'Escape' && (cur || inp.value || st.sel.size)) { e.stopPropagation(); if (cur) { const ch = nameOf(cur) !== orig; cur.t = tagMake(orig, w0); inp.value = nameOf(cur); changed(); drawRows(); closeSugs(); if (!ch) { st.edit = null; upd(); } } else if (inp.value) { inp.value = ''; suggest(); } else if (st.sel.size) done(); }
   });
   const leave = () => { if (cur) commit(); else if (inp.value.trim()) { const v = inp.value; inp.value = ''; add(splitTags(v)); } closeSugs(); };
   let held = false; for (const el of [lines, bar]) el.addEventListener('pointerdown', () => { held = true; const end = () => { for (const k of ['pointerup', 'pointercancel']) document.removeEventListener(k, end, true); setTimeout(() => { held = false; if (document.activeElement !== inp && !drag) leave(); }, 80); }; for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, end, true); }, true);
