@@ -419,7 +419,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v2.9.0: font browser, resize from the opposite corner">
+<meta name="publish-note" content="v2.9.1: 115 more comic fonts, sorted by feeling">
 </head>
 <body>
 <div id="app"></div>
@@ -427,7 +427,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '2.9.0';
+const APP_VERSION = '2.9.1';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -3636,12 +3636,19 @@ const Txt = {
 
 const FONT_SET = [
   ['Dialogue', ['Comic Neue', 'Anime Ace', 'Manga Temple', 'Komika Text', 'Back Issues BB', 'DigitalStrip', 'LetterOMatic!', 'WebLetterer BB', 'A.C.M.E. Secret Agent', 'CreativeBlock BB', 'Laffayette Comic Pro', 'Komika Hand', 'VTC Letterer Pro', 'Zud Juice', 'Unmasked BB', 'SF Toontime', 'Action Man', 'Comic Book Commando', 'Kid Kosmic', 'Ashcan BB', 'Gorilla Milkshake', 'Comic Jens', 'Comic Relief', 'Patrick Hand', 'Shantell Sans', 'Balsamiq Sans', 'Gochi Hand', 'Itim', 'Mali', 'Short Stack', 'Walter Turncoat', 'Coming Soon']],
+  ['Soft', ['Never Say Never', 'Go Boom!', 'Swanky and Moo Moo', 'DK Lemon Yellow Sun', 'Are You Freakin Serious', 'Daniel', 'Reenie Beanie', 'Sunshine In My Soul', 'You Wont Bring Me Down', 'Nothing You Could Do', 'Journal', 'Jenna Sue', 'Over the Rainbow', 'Honey Script', 'Moon Flower', 'Feltpen', 'Loved by the King', 'Creepygirl', 'Girls Have Many Secrets', 'Zeyada', 'Just Me Again Down Here', 'Gaegu', 'Nanum Pen Script', 'Waiting for the Sunrise']],
+  ['Shaky', ['Komika Boo', 'Poultrygeist', 'TrashHand', 'Cute Cartoon', 'Shaky Hand Some Comic', 'Another', 'October Crow', 'Girls are Weird', 'Bring tha noize', 'Palitoon', 'Pupcat Rg', 'Express Yourself', 'Scrawl', 'Psychotic', 'Tarantula', 'Scary Movie', 'Psycho', 'Untitled']],
+  ['Shouting', ['WhoopAss', 'FightThis', 'Umberto', 'DeathRattle BB', 'Crash', 'Enchilada', 'SMASH', 'Insaniburger', 'Komika Parch', 'DK Umbilical Noose', 'From Where You Are', 'Hand Of Sean', 'Friendly Felt Tips', 'Ruthless Sketch', 'Turntablz BB', 'Mark My Words']],
   ['Sounds', ['Bangers', 'BadaBoom BB', 'Komika Axis', 'Ka-Pow!', 'Damn Noisy Kids', 'BD Cartoon Shout', 'Komika Title', 'SF Slapstick Comic', 'BlowBrush', 'Super Comic', 'Tintin', 'Whoa!', 'Komika Krak', 'Komika Glaze', 'Luckiest Guy', 'Permanent Marker', 'Carter One', 'Titan One', 'Lilita One', 'Chewy', 'Boogaloo', 'Knewave', 'Bungee', 'Dela Gothic One', 'Black Ops One', 'Rubik Wet Paint']],
-  ['Creepy', ['Feast of Flesh BB', 'Double Feature', 'YouMurderer BB', 'Death Note', 'Bloody', 'Creepster', 'Nosifer', 'Metal Mania', 'Irezumi', 'Shark in the Water']],
-  ['Notes', ['Kalam', 'Caveat', 'Architects Daughter', 'Schoolbell', 'Rock Salt', 'Covered By Your Grace', 'Amatic SC', 'Another Typewriter', 'Special Elite', 'Oswald', 'EB Garamond', 'VT323', 'Press Start 2P']],
+  ['Brush', ['Edo SZ', 'Gang of Three', 'Last Ninja', 'Ninja Naruto', 'Brushed', 'Rough Brush', 'Brush Hand New', 'Samurai Blast', 'Scratch', 'another shabby', 'Karate', 'Japanese Brush', 'Cream Peach', 'MAD hacker', 'Yuji Boku', 'Reggae One', 'Rock Salt']],
+  ['Cute', ['boba', 'CookieMonster', 'Fuzzy Bubbles', 'Hot Pizza', 'Pink Chicken', 'Wash Your Hand', 'From Cartoon Blocks', 'Clementine Sketch', 'Lollipop', 'crayon kids', 'DK Cool Crayon', 'GoodDog', 'Soopafresh', 'Cheri', 'Chinacat', 'KG Second Chances Sketch', 'SF Arch Rival', 'Bad Comic', 'Wobbly', 'Fairy Dust', 'Most Wazted', 'Hachi Maru Pop', 'Mochiy Pop One', 'Cherry Bomb One', 'Sniglet']],
+  ['Creepy', ['Feast of Flesh BB', 'Double Feature', 'YouMurderer BB', 'Death Note', 'Bloody', 'Creepster', 'Nosifer', 'Metal Mania', 'Irezumi', 'Shark in the Water', 'Face Your Fears', 'Bloodthirsty', 'Ghoulish Fright AOE', 'Nightbird', 'Plasma Drip (BRK)', 'Ghastly Panic', 'Sanitarium BB', 'HACKED', 'Blood Lust']],
+  ['Notes', ['Kalam', 'Caveat', 'Architects Daughter', 'Schoolbell', 'Covered By Your Grace', 'Amatic SC', 'Another Typewriter', 'Special Elite', 'Oswald', 'EB Garamond', 'VT323', 'Press Start 2P', 'Veteran Typewriter', 'Kingthings Trypewriter', 'EraserDust', 'Eraser', 'Impact Label', 'Ransom', 'Earwig Factory']],
 ];
-const FONT_CDN = Object.fromEntries(Object.entries({ 'LetterOMatic!': 'letter-o-matic', 'WebLetterer BB': 'webletterer-bb', DigitalStrip: 'digital-strip', 'CreativeBlock BB': 'creative-block-bb', 'A.C.M.E. Secret Agent': 'acme-secret-agent', 'SF Slapstick Comic': 'slapstick-comic', 'Ka-Pow!': 'ka-pow', 'Whoa!': 'whoa', 'YouMurderer BB': 'youmurderer-bb', BlowBrush: 'blowbrush',
-  ...Object.fromEntries(['Anime Ace', 'Manga Temple', 'Komika Text', 'Back Issues BB', 'Laffayette Comic Pro', 'Komika Hand', 'VTC Letterer Pro', 'Zud Juice', 'Unmasked BB', 'SF Toontime', 'Action Man', 'Comic Book Commando', 'Kid Kosmic', 'Ashcan BB', 'Gorilla Milkshake', 'Comic Jens', 'BadaBoom BB', 'Komika Axis', 'Damn Noisy Kids', 'BD Cartoon Shout', 'Komika Title', 'Super Comic', 'Tintin', 'Komika Krak', 'Komika Glaze', 'Feast of Flesh BB', 'Double Feature', 'Death Note', 'Bloody', 'Irezumi', 'Shark in the Water', 'Another Typewriter'].map(n => [n, n.toLowerCase().replace(/ /g, '-')])) }).map(([n, u]) => [n, 'https://fonts.cdnfonts.com/css/' + u]));
+const FONT_CDN = Object.fromEntries([...Object.entries({ 'LetterOMatic!': 'letter-o-matic', 'DigitalStrip': 'digital-strip', 'CreativeBlock BB': 'creative-block-bb', 'A.C.M.E. Secret Agent': 'acme-secret-agent', 'SF Slapstick Comic': 'slapstick-comic', 'Ka-Pow!': 'ka-pow', 'Whoa!': 'whoa', 'Go Boom!': 'go-boom', 'Pupcat Rg': 'pupcat', 'FightThis': 'fight-this', 'Plasma Drip (BRK)': 'plasma-drip', 'Veteran Typewriter': 'secret-typewriter', 'EraserDust': 'eraser-dust' }),
+  ...['WebLetterer BB', 'YouMurderer BB', 'BlowBrush', 'Anime Ace', 'Manga Temple', 'Komika Text', 'Back Issues BB', 'Laffayette Comic Pro', 'Komika Hand', 'VTC Letterer Pro', 'Zud Juice', 'Unmasked BB', 'SF Toontime', 'Action Man', 'Comic Book Commando', 'Kid Kosmic', 'Ashcan BB', 'Gorilla Milkshake', 'Comic Jens', 'BadaBoom BB', 'Komika Axis', 'Damn Noisy Kids', 'BD Cartoon Shout', 'Komika Title', 'Super Comic', 'Tintin', 'Komika Krak', 'Komika Glaze', 'Feast of Flesh BB', 'Double Feature', 'Death Note', 'Bloody', 'Irezumi', 'Shark in the Water', 'Another Typewriter', 'Never Say Never', 'DK Lemon Yellow Sun', 'Are You Freakin Serious', 'Daniel', 'Sunshine In My Soul', 'You Wont Bring Me Down', 'Journal', 'Jenna Sue', 'Honey Script', 'Moon Flower', 'Feltpen', 'Creepygirl', 'Girls Have Many Secrets', 'Komika Boo', 'Poultrygeist', 'TrashHand', 'Cute Cartoon', 'Shaky Hand Some Comic', 'Another', 'October Crow', 'Girls are Weird', 'Bring tha noize', 'Palitoon', 'Express Yourself', 'Scrawl', 'Psychotic', 'Tarantula', 'Scary Movie', 'Psycho', 'Untitled', 'WhoopAss', 'Umberto', 'DeathRattle BB', 'Crash', 'Enchilada', 'SMASH', 'Insaniburger', 'Komika Parch', 'DK Umbilical Noose', 'From Where You Are', 'Hand Of Sean', 'Friendly Felt Tips', 'Ruthless Sketch', 'Turntablz BB', 'Mark My Words', 'Edo SZ', 'Gang of Three', 'Last Ninja', 'Ninja Naruto', 'Brushed', 'Rough Brush', 'Brush Hand New', 'Samurai Blast', 'Scratch', 'another shabby', 'Karate', 'Japanese Brush', 'Cream Peach', 'MAD hacker', 'boba', 'CookieMonster', 'Hot Pizza', 'Pink Chicken', 'Wash Your Hand', 'From Cartoon Blocks', 'Clementine Sketch', 'Lollipop', 'crayon kids', 'DK Cool Crayon', 'GoodDog', 'Soopafresh', 'Cheri', 'Chinacat', 'KG Second Chances Sketch', 'SF Arch Rival', 'Bad Comic', 'Wobbly', 'Fairy Dust', 'Most Wazted', 'Face Your Fears', 'Bloodthirsty', 'Ghoulish Fright AOE', 'Nightbird', 'Ghastly Panic', 'Sanitarium BB', 'HACKED', 'Blood Lust', 'Kingthings Trypewriter', 'Eraser', 'Impact Label', 'Ransom', 'Earwig Factory'].map(n => [n, n.toLowerCase().replace(/ /g, '-')])].map(([n, u]) => [n, 'https://fonts.cdnfonts.com/css/' + u]));
+const FONT_HOLE = { 'Laffayette Comic Pro': '—♥♪', 'TrashHand': '~*%#+', 'BD Cartoon Shout': '…—♥♪', 'BlowBrush': '()~', 'Edo SZ': '*…#', 'Gang of Three': '~*…—♥♪%#+=', 'Last Ninja': '%&$', 'Hot Pizza': '~’“”…—♥♪', 'Death Note': '…~', 'Bloody': '~*%#/', 'Kingthings Trypewriter': '=', 'Ghastly Panic': '<>^`{}~…—éàüñç', 'Blood Lust': '"$*<>[\\]^_`{|}~', 'another shabby': '#$&0123456789@' };
+const holeRange = n => { const H = [...(FONT_HOLE[n] || '')].map(c => c.codePointAt(0)).sort((a, b) => a - b); if (!H.length) return ''; const o = []; let a = 0; for (const c of H) { if (c > a) o.push([a, c - 1]); a = c + 1; } return [...o, [a, 0x10ffff]].map(([x, y]) => 'U+' + x.toString(16) + '-' + y.toString(16)).join(', '); };
 const FONT_KIND = [['', 'All'], ['handwriting', 'Handwritten'], ['display', 'Display'], ['sans-serif', 'Plain'], ['serif', 'Book'], ['monospace', 'Typewriter']];
 const Fonts = {
   list: [], ver: 1, busy: new Map(), got: new Set(), cat: null,
@@ -3668,8 +3675,8 @@ const Fonts = {
     if (!r.ok) throw new Error(r.status === 404 || r.status === 500 ? 'not found there' : 'the site answered ' + r.status); return r[kind]();
   },
   async catalog() {
-    if (this.cat) return this.cat; const old = (await DB.get('kv', 'fontcat').catch(() => null))?.v; if (old && Date.now() - old.at < 14 * 864e5) return this.cat = old.list;
-    try { const d = await this.get('https://api.fontsource.org/v1/fonts', 'json'); this.cat = d.map(x => [x.id, x.family, x.category]); DB.put('kv', { k: 'fontcat', v: { at: Date.now(), list: this.cat } }).catch(() => {}); return this.cat; } catch (e) { if (old) return this.cat = old.list; throw e; }
+    if (this.cat) return this.cat; const old = (await DB.get('kv', 'fontcat2').catch(() => null))?.v; if (old && Date.now() - old.at < 14 * 864e5) return this.cat = old.list;
+    try { const d = await this.get('https://api.fontsource.org/v1/fonts', 'json'); this.cat = d.filter(x => !x.subsets || x.subsets.includes('latin')).map(x => [x.id, x.family, x.category]); DB.put('kv', { k: 'fontcat2', v: { at: Date.now(), list: this.cat } }).catch(() => {}); return this.cat; } catch (e) { if (old) return this.cat = old.list; throw e; }
   },
   file: (id, sub, w, st) => `https://cdn.jsdelivr.net/fontsource/fonts/${id}@latest/${sub}-${w}-${st}.woff2`,
   async fromList(id, text = '') {
@@ -3701,14 +3708,14 @@ const Fonts = {
       if (f) all.push({ fam: g('font-family').replace(/^["']|["']$/g, ''), w: parseInt(g('font-weight')) || (/bold/i.test(g('font-weight')) ? 700 : 400), st: /italic|oblique/i.test(g('font-style')) ? 'italic' : 'normal', range: g('unicode-range'), url: new URL(f, url).href });
     }
     if (!all.length) throw new Error('no font in that link'); const name = all[0].fam || 'Font', mine = all.filter(f => f.fam === all[0].fam && (!f.range || /U\+0{0,2}(00|20|100)\b|U\+0000|U\+0100/i.test(f.range))), pick = (mine.length ? mine : all.slice(0, 1)).slice(0, 12);
-    const faces = await Promise.all(pick.map(async f => ({ w: f.w, st: f.st, range: f.range, data: await this.get(f.url) }))), H = new URL(url).hostname;
+    const faces = await Promise.all(pick.map(async f => ({ w: f.w, st: f.st, range: f.range || holeRange(name), data: await this.get(f.url) }))), H = new URL(url).hostname;
     return { name, src: url, from: /cdnfonts/.test(H) ? 'CDNFonts' : /googleapis/.test(H) ? 'Google Fonts' : /bunny/.test(H) ? 'Bunny Fonts' : H, faces };
   },
   async fromFile(data, file, src, from) { const name = trunc(String(file).replace(/\.\w+$/, '').replace(/[-_]?(regular|webfont)$/i, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_]+/g, ' ').trim() || 'Font', 40); return { name, src: src || '', from: from || 'a file', faces: [{ w: 400, st: 'normal', range: '', data }] }; },
   async peek(name, src) {
     if (this.got.has(name) || this.saved(name)) return this.use(name); const k = 'pv:' + name; if (this.busy.has(k)) return this.busy.get(k);
     const p = (async () => {
-      if (FONT_CDN[name] && src) try { const css = await this.get(src, 'text'), B = [...css.matchAll(/@font-face\s*\{([^}]*)\}/gi)].map(m => m[1]), b = B.find(x => /font-style:\s*normal/i.test(x) && /font-weight:\s*(400|normal)/i.test(x)) || B[0], u = /url\(\s*["']?([^"')]+)/i.exec(b)[1]; await this.face(name, { url: new URL(u, src).href, w: 400 }); return true; } catch (e) { return false; }
+      if (FONT_CDN[name] && src) try { const css = await this.get(src, 'text'), B = [...css.matchAll(/@font-face\s*\{([^}]*)\}/gi)].map(m => m[1]), b = B.find(x => /font-style:\s*normal/i.test(x) && /font-weight:\s*(400|normal)/i.test(x)) || B[0], u = /url\(\s*["']?([^"')]+)/i.exec(b)[1]; await this.face(name, { url: new URL(u, src).href, w: 400, range: holeRange(name) }); return true; } catch (e) { return false; }
       for (const w of [400, 700, 300, 500]) try { await this.face(name, { url: this.file(this.slug(name), 'latin', w, 'normal'), w: 400 }); return true; } catch (e) { } return false;
     })(); this.busy.set(k, p); return p;
   },
