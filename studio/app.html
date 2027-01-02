@@ -418,7 +418,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v2.3.0: drawn bubbles, each one different, with looks, merging and in-panel">
+<meta name="publish-note" content="v2.3.1: words may leave the bubble, space around them, wrapping can be off">
 </head>
 <body>
 <div id="app"></div>
@@ -426,7 +426,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.3.1';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -3193,7 +3193,7 @@ const Live = {
   },
   hit(l, p) {
     if (l.k === 'panel') return inPoly(l.pts, p); if (isPx(l)) return false;
-    const q = this.cur(l), { w, h } = this.size(l), a = this.toLocal(q.x, p); if (l.k === 'text' && l.t.b === 'ink') return inPoly(Ink.geo(l.t, Txt.lay(l.t, this.vis(l))).B[0].R.map(r => ({ x: r[0], y: r[1] })), a) || (Math.abs(a.x) < w * 0.35 && Math.abs(a.y) < h * 0.35);
+    const q = this.cur(l), { w, h } = this.size(l), a = this.toLocal(q.x, p); if (l.k === 'text' && l.t.b === 'ink') { const L = Txt.lay(l.t, this.vis(l)), on = P => inPoly(P.map(r => ({ x: r[0], y: r[1] })), a); return on(Ink.geo(l.t, L).B[0].R) || on(Ink.words(l.t, L)) || (Math.abs(a.x) < w * 0.35 && Math.abs(a.y) < h * 0.35); }
     if (Math.abs(a.x) > w / 2 || Math.abs(a.y) > h / 2) return false;
     if (l.k === 'text') return true;
     try { return q.c.getContext('2d').getImageData(clamp(Math.floor(a.x + w / 2), 0, w - 1), clamp(Math.floor(a.y + h / 2), 0, h - 1), 1, 1).data[3] > 8; } catch (e) { return true; }
@@ -3359,26 +3359,27 @@ const Ink = {
   },
   asp(t) { const k = t.g?.k, w = t.wr || 'tall', long = k === 'crystal' || k === 'hex'; return k === 'burst' ? { tall: 1.15, auto: 0.95, wide: 0.68 }[w] : w === 'tall' ? (long ? 1.75 : 1.4) : w === 'wide' ? (long ? 0.55 : 0.64) : 1; },
   lay(t, vis) {
-    const m = Txt.measure(t), LH = t.size * (t.lh || 1.1), w0 = t.pl?.[0]?.w || 0, pad = t.size * 0.42 + w0 / 2, tight = ['rect', 'round', 'box'].includes(t.g.k); let bw = t.bw, bh = t.bh, lines = null, tx = 0, ty = 0;
-    const row = (O, W, H, v, y) => { const e = LH * 0.4; let l = -W, r = W; for (const yy of [y - e, y, y + e]) { const i = Math.floor((yy / H + 1) / 2 * 64), q = i < 0 || i > 63 ? null : O.rows[i]; if (!q) return null; l = Math.max(l, q[0] * W); r = Math.min(r, q[1] * W); } if (v) { if (y - e < v.y + pad * 0.3 || y + e > v.y + v.h - pad * 0.3) return null; l = Math.max(l, v.x); r = Math.min(r, v.x + v.w); } return r > l ? [l, r] : null; };
-    const fit = (O, W, H, v) => { const cx = v ? NaN : O.cx * W, cy = v ? v.y + v.h / 2 : 0; let X = cx; if (v) { const q = row(O, W, H, v, cy); if (!q) return null; X = (q[0] + q[1]) / 2; } const wAt = y => { const q = row(O, W, H, v, cy + y); return q ? Math.max(0, 2 * Math.min(X - q[0], q[1] - X) - 2 * pad) : 0; }, L = Txt.fill(t, m, wAt, (v ? v.h : 2 * H) - pad * 0.5, LH); return L && { L, X, Y: cy }; };
+    const wrap = t.wrap !== false, typed = Txt.text(t).split('\n'); if (!wrap) vis = null;
+    const m = Txt.measure(t), LH = t.size * (t.lh || 1.1), w0 = t.pl?.[0]?.w || 0, pad = t.size * (0.42 + (t.pad || 0)) + w0 / 2, over = Math.max(0, -pad), tight = ['rect', 'round', 'box'].includes(t.g.k); let bw = t.bw, bh = t.bh, lines = null, tx = 0, ty = 0;
+    const row = (O, W, H, v, y) => { const e = LH * 0.4, sh = H / (H + over); let l = -W, r = W; for (const yy of [(y - e) * sh, y * sh, (y + e) * sh]) { const i = Math.floor((yy / H + 1) / 2 * 64), q = i < 0 || i > 63 ? null : O.rows[i]; if (!q) return null; l = Math.max(l, q[0] * W); r = Math.min(r, q[1] * W); } if (v) { if (y - e < v.y + pad * 0.3 || y + e > v.y + v.h - pad * 0.3) return null; l = Math.max(l, v.x); r = Math.min(r, v.x + v.w); } return r > l ? [l, r] : null; };
+    const fit = (O, W, H, v) => { const cx = v ? NaN : O.cx * W, cy = v ? v.y + v.h / 2 : 0; let X = cx; if (v) { const q = row(O, W, H, v, cy); if (!q) return null; X = (q[0] + q[1]) / 2; } const wAt = y => { const q = row(O, W, H, v, cy + y); return q ? Math.max(0, 2 * Math.min(X - q[0], q[1] - X) - 2 * pad) : 0; }, room = (v ? v.h : 2 * H) - pad * (pad < 0 ? 2 : 0.5), L = wrap ? Txt.fill(t, m, wAt, room, LH) : typed.length * LH <= room && typed.every((z, i) => !z || m(z) <= wAt((i - (typed.length - 1) / 2) * LH)) ? typed : null; return L && { L, X, Y: cy }; };
     const seen = (W, H) => { if (!vis) return null; const x0 = Math.max(-W / 2, vis.x), y0 = Math.max(-H / 2, vis.y), x1 = Math.min(W / 2, vis.x + vis.w), y1 = Math.min(H / 2, vis.y + vis.h); return x1 - x0 > W - 2 && y1 - y0 > H - 2 ? null : x1 - x0 > t.size * 1.5 && y1 - y0 > t.size * 1.5 && { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
     const mid = v => v ? { X: v.x + v.w / 2, Y: v.y + v.h / 2 } : { X: 0, Y: 0 };
     if (t.auto !== false || !bw) {
-      const asp = this.asp(t), long = Math.max(t.size, ...Txt.text(t).split(/\s+/).map(m)); let f = null, v = null, top = 12000;
-      for (bw = long + 2 * pad; ; bw += t.size * 0.3) { bh = bw * asp; const O = this.make(t.g, asp); v = seen(bw, bh); f = v === false ? null : fit(O, bw / 2, bh / 2, v); if (f) break; if (v !== null && top === 12000 && fit(O, bw / 2, bh / 2)) top = bw * 2.2; if (bw > top) { if (top < 12000) { bw = top / 2.2; bh = bw * asp; f = fit(O, bw / 2, bh / 2); v = seen(bw, bh); if (v) f = { ...f, ...mid(v) }; } f = f || { L: Txt.text(t).split('\n'), X: 0, Y: 0 }; break; } }
+      const asp = this.asp(t), long = Math.max(t.size, ...(wrap ? Txt.text(t).split(/\s+/) : typed).map(m)); let f = null, v = null, top = 12000;
+      for (bw = Math.max(t.size * 1.2, long + 2 * pad); ; bw += t.size * 0.3) { bh = bw * asp; const O = this.make(t.g, asp); v = seen(bw, bh); f = v === false ? null : fit(O, bw / 2, bh / 2, v); if (f) break; if (v !== null && top === 12000 && fit(O, bw / 2, bh / 2)) top = bw * 2.2; if (bw > top) { if (top < 12000) { bw = top / 2.2; bh = bw * asp; f = fit(O, bw / 2, bh / 2); v = seen(bw, bh); if (v) f = { ...f, ...mid(v) }; } f = f || { L: Txt.text(t).split('\n'), X: 0, Y: 0 }; break; } }
       if (tight) {
         const box = t.g.k === 'box', w = Math.max(t.size, ...f.L.map(m)) + 2 * pad + t.size * (box ? 1.1 : 0.5), h = f.L.length * LH + pad * 1.3 + t.size * (box ? 1.6 : 0.4), fitTo = (B, n, a, b) => { if (!v) return n; const l = a > -B / 2 + 1, r = b < B / 2 - 1; return l && r ? B : l ? 2 * (a + n) : r ? 2 * (n - b) : n; }, W = fitTo(bw, w, vis?.x, vis && vis.x + vis.w), H = fitTo(bh, h, vis?.y, vis && vis.y + vis.h);
-        if (W > t.size && W < bw) bw = W; if (H > t.size && (H < bh || t.g.k === 'rect')) bh = H; v = v && seen(bw, bh); const clear = () => { const O = this.make(t.g, bh / bw), c = v ? mid(v) : { X: O.cx * bw / 2, Y: 0 }; return f.L.every((z, i) => { const q = row(O, bw / 2, bh / 2, v, c.Y + (i - (f.L.length - 1) / 2) * LH + (i ? i === f.L.length - 1 ? LH * 0.3 : 0 : -LH * 0.2)); return q && Math.min(c.X - q[0], q[1] - c.X) - w0 / 2 - t.size * 0.22 >= m(z) / 2; }); }; for (let i = 0; i < 14 && !clear(); i++) { bw *= 1.04; bh *= 1.025; v = v && seen(bw, bh); } f = { ...f, ...(v ? mid(v) : { X: this.make(t.g, bh / bw).cx * bw / 2, Y: 0 }) };
+        if (W > t.size && W < bw) bw = Math.max(W, t.size * 1.2); if (H > t.size && (H < bh || t.g.k === 'rect')) bh = H; v = v && seen(bw, bh); const clear = () => { const O = this.make(t.g, bh / bw), c = v ? mid(v) : { X: O.cx * bw / 2, Y: 0 }; return f.L.every((z, i) => { const q = row(O, bw / 2, bh / 2, v, c.Y + (i - (f.L.length - 1) / 2) * LH + (i ? i === f.L.length - 1 ? LH * 0.3 : 0 : -LH * 0.2)); return q && Math.min(c.X - q[0], q[1] - c.X) - w0 / 2 - t.size * 0.22 >= m(z) / 2; }); }; for (let i = 0; i < 14 && !(t.pad < 0) && !clear(); i++) { bw *= 1.04; bh *= 1.025; v = v && seen(bw, bh); } f = { ...f, ...(v ? mid(v) : { X: this.make(t.g, bh / bw).cx * bw / 2, Y: 0 }) };
       }
       ({ L: lines, X: tx, Y: ty } = f);
-    } else { const O = this.make(t.g, bh / bw), v = seen(bw, bh), f = (v && fit(O, bw / 2, bh / 2, v)) || fit(O, bw / 2, bh / 2); if (f) ({ L: lines, X: tx, Y: ty } = f); else lines = Txt.fill(t, m, () => Math.max(bw - 2 * pad, t.size), 1e6, LH) || Txt.text(t).split('\n'); if (v) ({ X: tx, Y: ty } = mid(v)); }
-    return { lines, LH, bw, bh, w: Math.max(0, ...lines.map(m)), tx, ty };
+    } else { const O = this.make(t.g, bh / bw), v = seen(bw, bh), f = (v && fit(O, bw / 2, bh / 2, v)) || fit(O, bw / 2, bh / 2); if (f) ({ L: lines, X: tx, Y: ty } = f); else lines = (wrap && Txt.fill(t, m, () => Math.max(bw - 2 * pad, t.size), 1e6, LH)) || typed; if (v) ({ X: tx, Y: ty } = mid(v)); }
+    return { lines, LH, bw, bh, w: Math.max(0, ...lines.map(m)), ax: tx, ay: ty, tx: tx + (t.ox || 0), ty: ty + (t.oy || 0) };
   },
   tail(t, L) { const T = t.tail; if (!T) return null; const d = Math.hypot(T.x, T.y) || 1, ux = T.x / d, uy = T.y / d, e = this.edge(t, L, ux, uy), m = e + t.size * (t.ts === 'dots' ? 1 : 0.4); return d >= m ? T : { x: ux * m, y: uy * m }; },
   edge(t, L, ux, uy) { const O = this.make(t.g, L.bh / L.bw), s = L.bw / 2 / O.a; let best = 0; const R = O.R; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const ax = R[j][0], ay = R[j][1], bx = R[i][0], by = R[i][1], den = ux * (by - ay) - uy * (bx - ax); if (!den) continue; const k = (ax * (by - ay) - ay * (bx - ax)) / den, u = (ax * uy - ay * ux) / den; if (u >= 0 && u <= 1 && k > best) best = k; } return best * s; },
   withTail(R, t, L, T, lw) {
-    const n = R.length, C = [L.tx * 0.5, L.ty * 0.5], dx = T.x - C[0], dy = T.y - C[1], d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d; let hit = -1, far = -1;
+    const n = R.length, C = [L.ax * 0.5, L.ay * 0.5], dx = T.x - C[0], dy = T.y - C[1], d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d; let hit = -1, far = -1;
     for (let i = 0, j = n - 1; i < n; j = i++) { const ax = R[j][0] - C[0], ay = R[j][1] - C[1], bx = R[i][0] - C[0], by = R[i][1] - C[1], den = ux * (by - ay) - uy * (bx - ax); if (!den) continue; const k = (ax * (by - ay) - ay * (bx - ax)) / den, u = (ax * uy - ay * ux) / den; if (u >= 0 && u <= 1 && k > far) { far = k; hit = i; } }
     if (hit < 0 || far >= d * 0.98) return R; const st = t.ts || 'curve', hw = Math.min(L.bw, L.bh) * 0.16, w = clamp(t.size * (st === 'spike' ? 0.26 : 0.4), 2, hw), go = s => { let i = hit, l = 0; for (let g = 0; g < n; g++) { const q = (i + s + n) % n; l += Math.hypot(R[i][0] - R[q][0], R[i][1] - R[q][1]); i = q; if (l >= w) break; } return i; };
     const A = go(-1), B = go(1), a = R[A], b = R[B], out = []; for (let i = B; ; i = (i + 1) % n) { out.push(R[i]); if (i === A) break; } out[0] = [...b.slice(0, 3), 1]; const e = [T.x, T.y], f = (p, k, o) => [p[0] + (e[0] - p[0]) * k - uy * o, p[1] + (e[1] - p[1]) * k + ux * o], last = out.length - 1; out[last] = [...a.slice(0, 3), 1];
@@ -3388,12 +3389,15 @@ const Ink = {
   },
   _m: new WeakMap(),
   geo(t, L) {
-    const key = [L.bw, L.bh, L.tx, L.ty].join(), old = this._m.get(t); if (old?.key === key) return old; const O = this.make(t.g, L.bh / L.bw), kx = L.bw / 2 / O.a, ky = L.bh / 2 / O.b, s = Math.min(kx, ky), px = P => P.map(([x, y, w, f]) => [x * kx, y * ky, w, f]), T = this.tail(t, L), W = t.pl?.[0]?.w || 0, B = [];
+    const key = [L.bw, L.bh, L.tx, L.ty, L.w].join(), old = this._m.get(t); if (old?.key === key) return old; const O = this.make(t.g, L.bh / L.bw), kx = L.bw / 2 / O.a, ky = L.bh / 2 / O.b, s = Math.min(kx, ky), px = P => P.map(([x, y, w, f]) => [x * kx, y * ky, w, f]), T = this.tail(t, L), W = t.pl?.[0]?.w || 0, B = [];
     let R = px(O.R); if (T && t.ts !== 'dots' && !O.needles) R = this.withTail(R, t, L, T, W); B.push({ R, X: O.X.map(px), polys: O.needles ? O.needles.map(px) : [R], needles: !!O.needles });
     if (T && t.ts === 'dots') { const d = Math.hypot(T.x, T.y), ux = T.x / d, uy = T.y / d, e = this.edge(t, L, ux, uy) * (O.needles ? 1.3 : 1), r = this.rnd(O.seed + 5), g = d - e, k = clamp(g / (t.size * 2.2), 0.55, 1.5); for (const [at, q] of [[0.06, 0.3], [0.52, 0.19], [0.95, 0.12]]) { const q2 = t.size * q * k, x = ux * (e + g * at), y = uy * (e + g * at), a = q2 * (1 + 0.3 * r()), b = q2 * (0.8 + 0.25 * r()), R = this.turn(this.sup(a, b, 2, 24), r() * 0.8 - 0.4).map(([x1, y1]) => [x + x1, y + y1, at > 0.3 ? 0.8 : 1, 0]); B.push({ R, X: [], polys: [R], dot: true }); } }
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const o of B) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const P of o.polys) for (const p of P) { if (p[0] < a) a = p[0]; if (p[0] > c) c = p[0]; if (p[1] < b) b = p[1]; if (p[1] > d) d = p[1]; } o.box = [a, b, c, d]; o.body = this.path(o.polys); x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, d); }
+    { const c = this.words(t, L); for (const [x, y] of c) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
     const all = (t.pl || []).reduce((q, l) => q + l.w + (l.soft || 0) * 2.5, 0) + (t.soft || 0) * 2.2 + (this.bare(t) ? 0 : t.size * 0.12), G = { key, B, s, ext: [x0 - all, y0 - all, x1 + all, y1 + all], inks: new Map() }; this._m.set(t, G); return G;
   },
+  words(t, L) { const w = L.w / 2 + t.size * 0.15, h = Math.max(1, L.lines.length) * L.LH / 2, a = (t.tr || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => [L.tx + x * c - y * s, L.ty + x * s + y * c]); },
+  edgeOf(t) { if (t.edge !== undefined) return t.edge; if (t.b !== 'ink') return null; const dark = this.lum(t.color) < 0.45, out = (t.pad || 0) < -0.25 || t.wrap === false; if (out) return { w: 0.13, c: ['c', undefined].includes(t.pf?.t) && Math.abs(this.lum(t.pf?.c || '#ffffff') - this.lum(t.color)) > 0.4 ? t.pf?.c || '#ffffff' : dark ? '#ffffff' : '#111111' }; return this.seeThrough(t.pf) && dark ? { w: 0.13, c: '#ffffff' } : null; },
   bare: t => !!INK_BARE[t.g.k] && !(t.pl || []).some(l => l.on),
   path(polys) { const p = new Path2D(); for (const P of polys) { let s = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) s += P[j][0] * P[i][1] - P[i][0] * P[j][1]; const Q = s < 0 ? [...P].reverse() : P; Q.forEach((q, i) => i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1])); p.closePath(); } return p; },
   ink(o, l, seed, sz) {
@@ -3445,9 +3449,10 @@ const Ink = {
     for (const p of P) inn(g, p, c => this.letters(c, p.t, p.L));
   },
   letters(g, t, L) {
-    g.font = Txt.css(t); g.textBaseline = 'alphabetic'; const al = t.al || 'center', w = L.w; g.textAlign = al; const X = (L.tx || 0) + (al === 'center' ? 0 : al === 'left' ? -w / 2 : w / 2), Y = L.ty || 0, each = fn => L.lines.forEach((s, i) => { if (s) fn(s, X, Y + (i - (L.lines.length - 1) / 2) * L.LH + t.size * 0.34); });
-    const e = t.edge === undefined ? (t.b === 'ink' && this.seeThrough(t.pf) && this.lum(t.color) < 0.45 ? { w: 0.13, c: '#ffffff' } : null) : t.edge; if (e) { g.lineJoin = 'round'; g.lineWidth = t.size * (e.w ?? 0.13) * 2; g.strokeStyle = e.c || '#ffffff'; each((s, x, y) => g.strokeText(s, x, y)); }
-    const H = L.lines.length * L.LH; g.fillStyle = t.tg ? this.style(g, t.tg, [(L.tx || 0) - w / 2, Y - H / 2, (L.tx || 0) + w / 2, Y + H / 2]) : t.color || '#111111'; each((s, x, y) => g.fillText(s, x, y));
+    g.save(); if (t.tr) { g.translate(L.tx || 0, L.ty || 0); g.rotate(t.tr * Math.PI / 180); g.translate(-(L.tx || 0), -(L.ty || 0)); }
+    g.font = Txt.css(t); if ('letterSpacing' in g) g.letterSpacing = (t.ls || 0) * t.size + 'px'; g.textBaseline = 'alphabetic'; const al = t.al || 'center', w = L.w; g.textAlign = al; const X = (L.tx || 0) + (al === 'center' ? 0 : al === 'left' ? -w / 2 : w / 2), Y = L.ty || 0, each = fn => L.lines.forEach((s, i) => { if (s) fn(s, X, Y + (i - (L.lines.length - 1) / 2) * L.LH + t.size * 0.34); });
+    const e = this.edgeOf(t); if (e) { g.lineJoin = 'round'; g.lineWidth = t.size * (e.w ?? 0.13) * 2; g.strokeStyle = e.c || '#ffffff'; each((s, x, y) => g.strokeText(s, x, y)); }
+    const H = L.lines.length * L.LH; g.fillStyle = t.tg ? this.style(g, t.tg, [(L.tx || 0) - w / 2, Y - H / 2, (L.tx || 0) + w / 2, Y + H / 2]) : t.color || '#111111'; each((s, x, y) => g.fillText(s, x, y)); g.restore();
   },
   lum(c) { const [r, g, b] = hexRgb(c || '#111111'); return (0.3 * r + 0.59 * g + 0.11 * b) / 255; },
   LOOKS: [
@@ -3468,7 +3473,7 @@ const Txt = {
   _c: null, _m: new WeakMap(),
   css(t) { return `${t.it ? 'italic ' : ''}${t.bold ? 700 : 400} ${t.size}px "${Fonts.fam(t.font)}", "Comic Sans MS", sans-serif`; },
   text(t) { return t.caps ? String(t.s || '').toUpperCase() : String(t.s || ''); },
-  measure(t) { const g = (this._c = this._c || mkCanvas(1, 1)).getContext('2d'); g.font = this.css(t); return s => g.measureText(s).width; },
+  measure(t) { const g = (this._c = this._c || mkCanvas(1, 1)).getContext('2d'); g.font = this.css(t); if ('letterSpacing' in g) g.letterSpacing = (t.ls || 0) * t.size + 'px'; return s => g.measureText(s).width; },
   fill(t, m, wAt, H, LH) {
     const paras = this.text(t).split('\n').map(p => p.split(/\s+/).filter(Boolean)), sp = m(' ');
     for (let n = paras.length; n <= 60 && n * LH <= H + 0.5; n++) {
@@ -3609,7 +3614,7 @@ const Obj = {
     const z = Paint.view.z; if (!l || !l.vis) return [];
     if (l.k === 'panel') return [...l.pts.map((p, i) => ({ k: 'pt', i, ...p })), ...l.pts.map((p, i) => { const q = l.pts[(i + 1) % l.pts.length]; return { k: 'side', i, x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, len: Math.hypot(p.x - q.x, p.y - q.y) * z }; }).filter(h => h.len > 70)];
     const C = Live.corners(l), x = Live.cur(l).x, { h } = Live.size(l), top = Live.toPage(x, { x: 0, y: -h / 2 }), a = (x.r - 90) * Math.PI / 180, out = C.map((p, i) => ({ k: 'scale', i, ...p }));
-    out.push({ k: 'rot', x: top.x + Math.cos(a) * 34 / z, y: top.y + Math.sin(a) * 34 / z, from: top }); if (l.k === 'text' && l.t.b !== 'none' && l.t.tail && !(l.t.b === 'ink' && l.t.g.k === 'burst' && l.t.ts !== 'dots')) out.push({ k: 'tail', ...Live.toPage(x, Txt.tail(l.t, Txt.lay(l.t, Live.vis(l)))) }); return out;
+    out.push({ k: 'rot', x: top.x + Math.cos(a) * 34 / z, y: top.y + Math.sin(a) * 34 / z, from: top }); if (l.k === 'text' && l.t.b !== 'none' && l.t.tail && !(l.t.b === 'ink' && l.t.g.k === 'burst' && l.t.ts !== 'dots')) out.push({ k: 'tail', ...Live.toPage(x, Txt.tail(l.t, Txt.lay(l.t, Live.vis(l)))) }); if (l.k === 'text' && l.t.b === 'ink' && (l.t.wrap === false || l.t.ox || l.t.oy)) { const L = Txt.lay(l.t, Live.vis(l)), q = Ink.words(l.t, L)[0], s = Math.hypot(q[0] - L.tx, q[1] - L.ty) || 1; out.push({ k: 'words', ...Live.toPage(x, { x: q[0] + (q[0] - L.tx) / s * 8 / z, y: q[1] + (q[1] - L.ty) / s * 8 / z }) }); }; return out;
   },
   start(kind, l, p, more = {}) { const ls = more.ls || [l]; this.drag = { kind, l, p, moved: false, old: new Map(ls.map(q => [q, { x: q.x, pts: q.pts, t: q.t }])), ...more }; },
   down(p, e) {
@@ -3635,6 +3640,7 @@ const Obj = {
     const l = g.l, o = g.old.get(l);
     if (g.kind === 'move') for (const [q, w] of g.old) { if (w.pts) { let sx = dx, sy = dy; if (q === l) { const b = polyBox(w.pts); for (const v of [b.x, b.x + b.w]) { const s = this.snap(v + dx, 'x', l); if (s !== v + dx) { sx = s - v; break; } } for (const v of [b.y, b.y + b.h]) { const s = this.snap(v + dy, 'y', l); if (s !== v + dy) { sy = s - v; break; } } g.dx = sx; g.dy = sy; } q.pts = w.pts.map(a => ({ x: a.x + sx, y: a.y + sy })); } else q.x = { ...w.x, cx: w.x.cx + (g.dx ?? dx), cy: w.x.cy + (g.dy ?? dy) }; }
     else if (g.kind === 'rot') { let r = Math.atan2(p.y - o.x.cy, p.x - o.x.cx) * 180 / Math.PI + 90; r = ((r + 540) % 360) - 180; for (const k of [-180, -90, 0, 90, 180]) if (Math.abs(r - k) < 3) r = k; if (e?.shiftKey) r = Math.round(r / 15) * 15; l.x = { ...o.x, r: Math.round(r * 10) / 10 }; }
+    else if (g.kind === 'words') { const a = Live.toLocal(o.x, g.p), b = Live.toLocal(o.x, p), z1 = 7 / z; let ox = (o.t.ox || 0) + b.x - a.x, oy = (o.t.oy || 0) + b.y - a.y; if (Math.abs(ox) < z1) ox = 0; if (Math.abs(oy) < z1) oy = 0; l.t = { ...o.t, ox: Math.round(ox), oy: Math.round(oy) }; }
     else if (g.kind === 'tail') l.t = { ...o.t, tail: Live.toLocal(o.x, p) };
     else if (g.kind === 'scale') {
       const d0 = Math.hypot(g.p.x - o.x.cx, g.p.y - o.x.cy), k = clamp(Math.hypot(p.x - o.x.cx, p.y - o.x.cy) / Math.max(1, d0), 0.02, 50);
@@ -3653,7 +3659,7 @@ const Obj = {
     if (g.kind === 'join') { if (!g.moved && g.l) this.join(g.l); return; }
     if (g.moved && g.old) {
       const now = new Map(); for (const [q, w] of g.old) { now.set(q, { x: q.x, pts: q.pts, t: q.t }); Object.assign(q, w); }
-      Paint.tx({ move: 'Move', rot: 'Turn', scale: 'Resize', tail: 'Tail', pt: 'Shape the panel', side: 'Shape the panel' }[g.kind] || 'Change', () => { for (const [q, w] of now) Object.assign(q, w); }); return;
+      Paint.tx({ move: 'Move', rot: 'Turn', scale: 'Resize', tail: 'Tail', words: 'Move the words', pt: 'Shape the panel', side: 'Shape the panel' }[g.kind] || 'Change', () => { for (const [q, w] of now) Object.assign(q, w); }); return;
     }
     if (g.moved) return Paint.draw();
     if ((Paint.tool === 'bubble' || Paint.tool === 'text') && g.kind === 'none') return newText(p, Paint.tool === 'bubble' ? null : 'none');
@@ -3684,7 +3690,7 @@ const Obj = {
     if (!this.on()) return; const { z, x, y } = Paint.view, S = p => [x + p.x * z, y + p.y * z], l = this.act(); g.save(); g.lineWidth = 1.5; g.strokeStyle = '#4daafc';
     if (l && l.vis && this.kinds().includes(l.k)) {
       g.beginPath(); (l.k === 'panel' ? l.pts : Live.corners(l)).forEach((p, i) => { const [a, b] = S(p); i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.closePath(); if (l.k !== 'panel') g.setLineDash([6, 4]); else g.lineWidth = 2.5; g.stroke(); g.setLineDash([]); g.lineWidth = 1.5;
-      if (!l._try && !(l.k === 'panel' && ['cut', 'box', 'free'].includes(this.pmode()) && Paint.tool === 'panel')) for (const h of this.handles(l)) { const [a, b] = S(h); if (h.from) { const [c, d] = S(h.from); g.beginPath(); g.moveTo(c, d); g.lineTo(a, b); g.stroke(); } g.beginPath(); if (h.k === 'pt') g.rect(a - 6, b - 6, 12, 12); else g.arc(a, b, h.k === 'side' ? 4.5 : 6.5, 0, 7); g.fillStyle = h.k === 'tail' ? '#ffd24a' : '#ffffff'; g.fill(); g.stroke(); }
+      if (!l._try && !(l.k === 'panel' && ['cut', 'box', 'free'].includes(this.pmode()) && Paint.tool === 'panel')) for (const h of this.handles(l)) { const [a, b] = S(h); if (h.from) { const [c, d] = S(h.from); g.beginPath(); g.moveTo(c, d); g.lineTo(a, b); g.stroke(); } g.beginPath(); if (h.k === 'pt') g.rect(a - 6, b - 6, 12, 12); else g.arc(a, b, h.k === 'side' ? 4.5 : 6.5, 0, 7); g.fillStyle = h.k === 'tail' ? '#ffd24a' : h.k === 'words' ? '#6fe09a' : '#ffffff'; g.fill(); g.stroke(); }
     }
     if (this.line) { const [a, b] = S(this.line.a), [c, d] = S(this.line.b); g.strokeStyle = '#e5322d'; g.lineWidth = 2.5; g.setLineDash([8, 5]); g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); g.setLineDash([]); for (const [m, n] of [[a, b], [c, d]]) { g.beginPath(); g.arc(m, n, 6, 0, 7); g.fillStyle = '#fff'; g.fill(); g.stroke(); } }
     g.restore();
@@ -4098,6 +4104,7 @@ function inkThumb(t, W = 62, H = 74, bg = '#8fa9c8') {
   const c = mkCanvas(W * 2, H * 2), g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, W * 2, H * 2); const l = { k: 'text', t, x: { cx: 0, cy: 0, s: 1, r: 0 }, vis: true }, e = Ink.geo(t, Txt.lay(t)).ext, k = Math.min((W * 2 - 8) / (e[2] - e[0]), (H * 2 - 8) / (e[3] - e[1]));
   g.translate(W, H); g.scale(k, k); g.translate(-(e[0] + e[2]) / 2, -(e[1] + e[3]) / 2); Ink.draw(g, l, l.x); return c;
 }
+function unwrapAs(s, lines) { const W = s.split(/\s+/).filter(Boolean); let i = 0; return lines.map(z => { const n = z.split(/\s+/).filter(Boolean).length; i += n; return W.slice(i - n, i).join(' '); }).join('\n'); }
 const inkSet = l => (patch, n = 'Bubble') => { Paint.live(l, { t: { ...Ink.from(l.t), ...patch } }, n); rememberText(l); };
 function bubbleSheet(l, tab = 'shape') {
   const body = h('div', { class: 'stack inks' }), set = inkSet(l), now = (p, n) => { set(p, n); Paint.flush(); draw(); }; let m, page = 0, six = null, last = '';
@@ -4105,8 +4112,7 @@ function bubbleSheet(l, tab = 'shape') {
   const gset = (p, n) => { const t = Ink.from(l.t); set({ g: { ...t.g, ...p, o: undefined } }, n); };
   const draw = () => {
     const t = Ink.from(l.t), g = t.g, old = l.t.b !== 'ink'; let A;
-    if (tab === 'shape') A = [...INK_KINDS.map(([n, ks]) => h('div', null, h('div', { class: 'label' }, n), h('div', { class: 'ik' }, ks.map(([k, name]) => h('button', { class: !old && g.k === k ? 'on' : '', 'data-k': k, onclick: () => { now({ ...Ink.from(l.t, k), b: 'ink', soft: undefined, join: l.t.join }, 'Shape: ' + name); six = null; } }, sample(k), h('span', null, name)))))),
-      h('div', { class: 'label' }, 'Words in it'), seg([['tall', 'Tall'], ['auto', 'Even'], ['wide', 'Wide']], t.wr || 'tall', wr => now({ wr, auto: true }, 'Words')), uiSwitch(t.auto !== false, 'Fits its text', on => { const L = Txt.lay(l.t); now({ auto: on, bw: L.bw, bh: L.bh }); })];
+    if (tab === 'shape') A = [...INK_KINDS.map(([n, ks]) => h('div', null, h('div', { class: 'label' }, n), h('div', { class: 'ik' }, ks.map(([k, name]) => h('button', { class: !old && g.k === k ? 'on' : '', 'data-k': k, onclick: () => { now({ ...Ink.from(l.t, k), b: 'ink', soft: undefined, join: l.t.join }, 'Shape: ' + name); six = null; } }, sample(k), h('span', null, name))))))];
     else if (tab === 'var') {
       const key = JSON.stringify({ ...g, seed: 0 }); if (!six || !six.includes(g.seed)) { six = [g.seed, ...Array.from({ length: 5 }, () => Ink.new())]; }
       const thumbs = h('div', { class: 'i6' }), fill = () => thumbs.replaceChildren(...six.map((s, i) => { const t = Ink.from(l.t), g = { ...t.g, seed: s, o: s === t.g.seed ? t.g.o : undefined }; return h('button', { class: s === t.g.seed ? 'on' : '', 'aria-label': 'Variation ' + (i + 1), onclick: () => now({ g }, 'Variation') }, inkThumb({ ...t, g, join: undefined }, 104, 92)); })), soonF = debounce(fill, 120), up = (p, n) => { gset(p, n); soonF(); }; fill(); last = key;
@@ -4114,8 +4120,15 @@ function bubbleSheet(l, tab = 'shape') {
       A = [thumbs, h('button', { class: 'tonal', onclick: () => { page++; six = Array.from({ length: 6 }, () => Ink.new()); set({ g: { ...Ink.from(l.t).g, seed: six[0], o: undefined } }, 'Variation'); Paint.flush(); draw(); } }, icon('dice', { cls: 'sm' }), 'Six more'),
         uiRange('Uneven', 0, 1, 0.05, g.un ?? 0.5, pct, un => up({ un }, 'Uneven')), N ? uiRange(N[2], N[0] - 1, N[1], 1, g.n || N[0] - 1, v => v < N[0] ? 'by chance' : String(v), n => up({ n: n < N[0] ? 0 : n }, N[2])) : null, g.k === 'star' || g.k === 'burst' ? uiRange('Length', 0.05, 1, 0.05, g.len ?? (g.k === 'burst' ? 0.45 : 0.4), pct, len => up({ len }, 'Length')) : null,
         g.k === 'burst' ? null : uiRange('Round corners', 0, 1, 0.05, g.rd || 0, pct, rd => up({ rd }, 'Round corners'))];
+    } else if (tab === 'words') {
+      const own = t.wrap === false, hold = on => { const L = Txt.lay(l.t, Live.vis(l)); return on ? { auto: true } : { auto: false, bw: L.bw, bh: L.bh }; };
+      A = [uiSwitch(!own, 'Wrap the words automatically', on => { const L = Txt.lay(Ink.from(l.t), Live.vis(l)); now(on ? { wrap: undefined } : { wrap: false, s: unwrapAs(l.t.s, L.lines) }, on ? 'Wrap by itself' : 'Lines by hand'); }),
+        own ? h('div', { class: 'hint' }, 'Lines break only where you press Enter. Drag the green dot on the page to move the words; they may leave the bubble.') : seg([['tall', 'Tall'], ['auto', 'Even'], ['wide', 'Wide']], t.wr || 'tall', wr => now({ wr, auto: true }, 'Words')),
+        uiSwitch(t.auto !== false, 'The bubble fits its words', on => now(hold(on))), t.auto !== false || !own ? uiRange('Space around the words', -2, 2, 0.05, t.pad || 0, v => v ? (v > 0 ? '+' : '−') + Math.round(Math.abs(v) * 100) + '%' : 'normal', pad => set({ pad: Math.abs(pad) < 0.06 ? undefined : pad }, 'Space around the words')) : null, t.auto !== false || !own ? h('div', { class: 'hint' }, 'To the left the words go over the line, to the right the bubble gets roomier.') : null,
+        uiRange('Turn the words', -90, 90, 1, t.tr || 0, deg, tr => set({ tr: tr || undefined }, 'Turn the words')), uiRange('Between the lines', 0.7, 2, 0.05, t.lh || 1.1, v => v.toFixed(2), lh => set({ lh }, 'Line spacing')), uiRange('Between the letters', -0.1, 0.5, 0.01, t.ls || 0, pct, ls => set({ ls: ls || undefined }, 'Letter spacing')),
+        seg([['left', 'Left'], ['center', 'Centre'], ['right', 'Right']], t.al || 'center', al => now({ al }, 'Alignment')), t.ox || t.oy || t.tr ? h('button', { class: 'small', onclick: () => now({ ox: undefined, oy: undefined, tr: undefined }, 'Words back to the middle') }, icon('restart', { cls: 'sm' }), 'Back to the middle') : null];
     } else A = [h('div', { class: 'ik' }, INK_TAILS.map(([k, n]) => h('button', { class: (t.tail ? t.ts || 'curve' : '') === k ? 'on' : '', 'data-t': k, onclick: () => { const L = Txt.lay(Ink.from(l.t)), T = t.tail; now(k ? { ts: k, tail: T || { x: L.bw * 0.22, y: L.bh / 2 + t.size * (k === 'spike' ? 1 : k === 'dots' ? 2.8 : 1.9) } } : { ts: '', tail: null }, 'Tail'); } }, inkThumb({ ...Ink.from(l.t), g: { k: 'soft', seed: 3, un: 0.3 }, s: '', size: 30, auto: false, bw: 130, bh: 90, pf: INK_W, pl: [{ w: 5, c: '#111111', st: 'ink', lv: 0.4 }], soft: undefined, edge: null, join: undefined, ts: k, tail: k ? { x: 42, y: 100 } : null }), h('span', null, n)))), h('div', { class: 'hint' }, t.g.k === 'burst' && t.ts && t.ts !== 'dots' ? 'A burst only takes dots.' : 'Drag the yellow dot on the page to point it.')];
-    body.replaceChildren(seg([['shape', 'Shape'], ['var', 'Variation'], ['tail', 'Tail']], tab, v => { tab = v; draw(); body.parentElement.scrollTop = 0; }), ...present(A));
+    body.replaceChildren(seg([['shape', 'Shape'], ['var', 'Variation'], ['tail', 'Tail'], ['words', 'Words']], tab, v => { tab = v; draw(); body.parentElement.scrollTop = 0; }), ...present(A));
   };
   draw(); m = Modal.open({ title: 'Bubble', body, onClose: () => Paint.flush() }); m.el.parentElement.classList.add('see');
 }
@@ -4149,7 +4162,7 @@ function lookSheet(l, tab) {
         ...paintEd(() => { const z = Ink.from(l.t).pl[i]; return z.g ? { ...z.g, t: 'g', a: z.a } : { t: 'c', c: z.c, a: z.a }; }, p => sl(p.t === 'g' ? { g: { ...p, a: undefined }, a: p.a } : { g: undefined, c: p.c || q.c, a: p.a }), [['c', 'Colour'], ['g', 'Gradient']], draw), uiRange('Soft', 0, big, 1, q.soft || 0, px, soft => sl({ soft })), h('button', { class: 'small ghost', onclick: () => now({ pl: P.filter((z, j) => j !== i) }, 'Remove the line') }, icon('trash', { cls: 'sm' }), 'Remove this line'));
       else A.push(h('div', { class: 'hint' }, 'No line: only the fill.'));
     } else {
-      const e = t.edge === undefined ? (t.b === 'ink' && Ink.seeThrough(t.pf) && Ink.lum(t.color) < 0.45 ? { w: 0.13, c: '#ffffff' } : null) : t.edge;
+      const e = Ink.edgeOf(t);
       A.push(...paintEd(() => l.t.tg ? { ...l.t.tg, t: 'g' } : { t: 'c', c: l.t.color, a: undefined }, p => set(p.t === 'g' ? { tg: p } : { tg: undefined, color: p.c || l.t.color }, 'Letters'), [['c', 'Colour'], ['g', 'Gradient']], draw).filter(x => !/see-through/i.test(x.textContent) || l.t.tg), uiSwitch(!!e, 'Edge around the letters', on => now({ edge: on ? { w: 0.13, c: Ink.lum(l.t.color) < 0.45 ? '#ffffff' : '#111111' } : null }, 'Letters')),
         e ? h('div', { class: 'row' }, h('div', { class: 'grow' }, uiRange('Edge', 0.03, 0.4, 0.01, e.w, pct, w => set({ edge: { ...e, ...(l.t.edge || {}), w } }, 'Letters'))), uiColor('', e.c, c => set({ edge: { ...e, ...(l.t.edge || {}), c } }, 'Letters'))) : null);
     }
@@ -4176,7 +4189,7 @@ function layerMore(l) {
   };
   draw(); m = Modal.open({ title: layerName(l), body, onClose: () => Paint.flush() }); m.el.parentElement.classList.add('see');
 }
-function rememberText(l) { const t = l.t, d = Paint.doc, k = t.b === 'none' ? 'sfx' : 'talk', base = Math.round(Math.min(d.w, d.h * 0.67) / (k === 'sfx' ? 11 : 30)), o = {}; for (const x of ['font', 'fs', 'bold', 'it', 'caps', 'al', 'color', 'lh', 'b', 'tg', 'edge', ...(t.b === 'ink' ? ['pf', 'ts', 'wr'] : [])]) if (t[x] !== undefined) o[x] = t[x]; if (t.b === 'ink') { o.g = { ...t.g, o: undefined, seed: undefined }; o.pl = (t.pl || []).map(q => ({ ...q, w: q.w / t.size, soft: q.soft ? q.soft / t.size : undefined })); if (t.soft) o.soft = t.soft / t.size; } else if (t.b !== 'none') for (const x of ['g', 'pf', 'pl', 'ts', 'wr', 'soft']) if (Paint.opt()['txt_' + k]?.[x] !== undefined) o[x] = Paint.opt()['txt_' + k][x]; o.rel = Math.round(t.size / base * 100) / 100; Paint.opt()['txt_' + k] = o; saveSettings(); }
+function rememberText(l) { const t = l.t, d = Paint.doc, k = t.b === 'none' ? 'sfx' : 'talk', base = Math.round(Math.min(d.w, d.h * 0.67) / (k === 'sfx' ? 11 : 30)), o = {}; for (const x of ['font', 'fs', 'bold', 'it', 'caps', 'al', 'color', 'lh', 'b', 'tg', 'edge', 'ls', ...(t.b === 'ink' ? ['pf', 'ts', 'wr', 'pad', 'wrap'] : [])]) if (t[x] !== undefined) o[x] = t[x]; if (t.b === 'ink') { o.g = { ...t.g, o: undefined, seed: undefined }; o.pl = (t.pl || []).map(q => ({ ...q, w: q.w / t.size, soft: q.soft ? q.soft / t.size : undefined })); if (t.soft) o.soft = t.soft / t.size; } else if (t.b !== 'none') for (const x of ['g', 'pf', 'pl', 'ts', 'wr', 'soft']) if (Paint.opt()['txt_' + k]?.[x] !== undefined) o[x] = Paint.opt()['txt_' + k][x]; o.rel = Math.round(t.size / base * 100) / 100; Paint.opt()['txt_' + k] = o; saveSettings(); }
 function fontSheet(l) {
   const q = h('input', { type: 'text', placeholder: 'Search, or paste a link…', 'aria-label': 'Font name or link', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search' }), list = h('div', { class: 'fl' }), tabs = h('div', { class: 'seg' }); let cat = 'All', m, tk = 0, adding = '';
   const say = () => trunc(l.t.s.replace(/\s+/g, ' ').trim() || 'One more coffee…', 30), show = l.t.caps ? () => say().toUpperCase() : say;
