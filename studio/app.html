@@ -419,7 +419,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v2.4.0: cut-outs, remove a background and let the subject stick out of its panel">
+<meta name="publish-note" content="v2.5.0: break a panel into slices to show time">
 </head>
 <body>
 <div id="app"></div>
@@ -427,7 +427,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.5.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -508,6 +508,7 @@ const ICONS = {
   lasso: '<path d="M7 14.500C4.500 13.300 3 11.500 3 9.500 3 6 7 3.500 12 3.500s9 2.500 9 6-4 6-9 6c-.7 0-1.400 0-2-.1" stroke-dasharray="3.200 3"/><circle cx="7.500" cy="16" r="2"/><path d="M7.500 18c.3 1.500-.5 2.700-2.500 3.500"/>',
   mask: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7.500 13.500c-1-3.500 1.500-6.500 5-6 3.300.4 5 3 4 5.800-.9 2.600-3 2-4.500 2.900-1.800 1-3.900-.3-4.500-2.700z" fill="currentColor"/>',
   cutout: '<circle cx="12" cy="9" r="3.200"/><path d="M6.500 18.500c0-3.300 2.400-5.300 5.500-5.300s5.500 2 5.500 5.300"/><path d="M3 7.500V5.500A2.500 2.500 0 0 1 5.500 3h2M16.500 3h2A2.500 2.500 0 0 1 21 5.500v2M21 16.500v2a2.500 2.500 0 0 1-2.500 2.500h-2M7.500 21h-2A2.500 2.500 0 0 1 3 18.500v-2" stroke-dasharray="2.500 2.300"/>',
+  slices: '<path d="M3 4h6.500v16H3zM12 4h4v16h-4zM18.500 4H21v16h-2.500z"/>',
   dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8.5 8.5h.01M15.5 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01"/>',
   bubbles: '<path d="M14.200 9.200A6 5.200 0 1 0 8.600 14c.2 3.600 3 6.500 6.400 6.500a6 5.700 0 1 0-.8-11.300z"/>',
   inpanel: '<path d="M21 12v7.500a1.500 1.500 0 0 1-1.500 1.500H4.500A1.500 1.500 0 0 1 3 19.500V12"/><path d="M3 8V4.500A1.500 1.500 0 0 1 4.500 3h15A1.500 1.500 0 0 1 21 4.500V12"/><path d="M3 12.500c6 1.500 10.500-2 9.500-9.500"/>',
@@ -3156,7 +3157,7 @@ const Paint = {
     d.dirty = false; this.autosave(true); App.redraw('gal', true); return p;
   },
 };
-const LAYER_KEYS = ['clip', 'k', 'x', 't', 'pts', 'fill', 'fx', 'pic', 'recipe', 'slot', 'mod', 'seen', 'of', 'area'];
+const LAYER_KEYS = ['clip', 'k', 'x', 't', 'pts', 'fill', 'fx', 'pic', 'recipe', 'slot', 'mod', 'seen', 'of', 'area', 'cut'];
 const isPx = l => !l.k, hasPx = l => !l.k || l.k === 'pic';
 const LAYER_KIND = { pic: 'Picture', panel: 'Panel', text: 'Text' };
 const FX_DEF = {
@@ -3225,9 +3226,21 @@ const Live = {
     if (!l.clip || !l.x) return null; const b = this.base(this._list || Paint.doc?.layers || [], l); if (b?.k !== 'panel') return null; const w = b.fx?.s1?.on && b.fx.s1.pos !== 'out' ? b.fx.s1.w / (b.fx.s1.pos === 'mid' ? 2 : 1) : 0, q = polyBox(b.pts), c = [[q.x + w, q.y + w], [q.x + q.w - w, q.y + w], [q.x + q.w - w, q.y + q.h - w], [q.x + w, q.y + q.h - w]].map(([x, y]) => this.toLocal(l.x, { x, y })); return polyBox(c);
   },
   grp(l, list) { const j = l.k === 'text' && l.t.b === 'ink' && l.t.join; if (!j) return null; const m = list.filter(q => q.k === 'text' && q.t.b === 'ink' && q.t.join === j && q.vis && !q._peek); return m.length < 2 ? null : m[m.length - 1] === l ? m : false; },
+  cutAt(l) {
+    const c = l.cut, n = c.n, b = polyBox(l.pts), L = c.dir ? b.h : b.w, g = Math.min(c.gap ?? 20, L / n * 0.6); if (c.at?.length === n - 1) return c.at; const d = c.d ?? 0.5, q = 1 - 0.7 * d; let W = Array.from({ length: n }, (_, i) => c.w === 'short' ? q ** i : c.w === 'long' ? q ** (n - 1 - i) : 1);
+    if (c.w === 'last') { W = W.map((_, i) => 1 + i * 0.2); W[n - 1] = W.slice(0, -1).reduce((s, v) => s + v, 0) * (0.5 + 2.6 * d); } else if (c.w === 'rand') { const r = Ink.rnd(c.seed || 1); W = W.map(() => Math.exp((r() - 0.5) * 3.4 * d)); }
+    const u = (L - g * (n - 1)) / W.reduce((s, v) => s + v, 0), out = []; let at = 0; for (let i = 0; i < n - 1; i++) { at += W[i] * u + g / 2; out.push(at / L); at += g / 2; } return out;
+  },
+  cutLine(l, i, f = this.cutAt(l)[i]) { const b = polyBox(l.pts), t = Math.tan((l.cut.sl || 0) * Math.PI / 180); if (l.cut.dir) { const y = b.y + b.h * f, k = t * b.w / 2; return [{ x: b.x + b.w, y: y + k }, { x: b.x, y: y - k }]; } const x = b.x + b.w * f, k = t * b.h / 2; return [{ x: x + k, y: b.y }, { x: x - k, y: b.y + b.h }]; },
+  slices(l) {
+    const c = l.cut; if (!(c?.n > 1)) return [l.pts]; if (l._sl?.p === l.pts && l._sl.c === c) return l._sl.v; const b = polyBox(l.pts), g = Math.min(c.gap ?? 20, (c.dir ? b.h : b.w) / c.n * 0.6), out = []; let rest = l.pts;
+    for (let i = 0; i < c.n - 1; i++) { const [p, q] = this.cutLine(l, i), r = polyCut(rest, p, q, g); if (!r) continue; out.push(r[0]); rest = r[1]; } out.push(rest); l._sl = { p: l.pts, c, v: out }; return out;
+  },
+  sliceMat(l, i) { const c = l.cut, S = this.slices(l), k = S.length > 1 ? i / (S.length - 1) : 0; if (!c.rep) return [1, 0, 0, 1, 0, 0]; const b = polyBox(l.pts), q = polyBox(S[i]), z = 1 + (c.zoom || 0) * 2 * k, cx = b.x + b.w / 2, cy = b.y + b.h / 2; return [z, 0, 0, z, q.x + q.w / 2 - cx * z, q.y + q.h / 2 - cy * z]; },
+  sliceDark(l, i) { const S = this.slices(l); return S.length > 1 ? (l.cut.dark || 0) * i / (S.length - 1) : 0; },
   raw(g, l, x) {
     if (isPx(l)) { g.drawImage(Paint.layerView(l), 0, 0); if (Paint.float?.l === l) Paint.drawFloat(g); return; }
-    if (l.k === 'panel') { g.beginPath(); polyPath(g, l.pts); g.fillStyle = l.fill || '#ffffff'; g.fill(); return; }
+    if (l.k === 'panel') { g.beginPath(); for (const p of this.slices(l)) polyPath(g, p); g.fillStyle = l.fill || '#ffffff'; g.fill(); return; }
     if (l.k === 'text') return Txt.draw(g, l, x || l.x);
     if (Paint.stroke?.l === l && !x) return g.drawImage(Paint.layerView(l), 0, 0);
     if (l.of && this.pic(l)?._try) return;
@@ -3261,16 +3274,20 @@ const Live = {
   tint(g, ov) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = ov.op; g.fillStyle = ov.color; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); },
   atop(g, k, grp) { const o = this.spare(g); this.one(o.g, k, [], grp, g.canvas); g.globalCompositeOperation = 'source-atop'; this.flat(g, o.c); g.globalCompositeOperation = 'source-over'; o.free(); },
   panel(g, l, kids, fx, ov) {
-    const path = () => { g.beginPath(); polyPath(g, l.pts); }, s1 = fxGet(l, 's1'), s2 = fxGet(l, 's2'), o1 = !s1.on ? 0 : s1.pos === 'out' ? s1.w : s1.pos === 'mid' ? s1.w / 2 : 0;
-    const line = (w, c) => { g.save(); g.lineJoin = 'miter'; g.miterLimit = 6; g.lineWidth = w; g.strokeStyle = c; path(); g.stroke(); g.restore(); };
+    const S = this.slices(l), cut = S.length > 1, path = () => { g.beginPath(); for (const p of S) polyPath(g, p); }, s1 = fxGet(l, 's1'), s2 = fxGet(l, 's2'), o1 = !s1.on ? 0 : s1.pos === 'out' ? s1.w : s1.pos === 'mid' ? s1.w / 2 : 0;
+    const line = (w, c) => { g.save(); g.lineJoin = 'miter'; g.miterLimit = 6; g.lineWidth = w; g.strokeStyle = c; path(); g.stroke(); g.restore(); }, put = L => { for (const k of L) { const m = this.grp(k, L); if (m !== false) this.one(g, k, [], m); } }, pics = cut ? kids.filter(k => k.k !== 'text') : kids, words = cut ? kids.filter(k => k.k === 'text') : [];
     this.part(g, l, fx, 'under'); if (s2.on) line(2 * (o1 + s2.w), s2.color); if (s1.on && s1.pos === 'out') line(2 * s1.w, s1.color);
-    g.save(); path(); g.fillStyle = l.fill || '#ffffff'; g.fill(); g.clip(); for (const k of kids) { const m = this.grp(k, kids); if (m !== false) this.one(g, k, [], m); } if (ov) { g.globalAlpha = ov.op; g.fillStyle = ov.color; path(); g.fill(); g.globalAlpha = 1; }
+    g.save(); path(); g.fillStyle = l.fill || '#ffffff'; g.fill(); g.clip();
+    if (cut && (l.cut.rep || l.cut.dark)) S.forEach((p, i) => { const d = this.sliceDark(l, i); g.save(); g.beginPath(); polyPath(g, p); g.clip(); g.save(); g.transform(...this.sliceMat(l, i)); put(pics); g.restore(); if (d) { g.globalAlpha = Math.min(1, Math.abs(d)); g.fillStyle = d > 0 ? '#05060f' : '#ffffff'; g.beginPath(); polyPath(g, p); g.fill(); } g.restore(); }); else put(pics);
+    if (ov) { g.globalAlpha = ov.op; g.fillStyle = ov.color; path(); g.fill(); g.globalAlpha = 1; }
     if (s1.on && s1.pos === 'in') line(2 * s1.w, s1.color); g.restore(); if (s1.on && s1.pos === 'mid') line(s1.w, s1.color);
+    if (words.length) { g.save(); g.beginPath(); polyPath(g, l.pts); g.clip(); put(words); g.restore(); g.save(); const w = !s1.on ? 0 : s1.pos === 'in' ? s1.w : s1.w / 2; if (w && s1.pos !== 'out') { g.beginPath(); polyPath(g, l.pts); g.clip(); g.beginPath(); for (const p of S) polyPath(g, p); g.lineWidth = 2 * w; g.strokeStyle = s1.color; g.lineJoin = 'miter'; const b = polyBox(l.pts), o = new Path2D(); o.rect(b.x - 9, b.y - 9, b.w + 18, b.h + 18); const I = this.inset(l.pts, w + 0.5); if (I) { I.forEach((q, i) => i ? o.lineTo(q.x, q.y) : o.moveTo(q.x, q.y)); o.closePath(); g.clip(o, 'evenodd'); g.beginPath(); for (const p of S) polyPath(g, p); g.stroke(); } } g.restore(); }
   },
+  inset(pts, d) { const s = pts.reduce((v, p, i) => { const q = pts[(i + 1) % pts.length]; return v + p.x * q.y - q.x * p.y; }, 0) < 0 ? -1 : 1, n = pts.length, E = pts.map((p, i) => { const q = pts[(i + 1) % n], L = Math.hypot(q.x - p.x, q.y - p.y) || 1, nx = -(q.y - p.y) / L * s, ny = (q.x - p.x) / L * s; return { x: p.x + nx * d, y: p.y + ny * d, dx: q.x - p.x, dy: q.y - p.y }; }); const out = E.map((e, i) => { const a = E[(i - 1 + n) % n], den = a.dx * e.dy - a.dy * e.dx; if (Math.abs(den) < 1e-6) return { x: e.x, y: e.y }; const t = ((e.x - a.x) * e.dy - (e.y - a.y) * e.dx) / den; return { x: a.x + a.dx * t, y: a.y + a.dy * t }; }); return polyArea(out) > 10 ? out : null; },
   part(g, l, fx, k) { const p = fx?.[k]; if (!p) return; const q = this.cur(l), ax = q.x && !isPx(l) && l.k !== 'panel' ? q.x.cx : 0, ay = q.x && !isPx(l) && l.k !== 'panel' ? q.x.cy : 0; g.save(); if (l.area && l.k === 'pic') { const w = q.c.width, h = q.c.height; g.beginPath(); polyPath(g, l.area.map(([x, y]) => this.toPage(q.x, { x: x * w, y: y * h }))); g.clip(); } g.imageSmoothingQuality = 'high'; g.drawImage(p, ax + fx.x, ay + fx.y, p.width / fx.k, p.height / fx.k); g.restore(); },
   fxOf(l) {
     const q = this.cur(l), pan = l.k === 'panel', rough = Obj.drag && Obj.drag.kind !== 'move';
-    const key = [JSON.stringify(l.fx), q.x ? [q.x.s, q.x.r, q.x.flip] : '', l.ver, l._try ? q.id : l.of ? q.c.width + '.' + (this.pic(l)?.ver || 0) : '', l.k === 'text' ? JSON.stringify(l.t) + Fonts.ver + (l._grp ? l._grp.map(o => JSON.stringify([o.t, o.x.cx - l.x.cx, o.x.cy - l.x.cy, o.x.r])).join() : '') + (l.clip && l.t.b === 'ink' ? JSON.stringify(this.vis(l)) : '') : '', pan ? JSON.stringify(l.pts) : '', rough ? 'r' : ''].join('|');
+    const key = [JSON.stringify(l.fx), q.x ? [q.x.s, q.x.r, q.x.flip] : '', l.ver, l._try ? q.id : l.of ? q.c.width + '.' + (this.pic(l)?.ver || 0) : '', l.k === 'text' ? JSON.stringify(l.t) + Fonts.ver + (l._grp ? l._grp.map(o => JSON.stringify([o.t, o.x.cx - l.x.cx, o.x.cy - l.x.cy, o.x.r])).join() : '') + (l.clip && l.t.b === 'ink' ? JSON.stringify(this.vis(l)) : '') : '', pan ? JSON.stringify([l.pts, l.cut]) : '', rough ? 'r' : ''].join('|');
     if (l._fx?.key === key) return l._fx; if (Paint.stroke?.l === l && l._fx) return l._fx;
     const s1 = fxGet(l, 's1'), s2 = fxGet(l, 's2'), sh = fxGet(l, 'sh'), gl = fxGet(l, 'gl');
     const out1 = !s1.on ? 0 : s1.pos === 'out' ? s1.w : s1.pos === 'mid' ? s1.w / 2 : 0, in1 = !s1.on || s1.pos === 'out' ? 0 : s1.pos === 'mid' ? s1.w / 2 : s1.w, all = out1 + (s2.on ? s2.w : 0);
@@ -3634,11 +3651,11 @@ const Obj = {
   hits(p) { const L = Paint.doc.layers, K = this.kinds(); return [...L].reverse().filter(l => { if (!K.includes(l.k) || !l.vis || !Live.hit(l, p)) return false; const b = Live.base(L, l); return !b || (b.vis && (b.k ? Live.hit(b, p) : true)); }); },
   handles(l) {
     const z = Paint.view.z; if (!l || !l.vis) return [];
-    if (l.k === 'panel') return [...l.pts.map((p, i) => ({ k: 'pt', i, ...p })), ...l.pts.map((p, i) => { const q = l.pts[(i + 1) % l.pts.length]; return { k: 'side', i, x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, len: Math.hypot(p.x - q.x, p.y - q.y) * z }; }).filter(h => h.len > 70)];
+    if (l.k === 'panel') return [...l.pts.map((p, i) => ({ k: 'pt', i, ...p })), ...l.pts.map((p, i) => { const q = l.pts[(i + 1) % l.pts.length]; return { k: 'side', i, x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, len: Math.hypot(p.x - q.x, p.y - q.y) * z }; }).filter(h => h.len > 70), ...(l.cut?.n > 1 ? Live.cutAt(l).map((_, i) => { const [p, q] = Live.cutLine(l, i); return { k: 'slice', i, x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }; }) : [])];
     const C = Live.corners(l), x = Live.cur(l).x, { h } = Live.size(l), top = Live.toPage(x, { x: 0, y: -h / 2 }), a = (x.r - 90) * Math.PI / 180, out = C.map((p, i) => ({ k: 'scale', i, ...p }));
     out.push({ k: 'rot', x: top.x + Math.cos(a) * 34 / z, y: top.y + Math.sin(a) * 34 / z, from: top }); if (l.k === 'text' && l.t.b !== 'none' && l.t.tail && !(l.t.b === 'ink' && l.t.g.k === 'burst' && l.t.ts !== 'dots')) out.push({ k: 'tail', ...Live.toPage(x, Txt.tail(l.t, Txt.lay(l.t, Live.vis(l)))) }); if (l.k === 'text' && l.t.b === 'ink' && (l.t.wrap === false || l.t.ox || l.t.oy)) { const L = Txt.lay(l.t, Live.vis(l)), q = Ink.words(l.t, L)[0], s = Math.hypot(q[0] - L.tx, q[1] - L.ty) || 1; out.push({ k: 'words', ...Live.toPage(x, { x: q[0] + (q[0] - L.tx) / s * 8 / z, y: q[1] + (q[1] - L.ty) / s * 8 / z }) }); }; return out;
   },
-  start(kind, l, p, more = {}) { const m = Live.lead(l); if (m !== l) { more = { ...more, tap: l, ls: [m] }; l = m; } const ls = more.ls || [l]; this.drag = { kind, l, p, moved: false, old: new Map(ls.map(q => [q, { x: q.x, pts: q.pts, t: q.t }])), ...more }; },
+  start(kind, l, p, more = {}) { const m = Live.lead(l); if (m !== l) { more = { ...more, tap: l, ls: [m] }; l = m; } const ls = more.ls || [l]; this.drag = { kind, l, p, moved: false, old: new Map(ls.map(q => [q, { x: q.x, pts: q.pts, t: q.t, cut: q.cut }])), ...more }; },
   down(p, e) {
     const d = Paint.doc, act = this.act(), z = Paint.view.z, R = (e?.pointerType === 'touch' ? 24 : 13) / z, t = Paint.tool; Paint.flush();
     if (t === 'panel' && this.pmode() === 'cut') { this.line = { a: p, b: p }; return true; } if (t === 'panel' && this.pmode() === 'box') { Paint.rsel = { a: p, b: p }; return true; } if (t === 'panel' && this.pmode() === 'free') { this.drag = { kind: 'poly', p }; return true; }
@@ -3670,6 +3687,7 @@ const Obj = {
       else if (o.t.b === 'none') l.t = { ...o.t, size: clamp(Math.round(o.t.size * k), 6, 2000) };
       else { const a = Live.toLocal(o.x, p); l.t = { ...o.t, auto: false, bw: Math.max(o.t.size * 1.5, Math.abs(a.x) * 2), bh: Math.max(o.t.size * 1.3, Math.abs(a.y) * 2) }; }
     }
+    else if (g.kind === 'slice') { const b = polyBox(l.pts), at = [...Live.cutAt({ ...l, cut: o.cut })], v = o.cut.dir ? dy / b.h : dx / b.w, lo = (g.i ? at[g.i - 1] : 0) + 0.03, hi = (at[g.i + 1] ?? 1) - 0.03; at[g.i] = Math.round(clamp(at[g.i] + v, lo, hi) * 1e4) / 1e4; l.cut = { ...o.cut, at }; }
     else if (g.kind === 'pt') l.pts = o.pts.map((a, i) => i === g.i ? { x: this.snap(p.x, 'x', l), y: this.snap(p.y, 'y', l) } : a);
     else if (g.kind === 'side') { const n = o.pts.length, j = (g.i + 1) % n, A = o.pts[g.i], B = o.pts[j], flat = Math.abs(A.y - B.y) < 1, up = Math.abs(A.x - B.x) < 1, L = Math.hypot(B.x - A.x, B.y - A.y), nx = -(B.y - A.y) / L, ny = (B.x - A.x) / L, s = dx * nx + dy * ny; l.pts = o.pts.map((a, i) => i !== g.i && i !== j ? a : flat ? { x: a.x, y: this.snap(a.y + dy, 'y', l) } : up ? { x: this.snap(a.x + dx, 'x', l), y: a.y } : { x: a.x + nx * s, y: a.y + ny * s }); }
     Paint.draw();
@@ -3680,8 +3698,8 @@ const Obj = {
     if (g.kind === 'poly') { if (!g.moved) Paint.polyTap(p); return; }
     if (g.kind === 'join') { if (!g.moved && g.l) this.join(g.l); return; }
     if (g.moved && g.old) {
-      const now = new Map(); for (const [q, w] of g.old) { now.set(q, { x: q.x, pts: q.pts, t: q.t }); Object.assign(q, w); }
-      Paint.tx({ move: 'Move', rot: 'Turn', scale: 'Resize', tail: 'Tail', words: 'Move the words', pt: 'Shape the panel', side: 'Shape the panel' }[g.kind] || 'Change', () => { for (const [q, w] of now) Object.assign(q, w); }); return;
+      const now = new Map(); for (const [q, w] of g.old) { now.set(q, { x: q.x, pts: q.pts, t: q.t, cut: q.cut }); Object.assign(q, w); }
+      Paint.tx({ move: 'Move', rot: 'Turn', scale: 'Resize', tail: 'Tail', words: 'Move the words', pt: 'Shape the panel', side: 'Shape the panel', slice: 'Move the slice line' }[g.kind] || 'Change', () => { for (const [q, w] of now) Object.assign(q, w); }); return;
     }
     if (g.moved) return Paint.draw();
     if ((Paint.tool === 'bubble' || Paint.tool === 'text') && g.kind === 'none') return newText(p, Paint.tool === 'bubble' ? null : 'none');
@@ -3712,14 +3730,14 @@ const Obj = {
     if (!this.on()) return; const { z, x, y } = Paint.view, S = p => [x + p.x * z, y + p.y * z], l = this.act(); g.save(); g.lineWidth = 1.5; g.strokeStyle = '#4daafc';
     if (l && l.vis && this.kinds().includes(l.k)) {
       g.beginPath(); (l.k === 'panel' ? l.pts : Live.corners(l)).forEach((p, i) => { const [a, b] = S(p); i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.closePath(); if (l.k !== 'panel') g.setLineDash([6, 4]); else g.lineWidth = 2.5; g.stroke(); g.setLineDash([]); g.lineWidth = 1.5;
-      if (!l._try && !(l.k === 'panel' && ['cut', 'box', 'free'].includes(this.pmode()) && Paint.tool === 'panel')) for (const h of this.handles(l)) { const [a, b] = S(h); if (h.from) { const [c, d] = S(h.from); g.beginPath(); g.moveTo(c, d); g.lineTo(a, b); g.stroke(); } g.beginPath(); if (h.k === 'pt') g.rect(a - 6, b - 6, 12, 12); else g.arc(a, b, h.k === 'side' ? 4.5 : 6.5, 0, 7); g.fillStyle = h.k === 'tail' ? '#ffd24a' : h.k === 'words' ? '#6fe09a' : '#ffffff'; g.fill(); g.stroke(); }
+      if (!l._try && !(l.k === 'panel' && ['cut', 'box', 'free'].includes(this.pmode()) && Paint.tool === 'panel')) for (const h of this.handles(l)) { const [a, b] = S(h); if (h.from) { const [c, d] = S(h.from); g.beginPath(); g.moveTo(c, d); g.lineTo(a, b); g.stroke(); } g.beginPath(); if (h.k === 'pt') g.rect(a - 6, b - 6, 12, 12); else if (h.k === 'slice') { const d = l.cut?.dir; g.moveTo(a - (d ? 5 : 11), b); g.lineTo(a, b - (d ? 11 : 5)); g.lineTo(a + (d ? 5 : 11), b); g.lineTo(a, b + (d ? 11 : 5)); g.closePath(); } else g.arc(a, b, h.k === 'side' ? 4.5 : 6.5, 0, 7); g.fillStyle = h.k === 'tail' || h.k === 'slice' ? '#ffd24a' : h.k === 'words' ? '#6fe09a' : '#ffffff'; g.fill(); g.stroke(); }
     }
     if (this.line) { const [a, b] = S(this.line.a), [c, d] = S(this.line.b); g.strokeStyle = '#e5322d'; g.lineWidth = 2.5; g.setLineDash([8, 5]); g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); g.setLineDash([]); for (const [m, n] of [[a, b], [c, d]]) { g.beginPath(); g.arc(m, n, 6, 0, 7); g.fillStyle = '#fff'; g.fill(); g.stroke(); } }
     g.restore();
   },
 };
 const PANEL_FX = (w = 10) => ({ s1: { on: w > 0, w, pos: 'mid', color: '#111111' } });
-function mkPanel(pts, like) { const d = Paint.doc; return { id: uid('ly_'), name: 'Panel ' + (d.layers.filter(l => l.k === 'panel').length + 1), c: null, vis: true, op: like?.op ?? 1, ver: 1, k: 'panel', pts, fill: like?.fill || '#ffffff', fx: like ? like.fx : PANEL_FX(d.border ?? 10) }; }
+function mkPanel(pts, like) { const d = Paint.doc; return { id: uid('ly_'), name: 'Panel ' + (d.layers.filter(l => l.k === 'panel').length + 1), c: null, vis: true, op: like?.op ?? 1, ver: 1, k: 'panel', pts, fill: like?.fill || '#ffffff', fx: like ? like.fx : PANEL_FX(d.border ?? 10), ...(like?.cut ? { cut: { ...like.cut, at: undefined } } : {}) }; }
 function newText(p, b) {
   const d = Paint.doc; if (Paint.full()) return; const o = Paint.opt(), k = b === 'none' ? 'sfx' : 'talk', last = o['txt_' + k] || {}, base = Math.round(Math.min(d.w, d.h * 0.67) / (k === 'sfx' ? 11 : 30));
   const t = { s: '', font: k === 'sfx' ? 'Bangers' : 'Comic Neue', bold: k !== 'sfx', it: false, caps: true, al: 'center', color: '#111111', lh: 1.1, b: b || 'ink', auto: true, ...(b ? {} : { g: { k: 'soft', un: 0.5 }, pf: { t: 'c', c: '#ffffff', a: 1 }, ts: '', wr: 'tall' }), ...last, ...(b ? {} : { b: 'ink' }), size: Math.round((last.rel || 1) * base) || base, tail: null }; delete t.rel; for (const q of ['fill', 'line', 'lw']) delete t[q];
@@ -3728,7 +3746,7 @@ function newText(p, b) {
   Fonts.use(t.font, t.fs); Paint.emit('type');
 }
 const layerName = l => l.k === 'text' ? (l.name || (l.t.s.trim() ? '“' + trunc(l.t.s.replace(/\s+/g, ' ').trim(), 26) + '”' : l.t.b === 'none' ? 'Text' : 'Bubble')) : l.name || LAYER_KIND[l.k] || 'Layer';
-const layerInfo = l => l.of ? 'Cut-out · moves with its picture' : l.k === 'pic' ? `Picture · ${l.c.width}×${l.c.height} · at ${Math.round(l.x.s * 100)}%` : l.k === 'panel' ? 'Panel' + (l.fx?.s1?.on ? ' · border ' + l.fx.s1.w : '') : l.k === 'text' ? (l.t.b === 'none' ? 'Text' : 'Bubble') + ' · ' + l.t.font : 'Drawing';
+const layerInfo = l => l.of ? 'Cut-out · moves with its picture' : l.k === 'pic' ? `Picture · ${l.c.width}×${l.c.height} · at ${Math.round(l.x.s * 100)}%` : l.k === 'panel' ? 'Panel' + (l.cut?.n > 1 ? ' · ' + l.cut.n + ' slices' : '') + (l.fx?.s1?.on ? ' · border ' + l.fx.s1.w : '') : l.k === 'text' ? (l.t.b === 'none' ? 'Text' : 'Bubble') + ' · ' + l.t.font : 'Drawing';
 
 const LAYOUTS = [
   ['1', []], ['2 rows', [[0, 0, .5, 1, .5]]], ['3 rows', [[0, 0, .333, 1, .333], [1, 0, .667, 1, .667]]], ['4 rows', [[0, 0, .25, 1, .25], [1, 0, .5, 1, .5], [2, 0, .75, 1, .75]]],
@@ -4166,7 +4184,7 @@ function layerThumb(l, S = 46) {
   if (l.k === 'text') return h('span', { class: 'pt-th ic' }, icon(l.t.b === 'none' ? 'text' : 'bubble'));
   const b = l.k === 'panel' ? polyBox(l.pts) : l.k === 'pic' ? null : { x: 0, y: 0, w: d.w, h: d.h };
   if (!b) { const lc = Live.cur(l).c; if (l.of) { const B = Paint.bounds(lc) || { x: 0, y: 0, w: 1, h: 1 }, k = 1.9 * S / Math.max(B.w, B.h); g.imageSmoothingQuality = 'high'; g.drawImage(lc, B.x, B.y, B.w, B.h, S - B.w * k / 2, S - B.h * k / 2, B.w * k, B.h * k); return c; } const k = Math.max(2 * S / l.c.width, 2 * S / l.c.height); g.imageSmoothingQuality = 'high'; g.drawImage(l.c, S - l.c.width * k / 2, (2 * S - l.c.height * k) * (l.c.height > l.c.width ? 0.25 : 0.5), l.c.width * k, l.c.height * k); return c; }
-  const k = (l.k ? 1.6 : 2) * S / Math.max(b.w, b.h, 1); g.translate(S, S); g.scale(k, k); g.translate(-b.x - b.w / 2, -b.y - b.h / 2); if (l.k) { g.beginPath(); polyPath(g, l.pts); g.fillStyle = l.fill; g.fill(); g.lineWidth = 3 / k; g.strokeStyle = '#111'; g.stroke(); } else g.drawImage(l.c, 0, 0); return c;
+  const k = (l.k ? 1.6 : 2) * S / Math.max(b.w, b.h, 1); g.translate(S, S); g.scale(k, k); g.translate(-b.x - b.w / 2, -b.y - b.h / 2); if (l.k) { g.beginPath(); for (const p of Live.slices(l)) polyPath(g, p); g.fillStyle = l.fill; g.fill(); g.lineWidth = 3 / k; g.strokeStyle = '#111'; g.stroke(); } else g.drawImage(l.c, 0, 0); return c;
 }
 function layerList() {
   const body = h('div', { class: 'll' }); let drag = null;
@@ -4295,6 +4313,34 @@ function lookSheet(l, tab) {
   };
   draw(); m = Modal.open({ title: none() ? 'Letters' : 'Look', body, onClose: () => Paint.flush() }); m.el.parentElement.classList.add('see');
 }
+const SLICE_W = [['even', 'Even'], ['short', 'Shorter'], ['long', 'Longer'], ['last', 'Last one big'], ['rand', 'By chance']];
+function sliceSheet(l) {
+  const body = h('div', { class: 'stack inks' }), now = (p, n) => { set(p, n); Paint.flush(); draw(); }, set = (p, n = 'Slices') => { const o = l.cut || { n: 1, w: 'even', d: 0.5, gap: Math.max(6, Math.round(Obj.gap() * 0.6)) }, q = { ...o, ...p }; if (('n' in p && p.n !== o.n) || 'w' in p || 'd' in p || 'dir' in p || 'seed' in p) q.at = undefined; Paint.live(l, { cut: q.n > 1 ? q : undefined }, n); }; let m;
+  const draw = () => {
+    const c = l.cut, b = polyBox(l.pts), tilt = v => v ? v + '°' : 'straight';
+    body.replaceChildren(...present([
+      uiRange('Slices', 1, 12, 1, c?.n || 1, v => v > 1 ? String(v) : 'whole', v => { const was = l.cut?.n > 1; set({ n: v }); if (was !== v > 1) requestAnimationFrame(draw); }),
+      !c ? h('div', { class: 'row wrap ist' }, [['short', 4, 'Time runs faster'], ['even', 4, 'Even moments'], ['last', 4, 'Thin, then wide'], ['rand', 5, 'Nervous']].map(([w, n, t]) => h('button', { class: 'small', onclick: () => now({ n, w, ...(w === 'last' ? { sl: 6 } : {}), ...(w === 'rand' ? { seed: Ink.new() } : {}) }) }, t))) : null,
+      c ? h('div', { class: 'row wrap ist' }, SLICE_W.map(([k, t]) => h('button', { class: 'small' + (!c.at && (c.w || 'even') === k ? ' on' : ''), 'data-w': k, onclick: () => now({ w: k, ...(k === 'rand' ? { seed: Ink.new() } : {}) }) }, k === 'rand' ? icon('dice', { cls: 'sm' }) : null, t))) : null,
+      c && (c.w || 'even') !== 'even' && !c.at ? uiRange('How different', 0.1, 1, 0.05, c.d ?? 0.5, pct, d => set({ d })) : null,
+      c ? uiRange('Slant', -40, 40, 1, c.sl || 0, tilt, sl => set({ sl })) : null, c ? uiRange('Space between', 0, Math.max(20, Math.round((c.dir ? b.h : b.w) / 12)), 1, c.gap ?? 20, px, gap => set({ gap })) : null,
+      c ? seg([['', 'Side by side'], ['h', 'On top of each other']], c.dir || '', dir => now({ dir })) : null, c ? seg([['', 'One picture through all'], ['1', 'Again in each']], c.rep ? '1' : '', r => now({ rep: r ? true : undefined })) : null,
+      c?.rep ? uiRange('Closer each time', 0, 1, 0.05, c.zoom || 0, v => v ? pct(v) : 'no', zoom => set({ zoom })) : null, c ? uiRange('Lighter  ·  darker each time', -0.9, 0.9, 0.05, c.dark || 0, v => v ? (v > 0 ? 'darker ' : 'lighter ') + Math.round(Math.abs(v) * 100) + '%' : 'no', dark => set({ dark: Math.abs(dark) < 0.03 ? 0 : dark })) : null,
+      c ? h('div', { class: 'hint' }, 'The yellow diamonds on the page move single lines.' + (c.rep ? ' Each slice shows the middle of the panel: move the picture to choose what that is.' : '')) : null,
+      c ? h('div', { class: 'row wrap' }, h('button', { class: 'small', onclick: () => { m.close(); slicesApart(l); } }, icon('scissors', { cls: 'sm' }), 'Make them separate panels'), h('button', { class: 'small', onclick: () => now({ n: 1 }, 'Whole panel') }, icon('restart', { cls: 'sm' }), 'Whole again')) : null]));
+  };
+  draw(); m = Modal.open({ title: 'Slices · ' + trunc(layerName(l), 26), body, onClose: () => Paint.flush() }); m.el.parentElement.classList.add('see');
+}
+function slicesApart(l) {
+  const d = Paint.doc, S = Live.slices(l), kids = Live.kids(d.layers, l), pics = kids.filter(k => k.k === 'pic' || isPx(k)), rest = kids.filter(k => !pics.includes(k)); if (S.length < 2) return; if (d.layers.length + (S.length - 1) * (1 + pics.length) > PAINT_MAX_ALL) return toast('That would be too many layers: fewer slices, or delete some', 'err'); Paint.commitFloat();
+  Paint.tx('Separate panels', () => {
+    const out = [], num = d.layers.filter(q => q.k === 'panel').length, X = new Map(pics.map(k => [k, k.x])), G = S.map((_, i) => [Live.sliceMat(l, i), Live.sliceDark(l, i)]), fx0 = l.fx; S.forEach((pts, i) => {
+      const [M, dk] = G[i], fx = dk ? { ...(fx0 || {}), ov: { on: true, color: dk > 0 ? '#05060f' : '#ffffff', op: Math.round(Math.min(1, Math.abs(dk)) * 100) / 100 } } : fx0, at = x => ({ ...x, cx: x.cx * M[0] + M[4], cy: x.cy * M[3] + M[5], s: x.s * M[0] });
+      const p = i ? { ...mkPanel(pts), name: 'Panel ' + (num + i), fill: l.fill, fx, cut: undefined, op: l.op } : Object.assign(l, { pts, fx, cut: undefined }); out.push(p); for (const k of pics) { if (!i) { if (k.x) k.x = at(X.get(k)); out.push(k); } else if (k.k === 'pic' && !k.of) out.push({ ...k, id: uid('ly_'), _cv: null, _fx: null, _blob: null, _sv: 0, slot: undefined, ver: 1, c: cloneCanvas(k.c), x: at(X.get(k)) }); }
+    });
+    const a = d.layers.indexOf(l); d.layers = [...d.layers.slice(0, a), ...out, ...rest.map(q => { q.clip = undefined; return q; }), ...d.layers.slice(a + 1 + kids.length)]; d.active = d.layers.indexOf(l);
+  }); toast(S.length + ' panels now', 'ok');
+}
 function layerMore(l) {
   const body = h('div', { class: 'stack' }); let m; const P = Live.lead(l), own = l.k === 'pic' && !l.of, close = fn => () => { m.close(); fn(); }, setX = (patch, n) => Paint.live(P, { x: { ...P.x, ...patch } }, n), b = (ic, t, fn, cls = '') => h('button', { class: 'small ' + cls, onclick: fn }, icon(ic, { cls: 'sm' }), t);
   const draw = () => {
@@ -4391,7 +4437,7 @@ function objBar() {
   const draw = force => {
     if (held && !force) { late = true; return; } const d = Paint.doc; if (!d) return; const t = Paint.tool, a = Obj.on() && !(['bubble', 'text'].includes(t) && Obj.act()?.k !== 'text') ? Obj.act() : null, mode = Obj.pmode(); if (trying && (!a || !a._try)) trying = null; for (const l of d.layers) if (l._try && l !== a) { delete l._try; Paint.draw(); } if (!a || (a.k !== 'pic' && a.k !== 'panel')) all = false;
     const P = a && !a.of && (a.k === 'pic' || a.k === 'panel') && !(t === 'panel' && mode !== 'edit') ? (all ? madeFor(a).slice(0, 60) : newFor(a)) : [], T = a?.k === 'text' ? a.t : null;
-    const k = [d.key, a?.id, a && layerName(a), t, t === 'panel' ? mode : '', a?.clip, fxAny(a || {}), a?.k === 'pic' ? Math.round(a.x.s * 100) + '|' + a.pic : '', P.map(p => p.id).join(), all, trying?.id, T ? [T.font, T.size, T.bold, T.it, T.caps, T.b, T.color, T.join, Fonts.ver].join() : '', d.home?.layer, a?.k === 'panel' && Live.kids(d.layers, a).length].join('§');
+    const k = [d.key, a?.id, a && layerName(a), t, t === 'panel' ? mode : '', a?.clip, fxAny(a || {}), a?.k === 'pic' ? Math.round(a.x.s * 100) + '|' + a.pic : '', P.map(p => p.id).join(), all, trying?.id, T ? [T.font, T.size, T.bold, T.it, T.caps, T.b, T.color, T.join, Fonts.ver].join() : '', d.home?.layer, a?.k === 'panel' && Live.kids(d.layers, a).length + '|' + (a.cut?.n || 0)].join('§');
     if (!force && k === key) { if (ta && T && document.activeElement !== ta && ta.value !== T.s) ta.value = T.s; return; } if (T && ta && document.activeElement === ta && key.startsWith([d.key, a.id].join('§'))) { const s = el.querySelector('.ts b'); if (s) s.textContent = T.size; key = k; return; } key = k; ta = null;
     const out = [];
     if (d.home && !Paint.adj) out.push(h('div', { class: 'home' }, h('span', null, 'From ', h('b', null, (d.home.page || 'Page') + ' › ' + (d.home.name || 'Picture'))), h('button', { class: 'small', onclick: () => homeBack() }, icon('swap', { cls: 'sm' }), 'Put back')));
@@ -4403,7 +4449,7 @@ function objBar() {
     else if (a && P.length + (all ? 1 : 0)) out.push(...strip(a, P, !all));
     else if (a?.of) out.push(head(a, 'in front of its picture'), h('div', { class: 'r' }, B('brush', 'Show', () => Paint.setTool('brush')), B('eraser', 'Hide', () => Paint.setTool('eraser')), B('fx', 'Effects', () => fxSheet(a), fxAny(a) ? 'on' : ''), B('clipto', a.clip ? 'Clipped' : 'Clip', () => Paint.setClip(a, !a.clip), a.clip ? 'on' : ''), B('dots', 'More', () => layerMore(a))));
     else if (a?.k === 'pic') out.push(head(a), h('div', { class: 'r' }, B('zap', 'To Generate', () => layerToGen(a), 'p'), B('swap', 'Swap', () => { all = true; draw(true); }), B('cutout', 'Cut out', () => cutMenu()), B('fx', 'Effects', () => fxSheet(a), fxAny(a) ? 'on' : ''), B('clipto', a.clip ? 'Clipped' : 'Clip', () => Paint.setClip(a, !a.clip), a.clip ? 'on' : ''), B('dots', 'More', () => layerMore(a))));
-    else if (a?.k === 'panel') out.push(head(a, Live.kids(d.layers, a).length ? plural(Live.kids(d.layers, a).length, 'layer') + ' in it' : 'empty'), h('div', { class: 'r' }, B('zap', 'Generate', () => panelToGen(a), 'p'), B('gallery', 'Gallery', () => paintFromStudio(true)), B('border', 'Border', () => fxSheet(a)), t === 'panel' ? B('trash', 'Delete', () => Paint.delLayer()) : B('shape', 'Shape', () => { Paint.setTool('panel'); Paint.setOpt({ panelMode: 'edit' }); }), B('dots', 'More', () => layerMore(a))));
+    else if (a?.k === 'panel') out.push(head(a, Live.kids(d.layers, a).length ? plural(Live.kids(d.layers, a).length, 'layer') + ' in it' : 'empty'), h('div', { class: 'r' }, B('zap', 'Generate', () => panelToGen(a), 'p'), B('gallery', 'Gallery', () => paintFromStudio(true)), B('border', 'Border', () => fxSheet(a)), B('slices', a.cut?.n > 1 ? a.cut.n + ' slices' : 'Slices', () => sliceSheet(a), a.cut?.n > 1 ? 'on' : ''), t === 'panel' ? B('trash', 'Delete', () => Paint.delLayer()) : B('shape', 'Shape', () => { Paint.setTool('panel'); Paint.setOpt({ panelMode: 'edit' }); }), B('dots', 'More', () => layerMore(a))));
     else if (T) out.push(...textBar(a));
     el.replaceChildren(...out); el.hidden = !out.length;
   };
