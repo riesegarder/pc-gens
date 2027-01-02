@@ -281,7 +281,7 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 .ll-top { position: sticky; top: -12px; z-index: 3; margin: -12px -12px 6px; padding: 12px 12px 5px; border-bottom: 1px solid #333336; background: #202021; } .pt-dock-l .ll-top { top: -8px; margin: -8px -8px 6px; padding: 8px 8px 5px; background: #1f1f20; } .ll-top .ol-r input { min-height: 26px; }
 .ll-top .pt-lbtns { flex-wrap: nowrap; gap: 4px; margin: 0 0 7px; } .ll-top .pt-lbtns button { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 3px 0; flex-direction: column; gap: 3px; border-color: transparent; border-radius: 10px; background: #2b2b2e; font-size: 10.5px; } .ll-top .pt-lbtns .on { border-color: var(--accent); color: #9fd2ff; } .ll-top .pt-lbtns .del { color: var(--red); background: #3a1d1d; }
 .ll-add { display: flex; gap: 5px; margin: 0 0 6px; } .ll-add button { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 4px 0; flex-direction: column; gap: 3px; border: 0; border-radius: 10px; background: #333337; font-size: 11px; }
-.fl { display: flex; flex-direction: column; min-height: 120px; } .fr { display: flex; align-items: center; border-bottom: 1px solid #303033; } .fr.on { background: #10304a; border-radius: 10px; } .fr .go { flex: 1; min-width: 0; min-height: 56px; padding: 5px 8px; border: 0; background: transparent; flex-direction: column; align-items: flex-start; gap: 1px; font-weight: 400; } .fr .fx { font-size: 21px; line-height: 1.3; color: #fff; max-width: 100%; overflow: hidden; white-space: nowrap; } .fr small { font-size: 11px; color: var(--dim); } .fr.wait .fx { opacity: .25; } .fr.bad .fx { opacity: .5; } .fr.bad small::after { content: ' · no preview'; } .fend { height: 1px; } .ftop { display: flex; flex-direction: column; gap: 9px; } .ftop:empty { display: none; } .ftop .seg { display: flex; } .ftop .seg button { flex: 1; }
+.fl { display: flex; flex-direction: column; min-height: 120px; } .fr { display: flex; align-items: center; border-bottom: 1px solid #303033; } .fr.on { background: #10304a; border-radius: 10px; } .fr .go { flex: 1; min-width: 0; min-height: 56px; padding: 5px 8px; border: 0; background: transparent; flex-direction: column; align-items: flex-start; gap: 1px; font-weight: 400; } .fr .fx { font-size: 21px; line-height: 1.3; color: #fff; max-width: 100%; overflow: hidden; white-space: nowrap; } .fr small { font-size: 11px; color: var(--dim); } .fr.wait .fx { opacity: .25; } .fr.bad .fx { opacity: .5; } .fr.bad small::after { content: ' · no preview'; } .fr .cb { color: var(--dim); } .fr .cb.on { color: #ffd24a; } .fr code { margin-left: 8px; color: #b9b9bd; white-space: pre; } .fr code, .cbt code { font-variant-ligatures: none; font-feature-settings: 'liga' 0, 'calt' 0; } .fr .go small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 7px; } .cbt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 66px; min-width: 0; padding: 6px 3px; border: 1px solid #3a3a3e; border-radius: 10px; background: #2a2a2c; overflow: hidden; } .cbt span { font-size: 27px; line-height: 1.25; color: #fff; white-space: pre; } .cbt code { font-size: 11px; color: var(--dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: pre; } .fend { height: 1px; } .ftop { display: flex; flex-direction: column; gap: 9px; } .ftop:empty { display: none; } .ftop .seg { display: flex; } .ftop .seg button { flex: 1; }
 .psz { display: flex; gap: 6px; } .psz button { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 4px 2px; flex-direction: column; gap: 2px; font-size: 12.5px; } .psz small { font-size: 10.5px; font-weight: 400; color: var(--dim); } .psz .on { background: #10304a; border-color: #1f6fae; color: #fff; } .lays { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } @media (min-width: 560px) { .lays { grid-template-columns: repeat(6, 1fr); } } .lay { padding: 7px; border-radius: 10px; background: #2a2a2c; } .lay span { display: block; width: 100%; } .lay svg { display: block; width: 100%; max-height: 110px; } .lay.on { background: #10304a; border-color: var(--accent); }
 .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; } .pg .im { width: 100%; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: #fff; } .pg .im img { display: block; width: 100%; } .pg.on .im { box-shadow: 0 0 0 3px var(--accent); } .pg .nm { display: flex; align-items: center; font-size: 12.5px; } .pg .nm span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pg .nm button { width: 36px; min-width: 36px; } .pgnew { min-height: 150px; flex-direction: column; border-style: dashed; color: var(--dim); }
 .pt-tabs .pgb { position: relative; } .pt-tabs .pgb small { position: absolute; right: 1px; top: 1px; min-width: 15px; padding: 0 3px; border-radius: 8px; background: #3c3c40; font-size: 10px; line-height: 15px; color: #e7e7e7; }
@@ -419,7 +419,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v2.9.1: 115 more comic fonts, sorted by feeling">
+<meta name="publish-note" content="v2.10.0: font combos, see what each font turns &lt;3 and friends into">
 </head>
 <body>
 <div id="app"></div>
@@ -427,7 +427,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '2.9.1';
+const APP_VERSION = '2.10.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -509,6 +509,7 @@ const ICONS = {
   mask: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7.500 13.500c-1-3.500 1.500-6.500 5-6 3.300.4 5 3 4 5.800-.9 2.600-3 2-4.500 2.900-1.800 1-3.900-.3-4.500-2.700z" fill="currentColor"/>',
   cutout: '<circle cx="12" cy="9" r="3.200"/><path d="M6.500 18.500c0-3.300 2.400-5.300 5.500-5.300s5.500 2 5.500 5.300"/><path d="M3 7.500V5.500A2.500 2.500 0 0 1 5.500 3h2M16.500 3h2A2.500 2.500 0 0 1 21 5.500v2M21 16.500v2a2.500 2.500 0 0 1-2.500 2.500h-2M7.500 21h-2A2.500 2.500 0 0 1 3 18.500v-2" stroke-dasharray="2.500 2.300"/>',
   warp: '<path d="M4 17c0-9 5-4 7-9s9-5 9 2-3 10-8 10-8 1-8-3z"/><circle cx="11" cy="8" r="2.200" fill="currentColor"/>',
+  combo: '<circle cx="12" cy="12" r="9"/><path d="M8.300 14c1.700 2.700 5.700 2.700 7.400 0M9 9.300v.4M15 9.300v.4"/>',
   w_push: '<path d="M5 3c0 5 8 4 8 9s-8 4-8 9"/><path d="M16 12h5M18.500 9.500 21 12l-2.500 2.500"/>',
   w_points: '<path d="M4 18C6 8 18 8 20 18"/><rect x="2" y="16" width="4" height="4" rx=".8"/><rect x="10" y="8.500" width="4" height="4" rx=".8"/><rect x="18" y="16" width="4" height="4" rx=".8"/>',
   w_spike: '<path d="M2 19h6c2 0 3-6 4-15 1 9 2 15 4 15h6"/>',
@@ -3647,8 +3648,224 @@ const FONT_SET = [
 ];
 const FONT_CDN = Object.fromEntries([...Object.entries({ 'LetterOMatic!': 'letter-o-matic', 'DigitalStrip': 'digital-strip', 'CreativeBlock BB': 'creative-block-bb', 'A.C.M.E. Secret Agent': 'acme-secret-agent', 'SF Slapstick Comic': 'slapstick-comic', 'Ka-Pow!': 'ka-pow', 'Whoa!': 'whoa', 'Go Boom!': 'go-boom', 'Pupcat Rg': 'pupcat', 'FightThis': 'fight-this', 'Plasma Drip (BRK)': 'plasma-drip', 'Veteran Typewriter': 'secret-typewriter', 'EraserDust': 'eraser-dust' }),
   ...['WebLetterer BB', 'YouMurderer BB', 'BlowBrush', 'Anime Ace', 'Manga Temple', 'Komika Text', 'Back Issues BB', 'Laffayette Comic Pro', 'Komika Hand', 'VTC Letterer Pro', 'Zud Juice', 'Unmasked BB', 'SF Toontime', 'Action Man', 'Comic Book Commando', 'Kid Kosmic', 'Ashcan BB', 'Gorilla Milkshake', 'Comic Jens', 'BadaBoom BB', 'Komika Axis', 'Damn Noisy Kids', 'BD Cartoon Shout', 'Komika Title', 'Super Comic', 'Tintin', 'Komika Krak', 'Komika Glaze', 'Feast of Flesh BB', 'Double Feature', 'Death Note', 'Bloody', 'Irezumi', 'Shark in the Water', 'Another Typewriter', 'Never Say Never', 'DK Lemon Yellow Sun', 'Are You Freakin Serious', 'Daniel', 'Sunshine In My Soul', 'You Wont Bring Me Down', 'Journal', 'Jenna Sue', 'Honey Script', 'Moon Flower', 'Feltpen', 'Creepygirl', 'Girls Have Many Secrets', 'Komika Boo', 'Poultrygeist', 'TrashHand', 'Cute Cartoon', 'Shaky Hand Some Comic', 'Another', 'October Crow', 'Girls are Weird', 'Bring tha noize', 'Palitoon', 'Express Yourself', 'Scrawl', 'Psychotic', 'Tarantula', 'Scary Movie', 'Psycho', 'Untitled', 'WhoopAss', 'Umberto', 'DeathRattle BB', 'Crash', 'Enchilada', 'SMASH', 'Insaniburger', 'Komika Parch', 'DK Umbilical Noose', 'From Where You Are', 'Hand Of Sean', 'Friendly Felt Tips', 'Ruthless Sketch', 'Turntablz BB', 'Mark My Words', 'Edo SZ', 'Gang of Three', 'Last Ninja', 'Ninja Naruto', 'Brushed', 'Rough Brush', 'Brush Hand New', 'Samurai Blast', 'Scratch', 'another shabby', 'Karate', 'Japanese Brush', 'Cream Peach', 'MAD hacker', 'boba', 'CookieMonster', 'Hot Pizza', 'Pink Chicken', 'Wash Your Hand', 'From Cartoon Blocks', 'Clementine Sketch', 'Lollipop', 'crayon kids', 'DK Cool Crayon', 'GoodDog', 'Soopafresh', 'Cheri', 'Chinacat', 'KG Second Chances Sketch', 'SF Arch Rival', 'Bad Comic', 'Wobbly', 'Fairy Dust', 'Most Wazted', 'Face Your Fears', 'Bloodthirsty', 'Ghoulish Fright AOE', 'Nightbird', 'Ghastly Panic', 'Sanitarium BB', 'HACKED', 'Blood Lust', 'Kingthings Trypewriter', 'Eraser', 'Impact Label', 'Ransom', 'Earwig Factory'].map(n => [n, n.toLowerCase().replace(/ /g, '-')])].map(([n, u]) => [n, 'https://fonts.cdnfonts.com/css/' + u]));
-const FONT_HOLE = { 'Laffayette Comic Pro': '—♥♪', 'TrashHand': '~*%#+', 'BD Cartoon Shout': '…—♥♪', 'BlowBrush': '()~', 'Edo SZ': '*…#', 'Gang of Three': '~*…—♥♪%#+=', 'Last Ninja': '%&$', 'Hot Pizza': '~’“”…—♥♪', 'Death Note': '…~', 'Bloody': '~*%#/', 'Kingthings Trypewriter': '=', 'Ghastly Panic': '<>^`{}~…—éàüñç', 'Blood Lust': '"$*<>[\\]^_`{|}~', 'another shabby': '#$&0123456789@' };
+const FONT_HOLE = { 'Laffayette Comic Pro': '—♥♪', 'TrashHand': '~*%#+', 'BD Cartoon Shout': '…—♥♪', 'BlowBrush': '()~', 'Edo SZ': '*…#', 'Gang of Three': '~*…—♥♪%#+=', 'Last Ninja': '%$', 'Hot Pizza': '~’“”…—♥♪', 'Death Note': '…~', 'Bloody': '~*%#/', 'Kingthings Trypewriter': '=', 'Ghastly Panic': '<>^`{}~…—éàüñç', 'Blood Lust': '"$*<>[\\]^_`{|}~', 'another shabby': '#$&0123456789@' };
 const holeRange = n => { const H = [...(FONT_HOLE[n] || '')].map(c => c.codePointAt(0)).sort((a, b) => a - b); if (!H.length) return ''; const o = []; let a = 0; for (const c of H) { if (c > a) o.push([a, c - 1]); a = c + 1; } return [...o, [a, 0x10ffff]].map(([x, y]) => 'U+' + x.toString(16) + '-' + y.toString(16)).join(', '); };
+const FONT_LIG = {
+  'Nata Sans': '-> <- <> v^ :cry: :sad: :love: :wink: :angry: :laugh: :smile: :tongue: :eyeroll: :surprised: ||',
+  'Kakao Big Sans': '-> :( :) :D <- --> :-) :-D <--',
+  'Kakao Small Sans': '-> :( :) :D <- --> :-) :-D <--',
+  'Cocolata': '<3',
+  'Pangolin': 'pangolinhug pangolinlove',
+  'Bitcount': '/heart /openheart',
+  'Be Vietnam': '-> <- :be: :dd: :up: :down: :left: :star: :right:',
+  'Aujournuit': 'aries libra venus virgo cancer gemini pisces taurus scorpio aquarius scorpion capricorn sagittarius leo',
+  'Sedgwick Ave': 'star1 star2 arrow1 arrow2 hiphop1 hiphop2 quotesleft hiphopvinyl quotesright',
+  'Sedgwick Ave Display': 'star1 star2 arrow1 arrow2 hiphop1 hiphop2 quotesleft hiphopvinyl quotesright',
+  'Sen': ':D kosal tantan starlee tt',
+  'Shimati': ':D kosal tantan starlee tt',
+  'Ilmek Yeni Yil Orgu': ':cam: :can: :kar: :koc: :mum: :nar: :bant: :bcam: :bcan: :bkar: :bkoc: :bmum: :bnar: :saat: :bsaat: :hediye: :kardan: :yildiz: :baklava: :bhediye: :bkardan: :byildiz: :kozalak: :kurtizi: :bbaklava: :bkozalak: :bkurtizi: :sekizyildiz: :bsekizyildiz:',
+  'Ilmek Yeni Yil Kanavice': ':cam: :can: :kar: :koc: :mum: :nar: :bant: :bcam: :bcan: :bkar: :bkoc: :bmum: :bnar: :saat: :bsaat: :hediye: :kardan: :yildiz: :baklava: :bhediye: :bkardan: :byildiz: :kozalak: :kurtizi: :bbaklava: :bkozalak: :bkurtizi: :sekizyildiz: :bsekizyildiz:',
+  'Almendra': 'ardilla ct st',
+  'Nebula Sans': '-> <- <-> :plus: :star: :first:',
+  'RapidArrows': '!!! !! \\\\ ta te',
+  'Secuela': '!? =/ ?! a# b# *** !! ** pez',
+  'Betania Patmos': '*** (()) ** == [[ ]] __ {{ }}',
+  'Reddit Sans': 'r/',
+  'Aboreto': '-> -^ /> <- </ <\\ \\> ^- (tm)',
+  'AE Sans': 'arrow_up arrow_down arrow_left arrow_right arrow_up_down arrow_left_right arrow_north_east arrow_north_west arrow_south_east arrow_south_west',
+  'Agrave Pro': 'Http fffl http Vh Wh fy gi gj gu gy ky om ti ty ve vi tty www tt',
+  'AllPunType': 'LONG LONg LOnG LOng GO Go HO Ho MA Ma SU Su TO To gO go hO ho mA ma sU su tO to FOO FOo FoO Foo HOR HOr HoR Hor LON LOn LoN Lon MAR MAr MaR Mar',
+  'Be Vietnam Pro': ':be: :dd: :star:',
+  'Coconat': 'ttti tt',
+  'Comforter': 'Comforter am ho is lt ol op ot ox su th ti tl fox hol oor tit ttl oo',
+  'Comforter Brush': 'Comforter am fo ho is lt ol op ot ox su th ti tl fox hol oor tit ttl oo',
+  'Dau Sans': 'arrow_up arrow_down arrow_left arrow_right arrow_up_down arrow_left_right arrow_north_east arrow_north_west arrow_south_east arrow_south_west',
+  'DM Sans': 'arrow_up arrow_down arrow_left arrow_right arrow_up_down arrow_left_right arrow_north_east arrow_north_west arrow_south_east arrow_south_west',
+  'DM Sans MN': 'arrow_up arrow_down arrow_left arrow_right arrow_up_down arrow_left_right arrow_north_east arrow_north_west arrow_south_east arrow_south_west',
+  'Explora': 'Explora AE OE ae oe',
+  'Festive': 'Festive',
+  'Fixel Display': '-> <- /|\\ \\|/ tryzub trident UkraineSign',
+  'Fixel Text': '-> <- /|\\ \\|/ tryzub trident UkraineSign',
+  'Heblock': 'arrow_up arrow_down arrow_left arrow_right arrow_up_down arrow_left_right arrow_north_east arrow_north_west arrow_south_east arrow_south_west',
+  'Homebreaks 347': '<S> (FF.T)',
+  'Howling EqHi Sans Lite': 'ffij',
+  'Joan': 'fffl tf TT',
+  'KJV1611': 'LORD',
+  'Libertinus Keyboard': 'Pos1 Back Ctrl Einf Ende Entf Home Leer Strg AltGr Enter Shift Space Bildup Pageup Windows Bilddown Capslock Padenter Pagedown Fn Alt Del End Esc GNU Ins Tab',
+  'Manrope': '-> <- (>) tt',
+  'Mimikro': 'Phipi nn ss',
+  'Momo Signature': 'MoMo AI Ar As Bs Cr Cs Ds Er Es Fs Gr Gs Hr Hs Is Jr Js Kr Ks Lr Ls Mr Ms Nr Ns Or Os Pr Ps QR Qr Qs Rr Rs Sr Ss',
+  'Noctilucenta': '<sc> <onum>',
+  'Onest': '*M* *EUR* *GBP* *RUB* *UAH* *USD* *Euro* *euro* *Dolar* *Rubla* *dolar* *rubla* *Moldova* *moldova*',
+  'Roboto Flex': 'ffij',
+  'Ronzino': 'ttti tt',
+  'SMASH': 'SMASH',
+  'Splash': 'Splash rv oo',
+  'Stack Sans Headline': 'stacky',
+  'Stack Sans Notch': 'stacky',
+  'Stack Sans Text': 'stacky',
+  'Vietnam UI Sans': ':dd: :star:',
+  'WindSong': 'WindSong ck cs ds eo es gs or os ox yl yp yr ll',
+  '42dot Sans': '!= ,. -> <- => <-> <=>',
+  'Adwaita Sans': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Afacad Flux': './.',
+  'Andada Pro': '[*]',
+  'Apfel Grotezk': 'A/O E/I I/E O/A a/o e/i i/e o/a ttt tt',
+  'Aryan Sans': '-> <- --> <-- <-> ---> <--- tt',
+  'Asta Sans': '!= ,. -> <- => <-> <=>',
+  'Bad': '-> <- => --> <-- <-> ==> ---> <--- <--> ===> <--->',
+  'Batumi Sans': '#&',
+  'Batumi Sans Rounded': '#&',
+  'Brass Mono Code': '!= -> <= => >= !== --> === <!-- ==',
+  'Crooli Sans': '-> <- --> <-- <-> ---> <--- tt',
+  'Eixample': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Fira Sans': '#&',
+  'Fira Sans Condensed': '#&',
+  'Fira Sans Extra Condensed': '#&',
+  'FiraGO': '#&',
+  'Gatilab Sans': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Geist': '-> <- --> <-- <-> ---> <--- tt',
+  'Geist Rounded': '-> <- --> <-- <-> ---> <--- tt',
+  'Geist Sans': '-> <- --> <-- <-> ---> <--- tt',
+  'Giphurs': '-> <- <= => --> <-- <-> <== <=> ==> <--> <==>',
+  'Giphurs SC': '-> <- <= => --> <-- <-> <== <=> ==> <--> <==>',
+  'Global Currency Sans': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Goeist': '-> <- --> <-- <-> ---> <--- tt',
+  'Google Sans Flex': ':~ tf tt',
+  'Inrond': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Inter': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Inter Tight': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Intern': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Interop': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Javidnam': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Katagami Round': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Katagami Sans': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Katagami Serif': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Katagami Text': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Kestral Sans': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Kucuk Sans': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'LandUI Pro': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'LCT Iptex': ',. ., !! at ce ic it lt ot ica mm',
+  'LCT-Ciburial': 'f! f? fy tf tt',
+  'Lotion': '!= -> := <- <= => >= |> !== === ==',
+  'Lumeo Sans': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Mate': 'U$S U$s US$ Us$ u$S u$s uS$ us$',
+  'Matte': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Medeo Sans': '-> <- --> <-- <-> ---> <---',
+  'Obvia': '-> <- --> <-- <-> ---> <--- tt',
+  'Ode Sans': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Optician Sans': 'O-K O-k R-K R-k o-K o-k r-K r-k',
+  'Overpass': '-> <- ^| |v <-> ^|v',
+  'Overpass Mono': '-> <- ^| |v <-> ^|v',
+  'Playfair': '-> -^ -~ /^ <- \\~ ^\\ ^~ ~/ <->',
+  'Playfair Display': '-> -^ -~ /^ <- \\~ ^\\ ~/ <->',
+  'Playfair Display SC': '-> -^ -~ /^ <- \\~ ^\\ ~/ <->',
+  'Pretendard': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Pretendard GOV': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Pretendard JP': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Pretendard Std': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Psycho': '!? ?! !! ?? rs Psy',
+  'Raveo': '-> --> <-- ---> <---',
+  'Reddit Sans Condensed': 'r/',
+  'Rethink Sans': 'E< R< R> --> <-- R<E RE< ---> <---',
+  'Rubik Mono One': '\'S \'s',
+  'Sarasa Gothic J': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Sarasa Gothic SC': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Shantell Sans': '----',
+  'Solvik': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'St. Martin': 'St.',
+  'Teleportation One': '-> <- <-> <-->',
+  'Traveller Screen': '#&',
+  'Wend': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Wend Tail': '-> => --> <-- <== <=> ==> ---> <--- <==>',
+  'Zutat Sans': '-> <- --> <-- <-> ---> <--- tt',
+  '26F Galaxy Sans': 'fI ffI',
+  'Advent Pro': 'www tt',
+  'Andada': 'pez',
+  'Are You Freakin Serious': 'tt',
+  'Ballet': 'gg pp tt zz',
+  'Basement Grotesque': 'ty tty www tt',
+  'Baukunst Wien': 'Tt tT TT tt',
+  'BeowulfOT': 'ea ec ef eg em en eo ep er et ett',
+  'Beth Ellen': 'ea ne or cc ee oo rr ss',
+  'BlowBrush': 'La Lo Lq Lu ao aq au la lo lq lu oa oq ou qa qo qu ua uo uq oo uu',
+  'Carlito': 'tf ti ttf tti tt',
+  'Cerne': 'Eg Er Ex ax eg ex eef eeg eem een eep eer eet',
+  'Chau Philomene One': 'Fi Ti Wi Yi ti tti',
+  'Comic Jens': 'le aa cc dd ee gg ll mm nn oo pp rr ss tt',
+  'Cream Peach': 'lt tl ll tt',
+  'Darker Grotesque': 'www',
+  'Dialup Script': 'of ol off',
+  'Estrada': 'ETX',
+  'Flourish': 'of ot rt oft tt',
+  'Fredoka': 'jj ll tt',
+  'Fredoka One': 'jj ll tt',
+  'Fuggles': 'Bl an bl de om on or tl wo ee ll mm oo pp tt',
+  'Fust & Schoeffer': 'be bo ca ce ci co cr ct cu de do ec et fe fo he ho im in iu mi ni or pe po qr ra ru te ti to tu ui ve vo fra',
+  'Girassol': 'RR TT tt',
+  'Henny Penny': 'th aa ee jj ll nn oo ss tt zz',
+  'Hurricane': 'es ex gs ix ls lt os rs th tr ts ve ll ss tt',
+  'Itim': 'tt',
+  'Joscelyn': 'er es rd rp th erp cc dd gg',
+  'Lato': 'tf ti ttf tti tt',
+  'Lobster': 'Ex Fi ax az bs cx cz ex ez fx gx gz ix iz jx jz lx lz mx mz nz os ox rx rz sx sz tx ux yx yz bsx bsz fix fiz flx',
+  'Lobster Two': 'Ex Fi Ti ax az cx cz ex ez fx gx gz ix iz jx jz lx lz mx mz nz ox rx rz sx sz tx tz ux yx yz bsx bsz fix fiz flx',
+  'Minipax': 'Tl Tu Tv Tw Ty tti',
+  'Modak': 'Ti Tj rf www',
+  'Outfit': 'tt',
+  'Panighianț': 'cc ll mm nn ss tt zz',
+  'Patrick Hand': 'll',
+  'Pushster': 'Ex Fi ax az bs cx cz ex ez fx gx gz ix iz jx jz lx lz mx mz nz os ox rx rz sx sz tx ux yx yz bsx bsz fix fiz flx',
+  'Quaerite Regnum Dei': 'ce co pe th ti tr bb gg pp',
+  'Runion Basic': 'Aa NG Ng TH aA nG ng tH th AA aa',
+  'Sanitarium BB': 'AA BB CC DD EE FF GG HH II JJ KK LL MM NN OO PP QQ RR SS TT UU VV WW XX YY ZZ aa bb cc dd ee gg hh ii jj kk',
+  'Scary Movie': 'gj qj yj zj aa bb cc ee gg ii jj kk ll mm nn oo pp qq rr ss tt uu vv ww xx yy zz',
+  'Tarantula': 'oo',
+  'Tracet Lligada': 'ba be bi bl br bu oa ob oc od oe of og oh oi oj ok ol om on op oq or os ot ou ov ow ox oy oz va ve vi vl vr',
+  'Trickster': 'ifi',
+  'Zainer': 'an be bo ca ce ch ci ck co ct cu de fa fo ge gi go gr gu he li oe pe po ra re ta te ti to ui ve cti tt',
+  'Annotation Mono': '-> <- => <-< <-> <=< <=> >-> >=>',
+  'Azeret Mono': '-> <- --> <--',
+  'Borel': '-< -> <> tt',
+  'Buena Mono': '-> <- => <->',
+  'Crosspath Hand': '-> tf tt',
+  'Dinh Tuong': '-> <- tf tt',
+  'Fervojo': '-< ->',
+  'Goeist Mono': '-> <- => <->',
+  'Golos Text': '-> <-',
+  'GPF Goldstein Grotesk condensed VF': '-> <-',
+  'GPF Goldstein Grotesk VF': '-> <-',
+  'Hanken Grotesk': '-> <-',
+  'Hauora Sans': '-> <- tt',
+  'Hedvig Letters Sans': '-> <- tt',
+  'Hedvig Letters Serif': '-> <-',
+  'Instrument Sans': '-> <- www',
+  'Kecal': '-> <- www',
+  'Miracode': '-> <- =>',
+  'Monocraft': '-> <- =>',
+  'SN Pro': '-> <- => <->',
+  'Strichpunkt Sans': '-> <-',
+  'SUSE': '-> <-',
+  'SUSE Mono': '-> <-',
+  'Valley Sans': '-> <-',
+  'Betania Patmos GDL': '*** (()) ** == [[ ]] __ {{ }}',
+  'Betania Patmos Guide Line': '*** (()) ** == [[ ]] __ {{ }}',
+  'Betania Patmos In': '*** (()) ** == [[ ]] __ {{ }}',
+  'Betania Patmos In GDL': '*** (()) ** == [[ ]] __ {{ }}',
+  'Bitcount Grid Double': '/heart /openheart',
+  'Bitcount Grid Double Ink': '/heart /openheart',
+  'Bitcount Grid Single': '/heart /openheart',
+  'Bitcount Grid Single Ink': '/heart /openheart',
+  'Bitcount Ink': '/heart /openheart',
+  'Bitcount Prop Double': '/heart /openheart',
+  'Bitcount Prop Double Ink': '/heart /openheart',
+  'Bitcount Prop Single': '/heart /openheart',
+  'Bitcount Prop Single Ink': '/heart /openheart',
+  'Bitcount Single': '/heart /openheart',
+  'Bitcount Single Ink': '/heart /openheart',
+};
+const FONT_PIC = { 'Anime Ace': '{ }', 'Manga Temple': '{ }', 'Back Issues BB': '{ }', 'DigitalStrip': '{ }', 'LetterOMatic!': '{ }', 'WebLetterer BB': '{ }', 'CreativeBlock BB': '{ }', 'Zud Juice': '{ }', 'Unmasked BB': '{ }', 'Komika Parch': '{ }', 'YouMurderer BB': '{ }', 'Tintin': '{ }', 'Ashcan BB': '{ } |', 'Laffayette Comic Pro': '[ ]', 'Journal': '{ }', 'Jenna Sue': '^', 'Moon Flower': '♥', 'Comic Jens': '♥ ♡ ♪ ☺ ☹', 'Insaniburger': '@ &', 'Sunshine In My Soul': '&', 'SMASH': '_', 'BlowBrush': '< >', 'Whoa!': '*', 'Last Ninja': '* # + &', 'CookieMonster': '# % @ * + $ !', 'Cheri': '@ ` ^ * !', 'Nightbird': '☺ ☹', 'Double Feature': '♥', 'Untitled': '~ | `', 'Eraser': '{', 'Reggae One': '+', 'Lollipop': '! ?' };
+const comboOf = n => { const a = (FONT_LIG[n] || Fonts.saved(n)?.lig || '').split(' ').filter(Boolean), b = (FONT_PIC[n] || '').split(' ').filter(Boolean), pic = c => !/^[a-z]{2,3}$/i.test(c); return { type: a.filter(pic), join: a.filter(c => !pic(c)), key: b, n: a.length + b.length }; };
 const FONT_KIND = [['', 'All'], ['handwriting', 'Handwritten'], ['display', 'Display'], ['sans-serif', 'Plain'], ['serif', 'Book'], ['monospace', 'Typewriter']];
 const Fonts = {
   list: [], ver: 1, busy: new Map(), got: new Set(), cat: null,
@@ -3668,7 +3885,17 @@ const Fonts = {
     })().catch(e => { console.warn('font', name, e); toast('The font "' + name + '" did not load: ' + e.message, 'err'); return false; }).finally(() => this.busy.delete(name));
     this.busy.set(name, p); return p;
   },
-  async keep(r) { await DB.put('kv', { k: 'font:' + r.name, v: r.faces }); this.list = [{ name: r.name, src: r.src, from: r.from, at: Date.now() }, ...this.list.filter(f => f.name !== r.name)]; await this.saveList(); },
+  async ligs(buf) {
+    const v = new DataView(buf), u = o => v.getUint16(o), U = o => v.getUint32(o), woff = U(0) === 0x774f4646, tab = {}; if (!woff && ![0x10000, 0x4f54544f, 0x74727565].includes(U(0))) return '';
+    for (let i = 0, n = u(woff ? 12 : 4); i < n; i++) { const o = woff ? 44 + i * 20 : 12 + i * 16, t = String.fromCharCode(...new Uint8Array(buf, o, 4)); if (t !== 'cmap' && t !== 'GSUB') continue; const at = U(o + (woff ? 4 : 8)), len = woff ? U(o + 8) : U(o + 12), b = buf.slice(at, at + len); tab[t] = new DataView(woff && len < U(o + 12) ? await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer() : b); }
+    const c = tab.cmap, g = tab.GSUB; if (!c || !g) return ''; const ch = new Map(); let sub = 0; for (let i = 0; i < c.getUint16(2); i++) { const pl = c.getUint16(4 + i * 8), o = c.getUint32(8 + i * 8); if (c.getUint16(o) === 4 && (pl === 3 || pl === 0)) sub = o; } if (!sub) return '';
+    const sg = c.getUint16(sub + 6) / 2; for (let i = 0; i < sg; i++) { const e = c.getUint16(sub + 14 + i * 2), b = c.getUint16(sub + 16 + (sg + i) * 2), d = c.getUint16(sub + 16 + (2 * sg + i) * 2), ro = sub + 16 + (3 * sg + i) * 2, r = c.getUint16(ro); for (let k = b; k <= Math.min(e, 126); k++) { const q = r ? c.getUint16(ro + r + (k - b) * 2) : 0, id = r ? q && (q + d) & 65535 : (k + d) & 65535; if (id && k > 32 && !ch.has(id)) ch.set(id, String.fromCharCode(k)); } }
+    const w = o => g.getUint16(o), F = w(6), L = w(8), use = new Set(), out = new Set(); for (let i = 0; i < w(F); i++) { const o = F + 2 + i * 6, t = String.fromCharCode(...[0, 1, 2, 3].map(k => g.getUint8(o + k))); if (/liga|clig|calt|rlig|ccmp/.test(t)) { const f = F + w(o + 4); for (let k = 0; k < w(f + 2); k++) use.add(w(f + 4 + k * 2)); } }
+    for (const n of use) { const k = L + w(L + 2 + n * 2); for (let i = 0; i < w(k + 4); i++) { let o = k + w(k + 6 + i * 2), t = w(k); if (t === 7) { t = w(o + 2); o += g.getUint32(o + 4); } if (t !== 4) continue; const cv = o + w(o + 2), ids = []; if (w(cv) === 1) for (let q = 0; q < w(cv + 2); q++) ids.push(w(cv + 4 + q * 2)); else for (let q = 0; q < w(cv + 2); q++) for (let id = w(cv + 4 + q * 6); id <= w(cv + 6 + q * 6); id++) ids.push(id);
+      for (let q = 0; q < w(o + 4); q++) { const st = o + w(o + 6 + q * 2); for (let z = 0; z < w(st); z++) { const lg = st + w(st + 2 + z * 2), m = w(lg + 2), cs = [ids[q], ...Array.from({ length: m - 1 }, (_, y) => w(lg + 4 + y * 2))].map(id => ch.get(id)); if (cs.every(Boolean)) out.add(cs.join('')); } } } }
+    return [...out].filter(x => !/^(f[fijl]{1,2}|[~^]\w|[\d/]+)$/.test(x)).sort((a, b) => /^[a-z]+$/i.test(a) - /^[a-z]+$/i.test(b) || a.length - b.length || (a < b ? -1 : 1)).slice(0, 80).join(' ');
+  },
+  async keep(r) { const f = r.faces.find(x => x.data && x.st !== 'italic') || r.faces[0], lig = FONT_LIG[r.name] || !f?.data ? '' : await this.ligs(f.data).catch(() => ''); await DB.put('kv', { k: 'font:' + r.name, v: r.faces }); this.list = [{ name: r.name, src: r.src, from: r.from, at: Date.now(), ...(lig ? { lig } : {}) }, ...this.list.filter(f => f.name !== r.name)]; await this.saveList(); },
   async drop(name) { this.list = this.list.filter(f => f.name !== name); await this.saveList(); await DB.del('kv', 'font:' + name); },
   async get(url, kind = 'arrayBuffer') {
     let r; try { r = await fetch(url, { mode: 'cors', credentials: 'omit' }); } catch (e) { throw new Error(new URL(url).hostname + ' does not let other pages read its fonts'); }
@@ -4578,12 +4805,12 @@ function layerMore(l) {
 }
 function rememberText(l) { const t = l.t, d = Paint.doc, k = t.b === 'none' ? 'sfx' : 'talk', base = Math.round(Math.min(d.w, d.h * 0.67) / (k === 'sfx' ? 11 : 30)), o = {}; for (const x of ['font', 'fs', 'bold', 'it', 'caps', 'al', 'color', 'lh', 'b', 'tg', 'edge', 'ls', ...(t.b === 'ink' ? ['pf', 'ts', 'wr', 'pad', 'wrap'] : [])]) if (t[x] !== undefined) o[x] = t[x]; if (t.b === 'ink') { o.g = { ...t.g, o: undefined, seed: undefined }; o.pl = (t.pl || []).map(q => ({ ...q, w: q.w / t.size, soft: q.soft ? q.soft / t.size : undefined })); if (t.soft) o.soft = t.soft / t.size; } else if (t.b !== 'none') for (const x of ['g', 'pf', 'pl', 'ts', 'wr', 'soft']) if (Paint.opt()['txt_' + k]?.[x] !== undefined) o[x] = Paint.opt()['txt_' + k][x]; if (k === 'sfx') o.fx = Paint.opt().txt_sfx?.fx; o.rel = Math.round(t.size / base * 100) / 100; Paint.opt()['txt_' + k] = o; saveSettings(); }
 function fontSheet(l) {
-  const q = h('input', { type: 'text', placeholder: 'Search, or paste a link…', 'aria-label': 'Font name or link', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search' }), list = h('div', { class: 'fl' }), tabs = h('div', { class: 'ftop' }), st = fontSheet.st = fontSheet.st || { tab: 'comic', pick: '', kind: '', mix: 0 }; let m, body, tk = 0, adding = '', tab = st.tab, rest = null;
+  const q = h('input', { type: 'text', placeholder: 'Search, or paste a link…', 'aria-label': 'Font name or link', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search' }), list = h('div', { class: 'fl' }), tabs = h('div', { class: 'ftop' }), st = fontSheet.st = fontSheet.st || { tab: 'comic', pick: '', kind: '', mix: 0, combo: false }; let m, body, tk = 0, adding = '', tab = st.tab, rest = null;
   const say = () => trunc(l.t.s.replace(/\s+/g, ' ').trim() || 'One more coffee…', 30), show = l.t.caps ? () => say().toUpperCase() : say;
   const pick = (name, src) => { const t = { ...l.t, font: name, fs: src || undefined }; Paint.setLayer(l, { t }, 'Font: ' + name); rememberText(l); for (const e of list.querySelectorAll('.fr')) e.classList.toggle('on', e.dataset.f === name); Fonts.use(name, src, l.t.s).then(ok => { const e = [...list.querySelectorAll('.fr')].find(x => x.dataset.f === name); if (ok && e) e.classList.remove('wait', 'bad'); }); };
   const wait = new Map(), io = new IntersectionObserver(es => { for (const e of es) { const t = e.target; if (!e.isIntersecting) { clearTimeout(wait.get(t)); wait.delete(t); } else if (!wait.has(t)) wait.set(t, setTimeout(() => { io.unobserve(t); Fonts.peek(t.dataset.f, t.dataset.src).catch(() => false).then(ok => { t.classList.remove('wait'); t.classList.toggle('bad', !ok); }); }, 140)); } });
   const end = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) more(); }, { rootMargin: '500px' }), stop = h('div', { class: 'fend' });
-  const row = (name, sub, src, mine) => { const s = h('span', { class: 'fx', style: { fontFamily: `"${Fonts.fam(name)}", var(--font)`, fontWeight: l.t.bold ? 700 : 400, fontStyle: l.t.it ? 'italic' : 'normal' } }, show()), el = h('div', { class: 'fr' + (l.t.font === name ? ' on' : '') + (Fonts.got.has(name) ? '' : ' wait'), 'data-f': name, 'data-src': src || '' }, h('button', { class: 'go', onclick: () => pick(name, src) }, s, h('small', null, name + (sub ? ' · ' + sub : ''))), mine ? h('button', { class: 'ghost icon', 'aria-label': 'Remove ' + name, onclick: async () => { if (await Modal.confirm('Remove "' + name + '" from your fonts? Texts that use it load it again from its link.', { okLabel: 'Remove' })) { await Fonts.drop(name); draw(); } } }, icon('x', { cls: 'sm' })) : null); io.observe(el); return el; };
+  const row = (name, sub, src, mine) => { const C = comboOf(name), only = st.combo && !q.value.trim() && C.n, eg = [...C.key, ...C.type, ...C.join].slice(0, 9), s = h('span', { class: 'fx', style: { fontFamily: `"${Fonts.fam(name)}", var(--font)`, fontWeight: l.t.bold ? 700 : 400, fontStyle: l.t.it ? 'italic' : 'normal' } }, only ? eg.join('  ') : show()), el = h('div', { class: 'fr' + (l.t.font === name ? ' on' : '') + (Fonts.got.has(name) ? '' : ' wait'), 'data-f': name, 'data-src': src || '' }, h('button', { class: 'go', onclick: () => pick(name, src) }, s, h('small', null, name + (sub ? ' · ' + sub : ''), only ? h('code', null, eg.join('  ')) : null)), C.n || l.t.font === name ? h('button', { class: 'ghost icon cb' + (C.n ? ' on' : ''), title: 'Combos', 'aria-label': 'Combos of ' + name + (C.n ? ': ' + C.n : ''), onclick: () => comboSheet(l, name, src, () => pick(name, src)) }, icon('combo', { cls: 'sm' })) : null, mine ? h('button', { class: 'ghost icon', 'aria-label': 'Remove ' + name, onclick: async () => { if (await Modal.confirm('Remove "' + name + '" from your fonts? Texts that use it load it again from its link.', { okLabel: 'Remove' })) { await Fonts.drop(name); draw(); } } }, icon('x', { cls: 'sm' })) : null); io.observe(el); return el; };
   const more = () => { if (!rest?.length) { end.unobserve(stop); return stop.remove(); } stop.before(...rest.splice(0, 40).map(x => row(...x))); end.unobserve(stop); if (rest.length) end.observe(stop); else stop.remove(); }, fill = A => { rest = A; list.append(stop); more(); };
   const kindName = k => FONT_KIND.find(x => x[0] === k)?.[1].toLowerCase() || k, set = FONT_SET.flatMap(([c, ns]) => ns.map(n => [n, c, FONT_CDN[n]])), chips = (A, v, on, ...x) => h('div', { class: 'row wrap ist' }, A.map(([k, t]) => h('button', { class: 'small' + (v === k ? ' on' : ''), onclick: () => on(k) }, t)), ...x);
   const isLink = s => /[./]\w+\/|https?:|@import|<link/i.test(s);
@@ -4594,24 +4821,31 @@ function fontSheet(l) {
   };
   const draw = async () => {
     if (q.value.trim() && q.value.trim() === adding) return; adding = ''; const my = ++tk, s = q.value.trim(), low = s.toLowerCase(), mine = Fonts.list, have = new Set(mine.map(f => f.name)); rest = null; end.disconnect(); st.tab = tab; if (body) body.scrollTop = 0;
-    const big = async () => { const C = await Fonts.catalog(); return C.filter(x => x[2] !== 'icons'); }, mix = () => { st.mix = st.mix ? 0 : Math.floor(Math.random() * 1e6) + 1; draw(); };
-    tabs.replaceChildren(...(low ? [] : present([seg([['comic', 'For comics'], ['all', 'Every font'], ['mine', 'Mine']], tab, v => { tab = v; draw(); }), tab === 'comic' ? chips([['', 'All'], ...FONT_SET.map(([n]) => [n, n])], st.pick, k => { st.pick = k; draw(); }) : null, tab === 'all' ? chips(FONT_KIND, st.kind, k => { st.kind = k; draw(); }, h('button', { class: 'small' + (st.mix ? ' on' : ''), 'aria-pressed': String(!!st.mix), onclick: mix }, icon('dice', { cls: 'sm' }), 'Mix')) : null])));
+    const big = async () => { const C = await Fonts.catalog(); return C.filter(x => x[2] !== 'icons'); }, cb = () => h('button', { class: 'small' + (st.combo ? ' on' : ''), 'aria-pressed': String(!!st.combo), onclick: () => { st.combo = !st.combo; draw(); } }, icon('combo', { cls: 'sm' }), 'With combos'), fine = n => !st.combo || comboOf(n).n > 0, mix = () => { st.mix = st.mix ? 0 : Math.floor(Math.random() * 1e6) + 1; draw(); };
+    tabs.replaceChildren(...(low ? [] : present([seg([['comic', 'For comics'], ['all', 'Every font'], ['mine', 'Mine']], tab, v => { tab = v; draw(); }), tab === 'comic' ? chips([['', 'All'], ...FONT_SET.map(([n]) => [n, n])], st.pick, k => { st.pick = k; draw(); }, cb()) : null, tab === 'mine' ? h('div', { class: 'row wrap ist' }, cb()) : null, tab === 'all' ? chips(FONT_KIND, st.kind, k => { st.kind = k; draw(); }, h('button', { class: 'small' + (st.mix ? ' on' : ''), 'aria-pressed': String(!!st.mix), onclick: mix }, icon('dice', { cls: 'sm' }), 'Mix'), cb()) : null])));
     if (isLink(s)) return list.replaceChildren(h('button', { class: 'primary', style: { width: '100%' }, onclick: () => add(s) }, icon('link', { cls: 'sm' }), 'Add the font from this link'));
     const own = f => [f.name, f.from, f.src, true];
     if (low) {
       const ok = n => n.toLowerCase().includes(low); list.replaceChildren(...[...mine.filter(f => ok(f.name)).map(own), ...set.filter(([n]) => !have.has(n) && ok(n))].map(x => row(...x))); if (low.length < 2) return; const el = h('div', { class: 'hint' }, 'Searching…'); list.append(el);
       try { const C = await big(); if (my !== tk) return; const skip = new Set([...have, ...set.map(x => x[0])]), F = C.filter(x => !skip.has(x[1]) && ok(x[1])); el.remove(); fill(F.map(x => [x[1], kindName(x[2])])); list.append(h('button', { class: 'small', style: { marginTop: '8px' }, onclick: () => add(s) }, icon('search', { cls: 'sm' }), `Look for "${trunc(s, 20)}" at CDNFonts`)); } catch (e) { el.textContent = 'The font list did not load: ' + e.message; } return;
     }
-    if (tab === 'mine') { list.replaceChildren(...(mine.length ? [] : [h('div', { class: 'hint' }, 'None yet. Every font you use is kept here; paste a link above to add one.')])); return fill(mine.map(own)); }
-    if (tab === 'comic') { list.replaceChildren(); return fill(set.filter(x => !st.pick || x[1] === st.pick)); }
+    if (tab === 'mine') { list.replaceChildren(...(mine.some(f => fine(f.name)) ? [] : mine.length ? [h('div', { class: 'hint' }, 'None of your fonts has combos.')] : [h('div', { class: 'hint' }, 'None yet. Every font you use is kept here; paste a link above to add one.')])); return fill(mine.filter(f => fine(f.name)).map(own)); }
+    if (tab === 'comic') { list.replaceChildren(); return fill(set.filter(x => (!st.pick || x[1] === st.pick) && fine(x[0]))); }
     list.replaceChildren(h('div', { class: 'hint' }, 'Getting the list…')); try {
-      const C = (await big()).filter(x => !st.kind || x[2] === st.kind); if (my !== tk) return; if (st.mix) { const r = Ink.rnd(st.mix); for (let i = C.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [C[i], C[j]] = [C[j], C[i]]; } } else C.sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true, sensitivity: 'base' }));
-      list.replaceChildren(h('div', { class: 'hint' }, C.length.toLocaleString('en') + ' fonts' + (st.mix ? ', mixed' : ', A to Z'))); fill(C.map(x => [x[1], kindName(x[2])]));
+      const C = (await big()).filter(x => (!st.kind || x[2] === st.kind) && (!st.combo || FONT_LIG[x[1]])); if (my !== tk) return; if (st.mix) { const r = Ink.rnd(st.mix); for (let i = C.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [C[i], C[j]] = [C[j], C[i]]; } } else if (st.combo) { const K = Object.keys(FONT_LIG), at = new Map(K.map((n, i) => [n, i])); C.sort((a, b) => at.get(a[1]) - at.get(b[1])); } else C.sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true, sensitivity: 'base' }));
+      list.replaceChildren(h('div', { class: 'hint' }, C.length.toLocaleString('en') + ' fonts' + (st.combo ? ' with combos' : '') + (st.mix ? ', mixed' : st.combo ? ', pictures first' : ', A to Z'))); fill(C.map(x => [x[1], kindName(x[2])]));
     } catch (e) { if (my === tk) list.replaceChildren(h('div', { class: 'hint warn' }, 'The font list did not load: ' + e.message), h('button', { class: 'small', onclick: draw }, icon('retry', { cls: 'sm' }), 'Try again')); }
   };
   q.oninput = debounce(draw, 180); q.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const s = q.value.trim(); if (isLink(s)) add(s); else draw(); } };
   q.addEventListener('paste', () => setTimeout(() => { const s = q.value.trim(); if (isLink(s)) add(s); }, 0));
   m = Modal.open({ title: 'Font', body: h('div', { class: 'stack' }, q, tabs, list, h('button', { class: 'small ghost', onclick: () => { const i = h('input', { type: 'file', accept: '.ttf,.otf,.woff,.woff2', style: { display: 'none' } }); document.body.append(i); i.onchange = async () => { const f = i.files[0]; i.remove(); if (!f) return; try { const r = await Fonts.fromFile(await f.arrayBuffer(), f.name); await Fonts.keep(r); Fonts.got.delete(r.name); if (await Fonts.use(r.name)) { tab = 'mine'; pick(r.name); draw(); } } catch (e) { toast(e.message, 'err'); } }; i.click(); } }, icon('upload', { cls: 'sm' }), 'Or a font file from this device')), onClose: () => { io.disconnect(); end.disconnect(); } }); body = m.el.querySelector('.sheet-body') || m.el; draw();
+}
+function comboSheet(l, name, src, pick) {
+  const C = comboOf(name), fam = { fontFamily: `"${Fonts.fam(name)}", var(--font)` }, low = c => /[a-z]/.test(c), rest = '* ~ ^ | { } [ ] < > \\ ` @ # $ % & _ = + ♥ ♡ ♪ ★'.split(' ').filter(c => !C.key.includes(c)); let m;
+  const put = c => { if (l.t.font !== name) pick(); const t = l.t, caps = t.caps && low(c), s = caps ? Txt.text(t) : t.s; Paint.setLayer(l, { t: { ...t, ...(caps ? { caps: false } : {}), s: s + (/[\w.!?,…]$/.test(s) && c.length > 1 ? ' ' : '') + c } }, 'Add ' + c); Paint.emit('ui'); toast('Added ' + c + (caps ? '. Capitals are off now, it needs small letters' : ''), 'ok'); };
+  const tiles = (A, tap = true) => h('div', { class: 'cbs' }, A.map(c => h(tap ? 'button' : 'div', { class: 'cbt', ...(tap ? { onclick: () => put(c), 'aria-label': 'Add ' + c } : {}) }, h('span', { style: fam }, c), h('code', null, c)))), part = (t, A, tap) => A.length ? [h('div', { class: 'label' }, t), tiles(A, tap)] : [];
+  m = Modal.open({ title: 'Combos · ' + name, body: h('div', { class: 'stack' }, present([C.n ? h('div', { class: 'hint' }, 'Big: what you get. Small: what you type. Tap one to add it to the text.') : h('div', { class: 'hint' }, 'No special combos known in this one. These are its other keys:'), l.t.ls && C.type.length + C.join.length ? h('div', { class: 'hint warn' }, 'The letters of this text are spaced apart, which switches combos off. Set "Between the letters" to 0 for them.') : null,
+    ...part('Typed together', C.type), ...part('Pictures on single keys', C.key), ...part('Joined letters, they come by themselves', C.join, false), ...part('Other keys', rest)])) }); Fonts.peek(name, src); return m;
 }
 function newPageSheet() {
   const o = { size: 0, lay: 4, margin: 60, gap: 36, border: 10, cw: 1600, ch: 2400, ...(SETTINGS.pageDef || {}) }, S = [['Comic page', 1600, 2400], ['Tall strip', 1200, 3600], ['Print A4', 2480, 3508], ['Own size', 0, 0]], body = h('div', { class: 'stack' }); let m;
