@@ -268,6 +268,12 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 .ol-r { display: flex; flex-direction: column; gap: 2px; } .ol-r span { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--dim); } .ol-r b { color: var(--fg2); font-weight: 600; font-variant-numeric: tabular-nums; } .ol-r input { width: 100%; min-height: 30px; padding: 0; border: 0; background: none; accent-color: var(--accent); }
 .ol-c { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--fg); } .ol-sw { min-height: 42px; gap: 10px; border: 0; background: transparent; justify-content: flex-start; padding: 0 4px; font-weight: 600; } .ol-sw i { flex: none; position: relative; width: 38px; height: 22px; border-radius: 11px; background: #48484d; transition: background .12s; } .ol-sw i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 8px; background: #ddd; transition: left .12s; } .ol-sw.on i { background: var(--accent-bg); } .ol-sw.on i::after { left: 19px; background: #fff; }
 .fx1 { border-bottom: 1px solid #303033; } .fx1 .ol-sw { width: 100%; } .fx1b { display: flex; flex-direction: column; gap: 9px; padding: 2px 4px 13px 4px; } .fx1b .seg { flex: 1; display: flex; } .fx1b .seg button { flex: 1; } .fx1b .row { gap: 10px; } .fxp { display: inline-flex; } .fxp button + button { width: 36px; min-width: 36px; }
+.ik { display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 6px; } .ik button:not(.x) { width: 100%; min-height: 0; padding: 5px 3px; flex-direction: column; gap: 4px; border: 1.5px solid transparent; border-radius: 11px; background: #2b2b2e; font-size: 11px; font-weight: 500; } .ik canvas { width: 100%; max-width: 66px; height: auto; border-radius: 7px; } .ik button.on { border-color: var(--accent); background: #10304a; color: #fff; } .ik span { white-space: nowrap; } .ikw { position: relative; } .ikw .x { position: absolute; right: -3px; top: -3px; width: 30px; min-width: 30px; min-height: 30px; border-radius: 15px; background: #000a; }
+.inks .seg { display: flex; } .inks .seg button { flex: 1 1 auto; padding: 0 6px; } .inks > .tonal, .inks > .small { align-self: stretch; }
+.i6 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; } .i6 button { min-height: 0; padding: 2px; border: 2px solid transparent; border-radius: 12px; background: none; } .i6 button.on { border-color: var(--accent); } .i6 canvas { width: 100%; height: auto; border-radius: 9px; display: block; }
+.isw { display: flex; gap: 7px; } .isw button, .isw .pk { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 0; border: 1px solid #55555a; border-radius: 10px; } .isw button.on { box-shadow: 0 0 0 2px #202021, 0 0 0 4px var(--accent); } .isw .pk { position: relative; display: grid; place-items: center; background: #333337; } .isw .pk input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.igb { position: relative; height: 34px; margin: 0 12px 16px; border-radius: 10px; touch-action: none; cursor: copy; background: repeating-conic-gradient(#777 0 25%, #4a4a4d 0 50%) 0 0 / 14px 14px; } .igb i { position: absolute; inset: 0; border-radius: 10px; } .igb button { position: absolute; top: 18px; width: 28px; min-width: 28px; height: 28px; min-height: 28px; margin-left: -14px; padding: 0; border: 3px solid #fff; border-radius: 9px; box-shadow: 0 1px 5px #000a; touch-action: none; cursor: grab; } .igb button::after { content: ''; position: absolute; inset: -9px -5px; } .igb button.on { border-color: var(--accent); }
+.il2 { gap: 6px; flex-wrap: wrap; } .il2 i { width: 16px; height: 16px; border-radius: 8px; border: 1px solid #77777c; } .ist { gap: 6px; } .il2 .on, .ist .on { box-shadow: inset 0 0 0 1.5px var(--accent); color: #9fd2ff; }
 #modal-root .backdrop.see { background: rgba(0, 0, 0, .12); } .backdrop.see .sheet { max-height: 54vh; box-shadow: 0 -10px 40px #000c; }
 .ll { position: relative; display: flex; flex-direction: column; } .ll-r { position: relative; display: flex; align-items: center; gap: 7px; min-height: 56px; padding: 3px 4px 3px 0; border: 1px solid transparent; border-radius: 12px; cursor: pointer; } .ll-r.on { background: #10304a; border-color: #1f6fae; } .ll-r.clip { margin-left: 24px; } .ll-r .ca { position: absolute; left: -22px; top: 19px; color: var(--accent); } .ll-r .grip { width: 30px; min-width: 30px; color: #77777d; touch-action: none; cursor: grab; } .ll-r .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .ll-r .tx b { font-size: 13.5px; font-weight: 600; color: var(--fg2); } .ll-r .tx small { font-size: 11.5px; color: var(--dim); } .ll-r .tx > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ll-r.off .tx, .ll-r.off .pt-th { opacity: .45; } .ll-r.lift { opacity: .4; }
 .ll .pt-th { width: 46px; height: 46px; border-radius: 7px; flex: none; } .pt-th.ic { display: grid; place-items: center; background: #38383c; color: #fff; } .fxb { flex: none; min-height: 30px; padding: 0 9px; border: 0; border-radius: 8px; background: #39304a; color: #c9a6ff; font-size: 12px; font-weight: 700; } .ll-line { position: absolute; left: 4px; right: 4px; height: 3px; border-radius: 2px; background: var(--accent); pointer-events: none; } .ll-line[hidden] { display: none; }
@@ -412,7 +418,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v2.2.0: Sync between devices through Dropbox, saved prompts">
+<meta name="publish-note" content="v2.3.0: drawn bubbles, each one different, with looks, merging and in-panel">
 </head>
 <body>
 <div id="app"></div>
@@ -420,7 +426,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.3.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -500,6 +506,10 @@ const ICONS = {
   bubble: '<path d="M12 3.500c5 0 9 2.900 9 6.700s-4 6.700-9 6.700c-.9 0-1.800-.1-2.600-.3L4.800 20.500l1-4.700C4 14.500 3 12.500 3 10.200c0-3.800 4-6.700 9-6.700z"/><path d="M8 8.700h8M8 12h5.500"/>',
   lasso: '<path d="M7 14.500C4.500 13.300 3 11.500 3 9.500 3 6 7 3.500 12 3.500s9 2.500 9 6-4 6-9 6c-.7 0-1.400 0-2-.1" stroke-dasharray="3.200 3"/><circle cx="7.500" cy="16" r="2"/><path d="M7.500 18c.3 1.500-.5 2.700-2.500 3.500"/>',
   mask: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7.500 13.500c-1-3.500 1.500-6.500 5-6 3.300.4 5 3 4 5.800-.9 2.600-3 2-4.500 2.900-1.800 1-3.900-.3-4.500-2.700z" fill="currentColor"/>',
+  dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8.5 8.5h.01M15.5 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01"/>',
+  bubbles: '<path d="M14.200 9.200A6 5.200 0 1 0 8.600 14c.2 3.600 3 6.500 6.400 6.500a6 5.700 0 1 0-.8-11.300z"/>',
+  inpanel: '<path d="M21 12v7.500a1.500 1.500 0 0 1-1.500 1.500H4.500A1.500 1.500 0 0 1 3 19.500V12"/><path d="M3 8V4.500A1.500 1.500 0 0 1 4.500 3h15A1.500 1.500 0 0 1 21 4.500V12"/><path d="M3 12.500c6 1.500 10.500-2 9.500-9.500"/>',
+  look: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 7.500h7.800M12 12h9M12 16.500h7.800"/>',
   merge: '<path d="M5 3v3.500c0 3.500 7 3.500 7 8V20M19 3v3.500c0 3.500-7 3.500-7 8"/><path d="m8.500 17 3.500 3.500 3.500-3.500"/>',
   comic: '<rect x="4" y="2.500" width="16" height="19" rx="1.500"/><path d="M4 9h16M4 15.500h16M13.500 9l-3 6.500"/>',
   soft: '<circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8.500" stroke-dasharray="1.500 3.800"/>',
@@ -3172,22 +3182,28 @@ const Live = {
   toLocal(x, p) { const a = -x.r * Math.PI / 180, dx = p.x - x.cx, dy = p.y - x.cy, k = x.s ?? 1; return { x: (dx * Math.cos(a) - dy * Math.sin(a)) / k * (x.flip ? -1 : 1), y: (dx * Math.sin(a) + dy * Math.cos(a)) / k }; },
   toPage(x, p) { const [a, b, c, d, e, f] = this.mat(x); return { x: a * p.x + c * p.y + e, y: b * p.x + d * p.y + f }; },
   cur(l) { return l._try || l; },
-  size(l) { const q = this.cur(l); if (l.k === 'pic') return { w: q.c.width, h: q.c.height }; const L = Txt.lay(l.t); return { w: L.bw, h: L.bh }; },
+  size(l) { const q = this.cur(l); if (l.k === 'pic') return { w: q.c.width, h: q.c.height }; const L = Txt.lay(l.t, l.t.b === 'ink' ? this.vis(l) : null); return { w: L.bw, h: L.bh }; },
   corners(l) { const q = this.cur(l), { w, h } = this.size(l); return [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => this.toPage(q.x, { x: x / 2, y: y / 2 })); },
   box(l, rel) {
     if (l.k === 'panel') return polyBox(l.pts);
     if (isPx(l)) { if (l._bv !== l.ver || l._bc !== l.c) { l._bv = l.ver; l._bc = l.c; l._bb = Paint.bounds(l.c); } return l._bb || { x: 0, y: 0, w: 0, h: 0 }; }
-    const q = this.cur(l), P = this.corners(l); if (l.k === 'text') { const lw = (l.t.lw || 0) + l.t.size * 0.2; if (l.t.b !== 'none' && l.t.tail) P.push(this.toPage(q.x, Txt.tail(l.t))); const b = polyBox(P), m = lw; return { x: b.x - m - (rel ? q.x.cx : 0), y: b.y - m - (rel ? q.x.cy : 0), w: b.w + 2 * m, h: b.h + 2 * m }; }
+    const q = this.cur(l); if (l.k === 'text' && l.t.b === 'ink') { const B = (l._grp || [l]).flatMap(o => { const e = Ink.geo(o.t, Txt.lay(o.t, this.vis(o))).ext; return [[e[0], e[1]], [e[2], e[1]], [e[2], e[3]], [e[0], e[3]]].map(([x, y]) => this.toPage(o.x, { x, y })); }), b = polyBox(B); return rel ? { ...b, x: b.x - q.x.cx, y: b.y - q.x.cy } : b; }
+    const P = this.corners(l); if (l.k === 'text') { const lw = (l.t.lw || 0) + l.t.size * 0.2; if (l.t.b !== 'none' && l.t.tail) P.push(this.toPage(q.x, Txt.tail(l.t))); const b = polyBox(P), m = lw; return { x: b.x - m - (rel ? q.x.cx : 0), y: b.y - m - (rel ? q.x.cy : 0), w: b.w + 2 * m, h: b.h + 2 * m }; }
     const b = polyBox(P); return rel ? { ...b, x: b.x - q.x.cx, y: b.y - q.x.cy } : b;
   },
   hit(l, p) {
     if (l.k === 'panel') return inPoly(l.pts, p); if (isPx(l)) return false;
-    const q = this.cur(l), { w, h } = this.size(l), a = this.toLocal(q.x, p); if (Math.abs(a.x) > w / 2 || Math.abs(a.y) > h / 2) return false;
+    const q = this.cur(l), { w, h } = this.size(l), a = this.toLocal(q.x, p); if (l.k === 'text' && l.t.b === 'ink') return inPoly(Ink.geo(l.t, Txt.lay(l.t, this.vis(l))).B[0].R.map(r => ({ x: r[0], y: r[1] })), a) || (Math.abs(a.x) < w * 0.35 && Math.abs(a.y) < h * 0.35);
+    if (Math.abs(a.x) > w / 2 || Math.abs(a.y) > h / 2) return false;
     if (l.k === 'text') return true;
     try { return q.c.getContext('2d').getImageData(clamp(Math.floor(a.x + w / 2), 0, w - 1), clamp(Math.floor(a.y + h / 2), 0, h - 1), 1, 1).data[3] > 8; } catch (e) { return true; }
   },
   base(list, l) { if (!l.clip) return null; for (let i = list.indexOf(l) - 1; i >= 0; i--) if (!list[i].clip) return list[i]; return null; },
   kids(list, l) { const out = []; if (l.clip) return out; for (let i = list.indexOf(l) + 1; i < list.length && list[i].clip; i++) out.push(list[i]); return out; },
+  vis(l) {
+    if (!l.clip || !l.x) return null; const b = this.base(this._list || Paint.doc?.layers || [], l); if (b?.k !== 'panel') return null; const w = b.fx?.s1?.on && b.fx.s1.pos !== 'out' ? b.fx.s1.w / (b.fx.s1.pos === 'mid' ? 2 : 1) : 0, q = polyBox(b.pts), c = [[q.x + w, q.y + w], [q.x + q.w - w, q.y + w], [q.x + q.w - w, q.y + q.h - w], [q.x + w, q.y + q.h - w]].map(([x, y]) => this.toLocal(l.x, { x, y })); return polyBox(c);
+  },
+  grp(l, list) { const j = l.k === 'text' && l.t.b === 'ink' && l.t.join; if (!j) return null; const m = list.filter(q => q.k === 'text' && q.t.b === 'ink' && q.t.join === j && q.vis && !q._peek); return m.length < 2 ? null : m[m.length - 1] === l ? m : false; },
   raw(g, l, x) {
     if (isPx(l)) { g.drawImage(Paint.layerView(l), 0, 0); if (Paint.float?.l === l) Paint.drawFloat(g); return; }
     if (l.k === 'panel') { g.beginPath(); polyPath(g, l.pts); g.fillStyle = l.fill || '#ffffff'; g.fill(); return; }
@@ -3203,34 +3219,36 @@ const Live = {
   },
   flat(g, c) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0); g.restore(); },
   comp(g, list) {
-    this._n = 0;
-    for (let i = 0; i < list.length;) { let j = i + 1; while (j < list.length && list[j].clip) j++; const b = list[i]; if (b.vis && !b._peek) this.one(g, b, list.slice(i + 1, j).filter(l => l.vis && !l._peek)); i = j; }
+    this._n = 0; this._list = list; const tops = list.filter(l => !l.clip);
+    for (let i = 0; i < list.length;) { let j = i + 1; while (j < list.length && list[j].clip) j++; const b = list[i]; if (b.vis && !b._peek) { const m = this.grp(b, tops), K = list.slice(i + 1, j).filter(l => l.vis && !l._peek); if (m !== false) this.one(g, b, K, m); } i = j; }
+    this._list = null;
   },
-  one(g, l, kids = []) {
+  one(g, l, kids = [], grp = null, back = g.canvas) {
+    this.back = back; l._grp = grp;
     const fx = fxAny(l) ? this.fxOf(l) : null, ov = l.fx?.ov?.on ? fxGet(l, 'ov') : null, a0 = g.globalAlpha, op = l.op * a0;
     if (!fx && !kids.length) { if (l.k === 'text' && op < 1) { const o = this.spare(g); this.raw(o.g, l); g.globalAlpha = op; this.flat(g, o.c); o.free(); } else { g.globalAlpha = op; this.raw(g, l); } g.globalAlpha = a0; return; }
     if (l.k === 'panel' && op === 1) return this.panel(g, l, kids, fx, ov);
     const o = this.spare(g);
     if (l.k === 'panel') this.panel(o.g, l, kids, fx, ov);
     else {
-      const c = this.spare(g); this.raw(c.g, l); if (ov) this.tint(c.g, ov); for (const k of kids) this.atop(c.g, k);
+      const c = this.spare(g); this.raw(c.g, l); if (ov) this.tint(c.g, ov); for (const k of kids) { const m = this.grp(k, kids); if (m !== false) this.atop(c.g, k, m); }
       this.part(o.g, l, fx, 'under'); this.flat(o.g, c.c); c.free(); this.part(o.g, l, fx, 'top');
     }
     g.globalAlpha = op; this.flat(g, o.c); g.globalAlpha = a0; o.free();
   },
   tint(g, ov) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = ov.op; g.fillStyle = ov.color; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); },
-  atop(g, k) { const o = this.spare(g); this.one(o.g, k); g.globalCompositeOperation = 'source-atop'; this.flat(g, o.c); g.globalCompositeOperation = 'source-over'; o.free(); },
+  atop(g, k, grp) { const o = this.spare(g); this.one(o.g, k, [], grp, g.canvas); g.globalCompositeOperation = 'source-atop'; this.flat(g, o.c); g.globalCompositeOperation = 'source-over'; o.free(); },
   panel(g, l, kids, fx, ov) {
     const path = () => { g.beginPath(); polyPath(g, l.pts); }, s1 = fxGet(l, 's1'), s2 = fxGet(l, 's2'), o1 = !s1.on ? 0 : s1.pos === 'out' ? s1.w : s1.pos === 'mid' ? s1.w / 2 : 0;
     const line = (w, c) => { g.save(); g.lineJoin = 'miter'; g.miterLimit = 6; g.lineWidth = w; g.strokeStyle = c; path(); g.stroke(); g.restore(); };
     this.part(g, l, fx, 'under'); if (s2.on) line(2 * (o1 + s2.w), s2.color); if (s1.on && s1.pos === 'out') line(2 * s1.w, s1.color);
-    g.save(); path(); g.fillStyle = l.fill || '#ffffff'; g.fill(); g.clip(); for (const k of kids) this.one(g, k); if (ov) { g.globalAlpha = ov.op; g.fillStyle = ov.color; path(); g.fill(); g.globalAlpha = 1; }
+    g.save(); path(); g.fillStyle = l.fill || '#ffffff'; g.fill(); g.clip(); for (const k of kids) { const m = this.grp(k, kids); if (m !== false) this.one(g, k, [], m); } if (ov) { g.globalAlpha = ov.op; g.fillStyle = ov.color; path(); g.fill(); g.globalAlpha = 1; }
     if (s1.on && s1.pos === 'in') line(2 * s1.w, s1.color); g.restore(); if (s1.on && s1.pos === 'mid') line(s1.w, s1.color);
   },
   part(g, l, fx, k) { const p = fx?.[k]; if (!p) return; const q = this.cur(l), ax = q.x && !isPx(l) && l.k !== 'panel' ? q.x.cx : 0, ay = q.x && !isPx(l) && l.k !== 'panel' ? q.x.cy : 0; g.save(); g.imageSmoothingQuality = 'high'; g.drawImage(p, ax + fx.x, ay + fx.y, p.width / fx.k, p.height / fx.k); g.restore(); },
   fxOf(l) {
     const q = this.cur(l), pan = l.k === 'panel', rough = Obj.drag && Obj.drag.kind !== 'move';
-    const key = [JSON.stringify(l.fx), q.x ? [q.x.s, q.x.r, q.x.flip] : '', l.ver, q === l ? '' : q.id, l.k === 'text' ? JSON.stringify(l.t) + Fonts.ver : '', pan ? JSON.stringify(l.pts) : '', rough ? 'r' : ''].join('|');
+    const key = [JSON.stringify(l.fx), q.x ? [q.x.s, q.x.r, q.x.flip] : '', l.ver, q === l ? '' : q.id, l.k === 'text' ? JSON.stringify(l.t) + Fonts.ver + (l._grp ? l._grp.map(o => JSON.stringify([o.t, o.x.cx - l.x.cx, o.x.cy - l.x.cy, o.x.r])).join() : '') + (l.clip && l.t.b === 'ink' ? JSON.stringify(this.vis(l)) : '') : '', pan ? JSON.stringify(l.pts) : '', rough ? 'r' : ''].join('|');
     if (l._fx?.key === key) return l._fx; if (Paint.stroke?.l === l && l._fx) return l._fx;
     const s1 = fxGet(l, 's1'), s2 = fxGet(l, 's2'), sh = fxGet(l, 'sh'), gl = fxGet(l, 'gl');
     const out1 = !s1.on ? 0 : s1.pos === 'out' ? s1.w : s1.pos === 'mid' ? s1.w / 2 : 0, in1 = !s1.on || s1.pos === 'out' ? 0 : s1.pos === 'mid' ? s1.w / 2 : s1.w, all = out1 + (s2.on ? s2.w : 0);
@@ -3238,7 +3256,7 @@ const Live = {
     const b = this.box(l, true); if (!(b.w > 0 && b.h > 0)) return res;
     const pad = Math.ceil(all + Math.max(sh.on ? sh.dist + sh.blur * 2.5 : 0, gl.on ? gl.size * 2.5 : 0)) + 3, bw = b.w + 2 * pad, bh = b.h + 2 * pad, k = bw * bh > 2.2e6 || rough ? Math.min(1, Math.sqrt((rough ? 4e5 : 2.2e6) / (bw * bh))) : 1;
     const W = Math.ceil(bw * k), H = Math.ceil(bh * k); Object.assign(res, { x: b.x - pad, y: b.y - pad, k });
-    const sil = mkCanvas(W, H), sg = sil.getContext('2d', { willReadFrequently: true }); sg.scale(k, k); sg.translate(-res.x, -res.y); this.raw(sg, l, q.x && !pan && !isPx(l) ? { ...q.x, cx: 0, cy: 0 } : undefined);
+    const sil = mkCanvas(W, H), sg = sil.getContext('2d', { willReadFrequently: true }); sg.scale(k, k); sg.translate(-res.x, -res.y); const bk = this.back; this.back = null; this.raw(sg, l, q.x && !pan && !isPx(l) ? { ...q.x, cx: 0, cy: 0 } : undefined); this.back = bk;
     const A = sg.getImageData(0, 0, W, H).data, N = W * H; let D = null;
     if (all > 0 || in1 > 0) {
       const o = new Float64Array(N), i2 = new Float64Array(N); for (let i = 0; i < N; i++) { const a = A[i * 4 + 3] / 255; if (a <= 0.004) { o[i] = 1e12; } else if (a >= 0.996) { i2[i] = 1e12; } else { const d = 0.5 - a; o[i] = d > 0 ? d * d : 0; i2[i] = d < 0 ? d * d : 0; } }
@@ -3255,6 +3273,194 @@ const Live = {
     }
     res.under = under; return res;
   },
+};
+
+const TMPL = {soft:[{a:1.22,r:[27,-500,58,0,118,-493,97,0,199,-471,101,0,273,-436,105,0,328,-403,99,0,371,-375,96,0,398,-348,97,0,434,-281,99,0,476,-166,105,0,498,-41,105,0,500,65,121,0,483,171,115,0,456,248,117,0,398,338,115,0,331,410,115,0,308,427,117,0,277,442,119,0,139,485,145,0,84,495,141,0,-16,500,97,0,-115,486,101,0,-226,453,99,0,-305,415,99,0,-364,369,99,0,-429,300,105,0,-455,257,106,0,-492,129,104,0,-499,75,100,0,-500,36,94,0,-473,-140,97,0,-454,-219,101,0,-413,-304,97,0,-354,-389,97,0,-327,-410,93,0,-291,-431,99,0,-207,-464,99,0,-96,-490,93,0,-29,-498,70,0]}],box:[{a:1.43,r:[-463,-452,83,1,-158,-449,114,0,100,-457,112,0,191,-455,102,0,226,-452,108,0,255,-434,105,0,270,-430,98,0,353,-450,76,0,500,-500,84,1,450,-211,89,0,433,-15,88,0,454,40,83,0,454,65,77,0,408,281,115,0,422,302,117,0,387,422,107,0,398,500,123,1,191,480,125,0,-83,467,119,0,-311,451,100,0,-385,450,61,1,-466,434,57,1,-444,82,53,0,-450,-32,113,0,-498,-156,121,2,-500,-201,69,1,-450,-224,68,0,-434,-238,74,0,-419,-300,69,0,-420,-346,111,0]},{a:2.26,r:[134,-495,62,1,290,-491,83,0,446,-486,62,1,446,-384,83,0,443,-281,99,1,500,-197,91,1,469,-176,89,0,463,-167,100,0,473,-146,111,0,462,-71,100,0,448,123,109,0,452,274,99,0,482,314,99,0,486,326,99,0,472,377,99,0,480,456,99,0,477,485,77,1,305,488,77,0,-153,479,77,0,-483,500,77,1,-407,421,105,1,-456,402,105,0,-469,389,105,0,-465,370,105,0,-435,322,105,0,-434,211,120,0,-464,-102,105,0,-473,-317,126,0,-490,-418,113,0,-500,-447,78,1,-378,-448,107,0,-339,-453,115,0,-327,-459,111,0,-326,-465,102,0,-350,-500,105,1,-50,-480,137,0,13,-483,109,0]},{a:1.97,r:[334,-486,51,1,428,-478,51,1,454,-191,58,2,469,-190,91,1,450,-75,101,0,443,13,121,0,442,67,120,0,457,104,110,0,441,154,104,0,423,284,112,0,416,389,106,0,420,404,98,0,429,415,88,0,500,464,82,1,371,452,85,1,387,474,102,1,272,473,101,0,157,478,115,0,-20,490,121,0,-105,500,115,1,-144,483,95,0,-175,478,105,0,-442,459,118,2,-451,474,114,1,-446,362,121,0,-451,278,103,0,-483,22,85,0,-500,-32,107,1,-471,-36,102,0,-464,-41,97,0,-450,-85,100,0,-444,-130,114,0,-445,-268,112,0,-462,-477,88,1,-298,-462,94,0,-212,-458,99,1,-193,-472,99,0,-203,-483,96,0,-230,-500,95,1,-125,-478,88,0,-68,-472,78,0,36,-472,78,0,194,-474,82,0]},{a:1.36,r:[500,-491,66,1,-187,-479,75,0,-336,-456,87,0,-441,-448,91,0,-500,-438,125,1,-448,-324,124,0,-440,-290,104,0,-434,-2,153,0,-436,54,135,0,-450,117,66,1,-427,285,89,0,-404,454,66,1,-348,474,100,0,-294,453,114,0,-243,456,131,0,-207,467,131,0,-186,500,96,1,-67,475,114,0,49,468,119,0,209,471,124,0,341,483,118,0,390,483,99,1,403,457,99,0,416,442,92,0,440,434,89,0,482,429,88,1,459,259,105,0,470,9,129,0,472,-124,74,0,477,-216,99,0,485,-277,57,0,487,-406,105,0,494,-500,114,2]},{a:1.42,r:[500,-500,99,1,455,-226,101,0,458,-165,106,1,477,-141,106,0,480,-110,96,0,458,167,106,1,473,228,115,0,471,333,128,0,476,401,98,0,471,422,98,0,457,447,99,0,432,465,100,0,434,500,90,2,441,490,120,1,368,495,111,0,-161,492,107,0,-364,498,105,0,-407,495,112,0,-470,478,70,1,-478,235,94,0,-485,-9,41,0,-500,-496,70,1,-250,-497,94,0,1,-498,41,0]}],crystal:[{a:2.9,r:[95,-500,92,1,18,-491,90,0,-54,-473,79,0,-267,-404,88,0,-500,-334,90,1,-485,-257,80,0,-474,-98,122,0,-456,-15,81,1,-481,15,92,0,-488,69,76,0,-481,197,82,0,-467,261,102,1,-487,277,100,0,-491,310,100,0,-485,346,100,0,-470,380,115,0,-432,404,115,0,-376,416,117,0,-234,440,107,0,196,500,77,1,329,448,83,0,484,376,128,1,495,328,124,0,494,288,118,0,500,280,120,1,495,232,104,0,496,25,114,0,484,-187,92,0,489,-286,74,0,482,-310,88,0,455,-356,76,1,353,-406,108,0,200,-468,109,0,131,-495,110,0]}],spikes:[{a:1.48,r:[-344,-474,95,1,-314,-470,93,0,-208,-425,95,0,-66,-378,100,0,-29,-370,115,0,20,-368,162,0,59,-363,151,0,103,-352,91,1,142,-370,160,0,234,-411,140,0,300,-444,141,0,358,-470,103,0,422,-491,86,2,403,-500,157,1,400,-482,148,0,402,-449,111,0,384,-356,126,0,378,-311,184,0,366,-246,177,0,367,-204,180,2,383,-210,55,1,372,-187,67,0,376,-179,70,0,384,-173,70,0,406,-178,63,0,440,-190,61,0,500,-219,101,1,493,-183,80,0,463,-102,91,0,426,17,73,0,411,76,77,0,407,108,145,0,384,192,110,0,374,248,34,1,417,232,63,0,477,223,57,1,440,286,95,0,408,351,120,0,396,378,113,0,379,409,56,0,372,434,62,0,370,459,71,2,377,459,70,1,265,437,94,0,152,415,80,1,39,448,109,0,-74,482,47,0,-133,500,172,1,-164,471,169,0,-182,458,175,0,-225,438,211,0,-262,418,148,0,-344,384,135,0,-397,367,171,0,-480,333,47,1,-424,272,73,0,-409,247,105,0,-395,220,85,0,-392,202,83,0,-394,184,113,0,-399,177,125,0,-418,162,65,1,-379,134,77,0,-364,105,118,1,-377,77,175,0,-393,23,116,0,-420,-43,103,0,-500,-206,61,1,-428,-212,60,0,-416,-217,58,0,-399,-229,100,1,-385,-261,122,0,-374,-299,128,0,-350,-452,85,0],x:[[-312,-480,30,57,-366,30],[-530,-214,35,-471,-97,42,-374,114,30],[-529,-217,34,-414,-230,35],[-509,335,36,-404,230,26],[-515,332,20,-479,336,20],[-499,335,26,-238,448,28],[427,-500,28,401,-349,24,374,-219,23],[464,228,17,420,349,17,399,449,17],[522,-209,13,479,-75,13,435,100,13],[392,228,13,471,204,13]]}],hex:[{a:2.37,r:[139,-500,82,1,48,-489,83,0,-68,-462,83,0,-197,-426,86,0,-369,-371,90,0,-436,-344,82,0,-492,-313,93,0,-500,-302,96,0,-476,-289,94,2,-477,-296,63,1,-468,-80,118,0,-425,262,138,0,-424,362,103,2,-436,290,117,1,-431,374,114,0,-417,396,113,0,-395,411,116,0,-282,439,125,0,23,500,98,1,99,484,86,0,304,420,88,0,416,394,101,0,500,360,103,2,495,368,87,1,481,230,98,0,480,70,133,0,463,-150,109,0,461,-289,112,2,407,-288,116,1,342,-363,111,0,242,-457,99,0,196,-490,100,0],x:[[359,-360,49,460,-285,49],[250,458,46,394,406,44,522,352,43]]}],cloud:[{a:1.61,r:[-114,-356,87,1,-97,-404,77,0,-73,-439,82,0,-43,-467,88,0,-8,-485,100,0,42,-498,106,0,96,-500,126,0,155,-490,96,0,205,-474,88,0,262,-445,98,0,333,-393,91,0,375,-354,95,0,411,-303,95,0,433,-254,98,0,443,-203,95,0,431,-164,105,0,402,-132,98,1,448,-93,109,0,481,-42,115,0,498,11,120,0,500,63,127,0,484,113,112,0,454,151,124,0,411,178,112,0,354,187,98,1,375,222,108,0,386,255,105,0,389,306,102,0,381,352,101,0,363,380,106,0,331,412,107,0,289,440,116,0,247,461,105,0,174,485,118,0,105,500,100,0,-93,500,80,0,-154,494,98,0,-199,481,92,0,-221,469,88,0,-250,441,100,1,-325,407,94,0,-378,374,92,0,-406,350,103,0,-436,310,105,0,-456,263,100,0,-458,223,95,0,-451,195,107,0,-423,163,103,1,-460,125,108,0,-478,94,109,0,-490,62,103,0,-500,6,105,0,-499,-26,112,0,-486,-91,108,0,-445,-182,91,0,-416,-223,95,0,-376,-265,83,0,-345,-292,84,0,-299,-320,94,0,-255,-340,95,0,-207,-353,95,0,-166,-358,104,0]}],nick:[{a:2.06,r:[-172,-388,87,1,-160,-421,84,0,-131,-449,85,0,-81,-477,96,0,-28,-493,103,0,25,-500,108,0,91,-496,110,0,142,-485,108,0,200,-465,90,0,253,-437,86,0,300,-403,92,0,340,-368,86,0,378,-322,86,0,403,-271,100,0,418,-225,108,0,424,-176,88,0,423,-128,106,1,448,-107,96,0,461,-90,103,0,479,-54,97,0,488,-24,103,0,500,57,110,0,493,136,88,0,477,191,99,0,444,255,99,0,393,319,94,0,331,377,90,0,260,426,103,0,187,462,104,0,117,487,106,0,81,494,107,0,44,499,110,0,7,500,115,0,-36,497,110,0,-79,492,110,0,-124,482,106,0,-209,452,99,0,-261,420,109,1,-322,389,110,0,-362,365,106,0,-397,336,101,0,-425,305,98,0,-454,264,97,0,-476,223,98,0,-491,174,109,0,-500,126,112,0,-499,18,105,0,-487,-45,99,0,-470,-105,101,0,-445,-166,97,0,-413,-227,86,0,-387,-264,92,0,-355,-297,90,1,-342,-324,96,0,-310,-351,98,0,-277,-372,108,0,-248,-383,99,0,-216,-392,104,0,-204,-392,105,0]}],poly:[{a:1.58,r:[21,-500,100,1,500,-278,100,1,452,200,100,1,85,500,100,1,-340,399,100,1,-500,-237,100,1]},{a:1.34,r:[-10,-500,100,1,500,-283,100,1,297,423,100,1,-167,500,100,1,-351,334,100,2,-351,317,100,1,-500,-286,100,1]}],almond:[{a:1.53,r:[324,-320,100,0,408,-220,100,0,469,-100,100,0,500,30,100,0,469,180,100,0,378,300,100,0,210,430,100,0,73,485,100,0,-65,500,100,0,-187,470,100,0,-309,380,100,0,-431,250,100,0,-492,130,100,0,-500,-20,100,0,-462,-200,100,0,-401,-350,100,0,-309,-450,100,0,-156,-500,100,0,-4,-470,100,0,149,-410,100,0,263,-360,100,0]}],slab:[{a:1.99,r:[312,-451,100,0,399,-386,100,0,466,-276,100,0,500,-133,100,0,500,36,100,0,466,205,100,0,366,348,100,0,197,449,100,0,63,500,100,0,-88,458,100,0,-273,390,100,0,-408,289,100,0,-475,162,100,0,-500,-6,100,0,-492,-217,100,0,-458,-369,100,0,-391,-466,100,0,-307,-496,100,0,-139,-500,100,0,113,-500,100,0,231,-487,100,0]}],glow:[{a:1.93,r:[9,-500,100,0,227,-453,100,0,373,-349,100,0,464,-198,100,0,500,-9,100,0,482,179,100,0,409,330,100,0,264,443,100,0,64,500,100,0,-155,462,100,0,-336,349,100,0,-445,217,100,0,-500,47,100,0,-500,-123,100,0,-445,-283,100,0,-318,-415,100,0,-155,-481,100,0]}],burst:[{a:0.93,r:[-300,-350,100,1,-191,-415,100,1,-64,-493,100,1,39,-500,100,1,130,-487,100,1,270,-395,100,1,367,-297,100,1,458,-193,100,1,488,-88,100,1,500,23,100,1,464,114,100,1,409,180,100,1,385,265,100,1,330,304,100,1,306,389,100,1,221,428,100,1,148,474,100,1,58,500,100,1,-52,487,100,1,-112,474,100,1,-191,428,100,1,-276,402,100,1,-367,369,100,1,-439,304,100,1,-482,219,100,1,-500,121,100,1,-488,10,100,1,-500,-101,100,1,-470,-206,100,1,-397,-284,100,1]},{a:0.98,r:[-288,-374,100,1,-239,-444,100,1,-145,-490,100,1,-42,-485,100,1,42,-500,100,1,116,-490,100,1,200,-470,100,1,283,-414,100,1,318,-364,100,1,387,-313,100,1,436,-263,100,1,466,-187,100,1,490,-106,100,1,500,-25,100,1,500,56,100,1,475,136,100,1,421,202,100,1,382,278,100,1,337,338,100,1,283,444,100,1,204,455,100,1,116,480,100,1,47,490,100,1,-42,500,100,1,-131,485,100,1,-200,449,100,1,-268,404,100,1,-328,364,100,1,-387,318,100,1,-436,253,100,1,-470,177,100,1,-485,101,100,1,-500,25,100,1,-485,-56,100,1,-495,-141,100,1,-466,-227,100,1,-421,-303,100,1,-367,-359,100,1]}]};
+const INK_KINDS = [
+  ['Talk', [['soft', 'Soft'], ['oval', 'Oval'], ['nick', 'Nicked'], ['box', 'Inked box'], ['round', 'Rounded'], ['rect', 'Caption'], ['glow', 'Glow']]],
+  ['Thought', [['cloud', 'Cloud'], ['almond', 'Almond'], ['slab', 'Slab']]],
+  ['Loud', [['crystal', 'Crystal'], ['hex', 'Hexagon'], ['poly', 'Straight'], ['spikes', 'Spikes'], ['star', 'Star'], ['burst', 'Burst']]],
+];
+const INK_NAME = Object.fromEntries(INK_KINDS.flatMap(x => x[1])), INK_BARE = { burst: 1, glow: 1 }, INK_N = { cloud: [4, 12, 'Lobes'], poly: [4, 10, 'Sides'], star: [5, 30, 'Spikes'], burst: [14, 60, 'Bunches'] };
+const INK_TAILS = [['', 'None'], ['curve', 'Curved'], ['spike', 'Spike'], ['bolt', 'Lightning'], ['dots', 'Dots']];
+const INK_ST = [['ink', 'Ink'], ['even', 'Even'], ['twice', 'Sketchy'], ['rough', 'Rough'], ['dash', 'Dashed'], ['dot', 'Dotted']];
+const INK_W = { c: '#ffffff', a: 1, t: 'c' };
+const Ink = {
+  rnd(seed) { let s = (seed * 7919 + 131) % 2147483646 + 1; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; r(); r(); r(); return r; },
+  new: () => 1 + Math.floor(Math.random() * 1e6),
+  noise(n, r) { const m = Math.max(3, n), v = Array.from({ length: m }, () => r() * 2 - 1); return k => { const x = (k % 1 + 1) % 1 * m, a = Math.floor(x), t = x - a, e = t * t * (3 - 2 * t); return v[a % m] * (1 - e) + v[(a + 1) % m] * e; }; },
+  strokes(R) {
+    const n = R.length, i0 = R.findIndex(p => p[3]); if (i0 < 0) return [{ p: R, closed: true }];
+    const out = []; for (let k = 0; k < n;) { const p = [R[(i0 + k) % n]]; let j = k + 1; while (j < n && !R[(i0 + j) % n][3]) p.push(R[(i0 + j++) % n]); p.push(R[(i0 + j) % n]); out.push({ p, gap: p[0][3] === 2 }); k = j; } return out;
+  },
+  fine(R, step = 3) {
+    const out = [], d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    for (const { p: P, closed, gap } of this.strokes(R)) {
+      const n = P.length, f0 = closed ? 0 : P[0][3]; if (gap) { out.push([P[0][0], P[0][1], P[0][2], 2]); continue; }
+      const at = i => closed ? P[(i + n) % n] : i < 0 ? [2 * P[0][0] - P[1][0], 2 * P[0][1] - P[1][1], P[0][2]] : i >= n ? [2 * P[n - 1][0] - P[n - 2][0], 2 * P[n - 1][1] - P[n - 2][1], P[n - 1][2]] : P[i];
+      for (let i = 0; i < (closed ? n : n - 1); i++) {
+        const a = at(i - 1), b = at(i), c = at(i + 1), e = at(i + 2), L = d(b, c), m = Math.max(1, Math.round(L / step)), k1 = L / (d(a, b) + L + 1e-6), k2 = L / (d(c, e) + L + 1e-6);
+        for (let j = 0; j < m; j++) { const t = j / m, A = 2 * t ** 3 - 3 * t * t + 1, B = t ** 3 - 2 * t * t + t, C = 1 - A, D = t ** 3 - t * t, q = n === 2 && !closed ? [b[0] + (c[0] - b[0]) * t, b[1] + (c[1] - b[1]) * t] : [0, 1].map(k => A * b[k] + B * (c[k] - a[k]) * k1 + C * c[k] + D * (e[k] - b[k]) * k2); out.push([...q, b[2] + (c[2] - b[2]) * t, i || j ? 0 : f0]); }
+      }
+    }
+    return out;
+  },
+  rings: {
+    soft(r, a, b, u) { const e = 2.5 + (r() - 0.5) * 1.1 * u, egg = (r() - 0.5) * 0.3 * u, n = Ink.noise(5 + Math.floor(r() * 4), r), lean = (r() - 0.5) * 0.24 * u; return Ink.turn(Ink.sup(a, b, e).map(([x, y], i, A) => { const k = 1 + n(i / A.length) * 0.05 * u; return [x * (1 + egg * y / b) * k, y * k, 1, 0]; }), lean); },
+    nick(r, a, b, u) { const k = r() < 0.55 ? 2 : 3, E = [[0, 0, a * 0.9, b * 0.9]]; for (let i = 0; i < k; i++) { const t = i * 6.2832 / k + r() * 2.2, d = (0.18 + 0.16 * r()) * (0.5 + 0.5 * u); E.push([Math.cos(t) * a * d, Math.sin(t) * b * d, a * (0.64 + 0.18 * r()), b * (0.64 + 0.18 * r())]); } return Ink.turn(Ink.union(E), (r() - 0.5) * 0.25 * u); },
+    cloud(r, a, b, u, g) { const k = g.n || 5 + Math.floor(r() * 4), E = [[0, 0, a * 0.74, b * 0.78]], t0 = r() * 6, s0 = k > 7 ? 0.42 * 7 / k + 0.06 : 0.42; for (let i = 0; i < k; i++) { const t = t0 + (i + (r() - 0.5) * 0.7 * u) / k * 6.2832, s = s0 * (1 + 0.38 * u * r()), d = 0.98 - s; E.push([Math.cos(t) * a * d, Math.sin(t) * b * d, a * s * 1.08, b * s]); } return Ink.union(E); },
+    box(r, a, b, u) {
+      const j = () => (r() - 0.5) * 20 * u, Q = [[-a, -b], [a, -b], [a, b], [-a, b]].map(([x, y]) => [x + j(), y + j()]), o = [];
+      Q.forEach((p, i) => { const q = Q[(i + 1) % 4], L = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = (q[1] - p[1]) / L, ny = (p[0] - q[0]) / L, k = r() < 0.7 * u + 0.05 ? (r() < 0.3 ? 2 : 1) : 0, at = (t, f) => [p[0] + (q[0] - p[0]) * t + nx * f, p[1] + (q[1] - p[1]) * t + ny * f, 0.85 + 0.4 * r()]; o.push([...p, 1, 1]); let off = 0, bow = (r() - 0.5) * 5 * u; for (let m = 0; m < k; m++) { const t = (m + 0.25 + 0.5 * r()) / k, d = (r() < 0.5 ? -1 : 1) * (4 + 6 * r()), w = (5 + 7 * r()) / L; o.push([...at(t * 0.5, off * 0.5 + bow), 0], [...at(t, off), 1], [...at(Math.min(0.97, t + w), off + d), 1]); off += d * 0.5; } o.push([...at(k ? 0.985 : 0.5, off * 0.4 + bow), 0]); });
+      return o;
+    },
+    poly(r, a, b, u, g) { const n = g.n || 5 + Math.floor(r() * 3), t0 = -1.57 + (r() - 0.5) * 0.8, o = []; for (let i = 0; i < n; i++) { const t = t0 + (i + (r() - 0.5) * 0.62 * u) / n * 6.2832, k = 1.06 + (r() - 0.5) * 0.26 * u; o.push([...Ink.on(a, b, t, 2.6, k), 1, 1]); } return o; },
+    star(r, a, b, u, g) { const n = g.n || 8 + Math.floor(r() * 6), len = g.len ?? 0.4, t0 = r() * 6, o = []; for (let i = 0; i < n; i++) { const t = t0 + (i + (r() - 0.5) * 0.6 * u) / n * 6.2832, L = 1 + len * (1 - u * 0.7 + u * 1.5 * r() ** 1.4), h = 6.2832 / n * (0.4 + 0.2 * r()), P = Ink.on(a * 0.84, b * 0.84, t, 2.5, L), Q = Ink.on(a * 0.84, b * 0.84, t + h, 2.5, 1 - 0.1 * r() * u), m = (A, B, k) => { const nx = -(B[1] - A[1]), ny = B[0] - A[0]; return [(A[0] + B[0]) / 2 + nx * k, (A[1] + B[1]) / 2 + ny * k, 1.5, 0]; }, last = o.length; o.push([...P, 0.45, 1], null, [...Q, 0.8, 1], null); o[last + 1] = m(P, Q, 0.05); } for (let i = 3; i < o.length; i += 4) { const A = o[i - 1], B = o[(i + 1) % o.length]; o[i] = [(A[0] + B[0]) / 2 - (B[1] - A[1]) * 0.05, (A[1] + B[1]) / 2 + (B[0] - A[0]) * 0.05, 1.5, 0]; } return o; },
+    oval: (r, a, b) => Ink.sup(a, b, 2), rect: (r, a, b) => [[-a, -b, 1, 1], [a, -b, 1, 1], [a, b, 1, 1], [-a, b, 1, 1]],
+    round(r, a, b) { const q = Math.min(a, b) * 0.5, o = []; for (const [x, y, s] of [[a - q, -b + q, -90], [a - q, b - q, 0], [-a + q, b - q, 90], [-a + q, -b + q, 180]]) for (let k = 0; k <= 6; k++) { const t = (s + k * 15) * Math.PI / 180; o.push([x + q * Math.cos(t), y + q * Math.sin(t), 1, 0]); } return o; },
+  },
+  on(a, b, t, e, k = 1) { const c = Math.cos(t), s = Math.sin(t), m = k / (Math.abs(c) ** e + Math.abs(s) ** e) ** (1 / e); return [a * c * m, b * s * m]; },
+  sup(a, b, e, n = 72) { return Array.from({ length: n }, (_, i) => [...this.on(a, b, i / n * 6.2832, e), 1, 0]); },
+  turn(R, t) { const c = Math.cos(t), s = Math.sin(t); return R.map(([x, y, w, f]) => [x * c - y * s, x * s + y * c, w, f]); },
+  union(E, n = 180) { const o = []; let was = -1; for (let i = 0; i < n; i++) { const t = i / n * 6.2832, c = Math.cos(t), s = Math.sin(t); let m = 0, w = 0; E.forEach(([dx, dy, a, b], k) => { const A = c * c / a / a + s * s / b / b, B = -2 * (c * dx / a / a + s * dy / b / b), D = B * B - 4 * A * (dx * dx / a / a + dy * dy / b / b - 1); if (D >= 0) { const q = (-B + Math.sqrt(D)) / 2 / A; if (q > m) { m = q; w = k; } } }); o.push([c * m, s * m, 1, i && w !== was ? 1 : 0]); was = w; } return o; },
+  _g: new Map(),
+  make(g, asp) {
+    const key = JSON.stringify(g) + '|' + Math.round(asp * 200); let o = this._g.get(key); if (o) { this._g.delete(key); this._g.set(key, o); return o; }
+    const k = this.rings[g.k] || TMPL[g.k] ? g.k : 'soft', r = this.rnd(g.seed || 1), b = 84 * Math.sqrt(1.3 * asp), a = b / asp, T = TMPL[k], own = this.rings[k], un = g.un ?? 0.5, plain = ['oval', 'rect', 'round'].includes(k);
+    let R, X = [], tmpl = T && !(own && (g.n || g.seed % 2)), lay = false;
+    if (g.o) { R = g.o.r.map(([x, y, w, f]) => [x * a, y * b, w, f]); X = (g.o.x || []).map(P => P.map(([x, y, w]) => [x * a, y * b, w])); }
+    else if (tmpl) {
+      const t = T[Math.floor(r() * T.length)], fx = r() < 0.5 ? -1 : 1, fy = ['box', 'poly', 'hex', 'burst'].includes(k) && r() < 0.5 ? -1 : 1; lay = asp < 0.87 && ['box', 'crystal', 'hex', 'slab', 'almond'].includes(k);
+      const f = (x, y) => { const u = x / 500 * fx, v = y / 500 * fy; return lay ? [v * a, u * b] : [u * a, v * b]; }; R = []; for (let i = 0; i < t.r.length; i += 4) R.push([...f(t.r[i], t.r[i + 1]), t.r[i + 2] / 100, t.r[i + 3]]);
+      for (const e of t.x || []) { const P = []; for (let i = 0; i < e.length; i += 3) P.push([...f(e[i], e[i + 1]), e[i + 2] / 100]); X.push(P); }
+    } else R = own(r, a, b, Math.min(1.3, 0.35 + un * 1.3), g);
+    if (!g.o && !plain && un > 0) {
+      if (k === 'poly') { if (tmpl) { let q = [0, 0], open = false; R = R.map(([x, y, w, f]) => { if (!open) q = [(r() - 0.5) * a * 0.5 * un, (r() - 0.5) * a * 0.5 * un]; open = f === 2; return [x + q[0], y + q[1], w, f]; }); } }
+      else { const A = Math.min(a, b) * (k === 'glow' || k === 'soft' ? 0.085 : 0.11) * un, top = k === 'cloud' || k === 'nick' || k === 'spikes' ? 6.5 : 4.2, sh = (r() - 0.5) * 0.36 * un, F = Array.from({ length: 5 }, () => [(1.5 + (top - 1.5) * r()) / b / 2, (1.5 + (top - 1.5) * r()) / b / 2, r() * 6.3, (r() - 0.5) * 2 * A, (r() - 0.5) * 2 * A]), f = p => { let dx = 0, dy = 0; for (const [m, n, q, u, v] of F) { const s = Math.sin(p[0] * m * 1.6 + p[1] * n + q); dx += u * s; dy += v * s; } return [p[0] + p[1] * sh + dx, p[1] + dy, ...p.slice(2)]; }; R = R.map(f); X = X.map(P => P.map(f)); }
+    }
+    if (!g.o) { const xs = R.map(p => p[0]), ys = R.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), kx = 2 * a / (Math.max(...xs) - x0), ky = 2 * b / (Math.max(...ys) - y0), f = ([x, y, ...q]) => [(x - x0) * kx - a, (y - y0) * ky - b, ...q]; R = R.map(f); X = X.map(P => P.map(f)); }
+    if (g.rd > 0) R = this.soften(R, g.rd);
+    const V = R; if (k !== 'burst') R = this.fine(R); const needles = k === 'burst' ? this.needles(V, a, b, r, g) : null;
+    const rows = [], N = 64; for (let i = 0; i < N; i++) { const y = ((i + 0.5) / N * 2 - 1) * b, c = []; for (let m = 0, j = R.length - 1; m < R.length; j = m++) { const p = R[m], q = R[j]; if ((p[1] > y) !== (q[1] > y)) c.push(p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1])); } c.sort((p, q) => p - q); let best = null; for (let m = 0; m + 1 < c.length; m += 2) if (!best || c[m + 1] - c[m] > best[1] - best[0]) best = [c[m], c[m + 1]]; rows.push(best ? [best[0] / a, best[1] / a] : null); }
+    const mid = rows.slice(20, 44).filter(Boolean), cx = mid.length ? mid.reduce((s, m) => s + m[0] + m[1], 0) / 2 / mid.length : 0;
+    o = { k, a, b, R, X, needles, rows, cx, seed: g.seed || 1 }; this._g.set(key, o); if (this._g.size > 160) this._g.delete(this._g.keys().next().value); return o;
+  },
+  soften(R, k) {
+    R = this.fine(R, 4); const n = R.length, C = R.map((p, i) => p[3] === 1 ? i : -1).filter(i => i >= 0); if (!C.length) return R; const d = (i, j) => Math.hypot(R[i][0] - R[j][0], R[i][1] - R[j][1]), all = [];
+    const walk = (i, s, L) => { let j = i, l = 0; while (l < L) { const q = (j + s + n) % n; if (R[q][3] && q !== i) break; l += d(j, q); j = q; if (j === i) break; } return j; }, room = (i, s) => { let j = i, l = 0; do { const q = (j + s + n) % n; l += d(j, q); j = q; } while (!R[j][3] && j !== i); return l; };
+    const del = new Set(), put = new Map(); for (const i of C) { const A = walk(i, -1, room(i, -1) * 0.48 * k), B = walk(i, 1, room(i, 1) * 0.48 * k); for (let j = (A + 1) % n; j !== B; j = (j + 1) % n) del.add(j); const P = []; for (let t = 1; t < 9; t++) { const u = t / 9; P.push([0, 1, 2].map(q => (1 - u) ** 2 * R[A][q] + 2 * u * (1 - u) * R[i][q] + u * u * R[B][q]).concat(0)); } put.set(i, P); del.add(i); }
+    R.forEach((p, i) => { if (put.has(i)) all.push(...put.get(i)); else if (!del.has(i)) all.push(p[3] === 1 ? [p[0], p[1], p[2], 0] : p); }); return all;
+  },
+  needles(V, a, b, r, g) {
+    if (g.n && g.n !== V.length) V = Array.from({ length: g.n }, (_, i) => { const t = (i + (r() - 0.5) * 0.5) / g.n * 6.2832; return [...this.on(a, b, t, 2.1, 0.95 + 0.07 * r()), 1, 1]; }); const out = [], tip = 92 * (g.len ?? 0.45), mixr = (p, q) => p + (q - p) * r(), sub = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k], S = [...V].sort((p, q) => Math.atan2(p[1], p[0]) - Math.atan2(q[1], q[0])), body = [];
+    S.forEach((p, i) => { const q = S[(i + 1) % S.length], gap = Math.hypot(q[0] - p[0], q[1] - p[1]), m = sub(p, q, 0.5), l = Math.hypot(...m) || 1, D = [m[0] / l, m[1] / l], lean = (r() - 0.5) * 0.2, n = Math.max(4, Math.round(gap / 1.95)), T = tip * mixr(0.8, 1.12) * Math.min(1.3, 0.66 + gap / 42), pk = mixr(0.3, 0.7), hump = mixr(0.3, 0.46), h = sub(p, q, pk); body.push(sub(p, [0, 0], mixr(0.03, 0.12)), [h[0] + D[0] * T * hump, h[1] + D[1] * T * hump]);
+      for (let k = 0; k < n; k++) { const t = (k + 0.5 + (r() - 0.5) * 0.7) / n, z = sub(p, q, t), zl = Math.hypot(...z) || 1, e = [D[0] * 0.5 + z[0] / zl * 0.5, D[1] * 0.5 + z[1] / zl * 0.5], d = [e[0] - e[1] * lean, e[1] + e[0] * lean], tri = t < pk ? t / pk : (1 - t) / (1 - pk), len = T * (0.28 + 0.72 * tri ** 0.8) * (r() < 0.25 ? mixr(0.5, 0.75) : mixr(0.8, 1.1)), w = 0.85 * mixr(0.7, 1.25), s = [z[0] - d[0] * 10, z[1] - d[1] * 10], at = (f, hh) => [s[0] + d[0] * (len + 10) * f - d[1] * hh, s[1] + d[1] * (len + 10) * f + d[0] * hh]; out.push([at(0, w * 1.5), at(0.5, w * 0.72), at(1, 0.12), at(1, -0.12), at(0.5, -w * 0.72), at(0, -w * 1.5)]); } });
+    return [body, S.map(p => sub([0, 0], p, 0.9)), ...out];
+  },
+  asp(t) { const k = t.g?.k, w = t.wr || 'tall', long = k === 'crystal' || k === 'hex'; return k === 'burst' ? { tall: 1.15, auto: 0.95, wide: 0.68 }[w] : w === 'tall' ? (long ? 1.75 : 1.4) : w === 'wide' ? (long ? 0.55 : 0.64) : 1; },
+  lay(t, vis) {
+    const m = Txt.measure(t), LH = t.size * (t.lh || 1.1), w0 = t.pl?.[0]?.w || 0, pad = t.size * 0.42 + w0 / 2, tight = ['rect', 'round', 'box'].includes(t.g.k); let bw = t.bw, bh = t.bh, lines = null, tx = 0, ty = 0;
+    const row = (O, W, H, v, y) => { const e = LH * 0.4; let l = -W, r = W; for (const yy of [y - e, y, y + e]) { const i = Math.floor((yy / H + 1) / 2 * 64), q = i < 0 || i > 63 ? null : O.rows[i]; if (!q) return null; l = Math.max(l, q[0] * W); r = Math.min(r, q[1] * W); } if (v) { if (y - e < v.y + pad * 0.3 || y + e > v.y + v.h - pad * 0.3) return null; l = Math.max(l, v.x); r = Math.min(r, v.x + v.w); } return r > l ? [l, r] : null; };
+    const fit = (O, W, H, v) => { const cx = v ? NaN : O.cx * W, cy = v ? v.y + v.h / 2 : 0; let X = cx; if (v) { const q = row(O, W, H, v, cy); if (!q) return null; X = (q[0] + q[1]) / 2; } const wAt = y => { const q = row(O, W, H, v, cy + y); return q ? Math.max(0, 2 * Math.min(X - q[0], q[1] - X) - 2 * pad) : 0; }, L = Txt.fill(t, m, wAt, (v ? v.h : 2 * H) - pad * 0.5, LH); return L && { L, X, Y: cy }; };
+    const seen = (W, H) => { if (!vis) return null; const x0 = Math.max(-W / 2, vis.x), y0 = Math.max(-H / 2, vis.y), x1 = Math.min(W / 2, vis.x + vis.w), y1 = Math.min(H / 2, vis.y + vis.h); return x1 - x0 > W - 2 && y1 - y0 > H - 2 ? null : x1 - x0 > t.size * 1.5 && y1 - y0 > t.size * 1.5 && { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
+    const mid = v => v ? { X: v.x + v.w / 2, Y: v.y + v.h / 2 } : { X: 0, Y: 0 };
+    if (t.auto !== false || !bw) {
+      const asp = this.asp(t), long = Math.max(t.size, ...Txt.text(t).split(/\s+/).map(m)); let f = null, v = null, top = 12000;
+      for (bw = long + 2 * pad; ; bw += t.size * 0.3) { bh = bw * asp; const O = this.make(t.g, asp); v = seen(bw, bh); f = v === false ? null : fit(O, bw / 2, bh / 2, v); if (f) break; if (v !== null && top === 12000 && fit(O, bw / 2, bh / 2)) top = bw * 2.2; if (bw > top) { if (top < 12000) { bw = top / 2.2; bh = bw * asp; f = fit(O, bw / 2, bh / 2); v = seen(bw, bh); if (v) f = { ...f, ...mid(v) }; } f = f || { L: Txt.text(t).split('\n'), X: 0, Y: 0 }; break; } }
+      if (tight) {
+        const box = t.g.k === 'box', w = Math.max(t.size, ...f.L.map(m)) + 2 * pad + t.size * (box ? 1.1 : 0.5), h = f.L.length * LH + pad * 1.3 + t.size * (box ? 1.6 : 0.4), fitTo = (B, n, a, b) => { if (!v) return n; const l = a > -B / 2 + 1, r = b < B / 2 - 1; return l && r ? B : l ? 2 * (a + n) : r ? 2 * (n - b) : n; }, W = fitTo(bw, w, vis?.x, vis && vis.x + vis.w), H = fitTo(bh, h, vis?.y, vis && vis.y + vis.h);
+        if (W > t.size && W < bw) bw = W; if (H > t.size && (H < bh || t.g.k === 'rect')) bh = H; v = v && seen(bw, bh); const clear = () => { const O = this.make(t.g, bh / bw), c = v ? mid(v) : { X: O.cx * bw / 2, Y: 0 }; return f.L.every((z, i) => { const q = row(O, bw / 2, bh / 2, v, c.Y + (i - (f.L.length - 1) / 2) * LH + (i ? i === f.L.length - 1 ? LH * 0.3 : 0 : -LH * 0.2)); return q && Math.min(c.X - q[0], q[1] - c.X) - w0 / 2 - t.size * 0.22 >= m(z) / 2; }); }; for (let i = 0; i < 14 && !clear(); i++) { bw *= 1.04; bh *= 1.025; v = v && seen(bw, bh); } f = { ...f, ...(v ? mid(v) : { X: this.make(t.g, bh / bw).cx * bw / 2, Y: 0 }) };
+      }
+      ({ L: lines, X: tx, Y: ty } = f);
+    } else { const O = this.make(t.g, bh / bw), v = seen(bw, bh), f = (v && fit(O, bw / 2, bh / 2, v)) || fit(O, bw / 2, bh / 2); if (f) ({ L: lines, X: tx, Y: ty } = f); else lines = Txt.fill(t, m, () => Math.max(bw - 2 * pad, t.size), 1e6, LH) || Txt.text(t).split('\n'); if (v) ({ X: tx, Y: ty } = mid(v)); }
+    return { lines, LH, bw, bh, w: Math.max(0, ...lines.map(m)), tx, ty };
+  },
+  tail(t, L) { const T = t.tail; if (!T) return null; const d = Math.hypot(T.x, T.y) || 1, ux = T.x / d, uy = T.y / d, e = this.edge(t, L, ux, uy), m = e + t.size * (t.ts === 'dots' ? 1 : 0.4); return d >= m ? T : { x: ux * m, y: uy * m }; },
+  edge(t, L, ux, uy) { const O = this.make(t.g, L.bh / L.bw), s = L.bw / 2 / O.a; let best = 0; const R = O.R; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const ax = R[j][0], ay = R[j][1], bx = R[i][0], by = R[i][1], den = ux * (by - ay) - uy * (bx - ax); if (!den) continue; const k = (ax * (by - ay) - ay * (bx - ax)) / den, u = (ax * uy - ay * ux) / den; if (u >= 0 && u <= 1 && k > best) best = k; } return best * s; },
+  withTail(R, t, L, T, lw) {
+    const n = R.length, C = [L.tx * 0.5, L.ty * 0.5], dx = T.x - C[0], dy = T.y - C[1], d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d; let hit = -1, far = -1;
+    for (let i = 0, j = n - 1; i < n; j = i++) { const ax = R[j][0] - C[0], ay = R[j][1] - C[1], bx = R[i][0] - C[0], by = R[i][1] - C[1], den = ux * (by - ay) - uy * (bx - ax); if (!den) continue; const k = (ax * (by - ay) - ay * (bx - ax)) / den, u = (ax * uy - ay * ux) / den; if (u >= 0 && u <= 1 && k > far) { far = k; hit = i; } }
+    if (hit < 0 || far >= d * 0.98) return R; const st = t.ts || 'curve', hw = Math.min(L.bw, L.bh) * 0.16, w = clamp(t.size * (st === 'spike' ? 0.26 : 0.4), 2, hw), go = s => { let i = hit, l = 0; for (let g = 0; g < n; g++) { const q = (i + s + n) % n; l += Math.hypot(R[i][0] - R[q][0], R[i][1] - R[q][1]); i = q; if (l >= w) break; } return i; };
+    const A = go(-1), B = go(1), a = R[A], b = R[B], out = []; for (let i = B; ; i = (i + 1) % n) { out.push(R[i]); if (i === A) break; } out[0] = [...b.slice(0, 3), 1]; const e = [T.x, T.y], f = (p, k, o) => [p[0] + (e[0] - p[0]) * k - uy * o, p[1] + (e[1] - p[1]) * k + ux * o], last = out.length - 1; out[last] = [...a.slice(0, 3), 1];
+    const bend = d - far; if (st === 'curve') { const s = (T.x < C[0] ? 1 : -1) * bend * 0.13; const cv = (p, q, c, w0, w1) => { for (let k = 1; k < 10; k++) { const t = k / 10; out.push([(1 - t) ** 2 * p[0] + 2 * t * (1 - t) * c[0] + t * t * q[0], (1 - t) ** 2 * p[1] + 2 * t * (1 - t) * c[1] + t * t * q[1], w0 + (w1 - w0) * t, 0]); } }; cv(a, e, f(a, 0.5, s * 1.5), 1, 0.45); out.push([...e, 0.45, 1]); cv(e, b, f(b, 0.5, s * 1.5), 0.45, 1); }
+    else if (st === 'bolt') { const H = [C[0] + ux * far, C[1] + uy * far], sd = ((a[0] - H[0]) * -uy + (a[1] - H[1]) * ux) < 0 ? -1 : 1, q = (k, o) => [H[0] + (e[0] - H[0]) * k - uy * o * w * sd, H[1] + (e[1] - H[1]) * k + ux * o * w * sd, 0.9, 1]; out.push(q(0.56, 1.5), q(0.46, 0.25), [...e, 0.6, 1], q(0.4, -1.35), q(0.5, -0.25)); }
+    else out.push([...e, 0.55, 1]); return out;
+  },
+  _m: new WeakMap(),
+  geo(t, L) {
+    const key = [L.bw, L.bh, L.tx, L.ty].join(), old = this._m.get(t); if (old?.key === key) return old; const O = this.make(t.g, L.bh / L.bw), kx = L.bw / 2 / O.a, ky = L.bh / 2 / O.b, s = Math.min(kx, ky), px = P => P.map(([x, y, w, f]) => [x * kx, y * ky, w, f]), T = this.tail(t, L), W = t.pl?.[0]?.w || 0, B = [];
+    let R = px(O.R); if (T && t.ts !== 'dots' && !O.needles) R = this.withTail(R, t, L, T, W); B.push({ R, X: O.X.map(px), polys: O.needles ? O.needles.map(px) : [R], needles: !!O.needles });
+    if (T && t.ts === 'dots') { const d = Math.hypot(T.x, T.y), ux = T.x / d, uy = T.y / d, e = this.edge(t, L, ux, uy) * (O.needles ? 1.3 : 1), r = this.rnd(O.seed + 5), g = d - e, k = clamp(g / (t.size * 2.2), 0.55, 1.5); for (const [at, q] of [[0.06, 0.3], [0.52, 0.19], [0.95, 0.12]]) { const q2 = t.size * q * k, x = ux * (e + g * at), y = uy * (e + g * at), a = q2 * (1 + 0.3 * r()), b = q2 * (0.8 + 0.25 * r()), R = this.turn(this.sup(a, b, 2, 24), r() * 0.8 - 0.4).map(([x1, y1]) => [x + x1, y + y1, at > 0.3 ? 0.8 : 1, 0]); B.push({ R, X: [], polys: [R], dot: true }); } }
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const o of B) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const P of o.polys) for (const p of P) { if (p[0] < a) a = p[0]; if (p[0] > c) c = p[0]; if (p[1] < b) b = p[1]; if (p[1] > d) d = p[1]; } o.box = [a, b, c, d]; o.body = this.path(o.polys); x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, d); }
+    const all = (t.pl || []).reduce((q, l) => q + l.w + (l.soft || 0) * 2.5, 0) + (t.soft || 0) * 2.2 + (this.bare(t) ? 0 : t.size * 0.12), G = { key, B, s, ext: [x0 - all, y0 - all, x1 + all, y1 + all], inks: new Map() }; this._m.set(t, G); return G;
+  },
+  bare: t => !!INK_BARE[t.g.k] && !(t.pl || []).some(l => l.on),
+  path(polys) { const p = new Path2D(); for (const P of polys) { let s = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) s += P[j][0] * P[i][1] - P[i][0] * P[j][1]; const Q = s < 0 ? [...P].reverse() : P; Q.forEach((q, i) => i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1])); p.closePath(); } return p; },
+  ink(o, l, seed, sz) {
+    const r = this.rnd(seed + 11), lv = l.lv ?? 0.5, st = l.st || 'ink', p = new Path2D(), W = l.w, strip = (P, w0, closed, over) => {
+      const n = P.length; if (n < 2) return; const Nn = this.noise(Math.max(3, Math.round(n / 14)), r), m = st === 'even' ? 0 : lv * 2, U = [], D = [], E = [];
+      for (let i = 0; i < n; i++) { const a = P[closed ? (i - 1 + n) % n : Math.max(0, i - 1)], b = P[closed ? (i + 1) % n : Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; let w = w0 * (m ? Math.max(0.12, 1 + ((P[i][2] ?? 1) - 1) * m) * (1 + Nn(i / n) * 0.3 * m) : 1) / 2, j = 0; if (!closed) { const z = Math.min(i, n - 1 - i), c = W * 0.5; if (z < 4 && w > c) w = c + (w - c) * z / 4; } if (st === 'rough') { j = (r() - 0.5) * W * 0.9; w *= 0.7 + 0.8 * r(); } const x = P[i][0] + dy / L * j, y = P[i][1] - dx / L * j; E.push([x, y, w]); U.push([x + dy / L * w, y - dx / L * w]); D.push([x - dy / L * w, y + dx / L * w]); }
+      const run = (A, go) => A.forEach((q, i) => i || !go ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1]));
+      if (closed) { run(U, 1); p.closePath(); run([...D].reverse(), 1); p.closePath(); return; } run(U, 1); run(D.reverse()); p.closePath(); for (const e of [E[0], E[n - 1]]) { p.moveTo(e[0] + e[2], e[1]); p.arc(e[0], e[1], e[2], 0, 7); }
+    };
+    const S = this.strokes(o.R), long = (P, a, b) => { const n = P.length, q = (A, B, k) => { const L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1; return [A[0] - (B[0] - A[0]) / L * k, A[1] - (B[1] - A[1]) / L * k, (A[2] ?? 1) * 0.5]; }; return [q(P[0], P[Math.min(2, n - 1)], a), ...P, q(P[n - 1], P[Math.max(0, n - 3)], b)]; };
+    for (const q of S) { if (q.gap) continue; strip(q.p, W, q.closed); }
+    for (const P of o.X) strip(P, W * 0.9, false);
+    if (st === 'twice') for (const q of S) { if (q.gap) continue; const P = q.p, k = W * 0.8, f = this.noise(4, r), g = this.noise(4, r), Q = P.map((a, i) => [a[0] + f(i / P.length) * k * 1.5, a[1] + g(i / P.length) * k * 1.5, 1]); strip(q.closed ? [...Q.slice(Math.floor(Q.length * 0.1)), ...Q.slice(0, Math.floor(Q.length * 0.3))] : long(Q, W * (0.6 + r()), W * (0.6 + r())), W * 0.3, false); }
+    return p;
+  },
+  rgba(c, a = 1) { const [r, g, b] = hexRgb(c); return `rgba(${r},${g},${b},${a})`; },
+  style(g, p, b) {
+    const [x0, y0, x1, y1] = b, w = x1 - x0, h = y1 - y0, cx = x0 + w / 2, cy = y0 + h / 2;
+    if (p.t === 'g') { const S = p.st?.length ? p.st : [[0, '#ffe08a', 1], [1, '#e8577e', 1]], a = (p.ang ?? 90) * Math.PI / 180, L = (Math.abs(Math.cos(a)) * w + Math.abs(Math.sin(a)) * h) / 2, q = p.r ? g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) / 2) : g.createLinearGradient(cx - Math.cos(a) * L, cy - Math.sin(a) * L, cx + Math.cos(a) * L, cy + Math.sin(a) * L); for (const [k, c, o] of S) q.addColorStop(clamp(k, 0, 1), this.rgba(c, o ?? 1)); return q; }
+    if (p.t === 'p') { const Z = 48, c = mkCanvas(Z, Z), q = c.getContext('2d'), k = p.sz || 24; q.fillStyle = p.c || '#ffffff'; q.fillRect(0, 0, Z, Z); q.fillStyle = q.strokeStyle = p.c2 || '#f3a6bd'; if (p.pat === 'line') q.fillRect(0, 0, Z, Z * 0.36); else if (p.pat === 'check') { q.fillRect(0, 0, Z / 2, Z / 2); q.fillRect(Z / 2, Z / 2, Z / 2, Z / 2); } else { q.beginPath(); q.arc(Z / 2, Z / 2, Z * 0.27, 0, 7); q.fill(); } const o = g.createPattern(c, 'repeat'); o.setTransform(new DOMMatrix().rotate(p.pat === 'check' ? 0 : 45).scale(k / Z)); return o; }
+    return p.c || '#ffffff';
+  },
+  seeThrough: p => !!p && (p.t === 'n' || p.t === 'f' || (p.a ?? 1) < 0.97 || (p.t === 'g' && (p.st || []).some(s => (s[2] ?? 1) < 0.97))),
+  draw(g, l, x, grp) {
+    const P = (grp || [l]).map(q => { const L = Txt.lay(q.t, Live.vis(q)); return { q, t: q.t, L, G: this.geo(q.t, L), m: Live.mat(q === l ? x : { ...q.x, cx: q.x.cx - l.x.cx + x.cx, cy: q.x.cy - l.x.cy + x.cy }) }; }), bodies = P.flatMap(p => p.G.B.map(b => ({ p, b })));
+    const inn = (c, p, fn) => { c.save(); c.transform(...p.m); fn(c); c.restore(); }, many = bodies.length > 1, scale = (c, p) => { const m = c.getTransform(); return Math.hypot(m.a, m.b) * Math.hypot(p.m[0], p.m[1]); };
+    const near = (A, B) => { if (A === B) return false; if (A.p !== B.p) return true; const a = A.b.box, b = B.b.box; return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]; };
+    const same = P.every(p => JSON.stringify(p.t.pf) === JSON.stringify(P[0].t.pf) && (p.t.soft || 0) === (P[0].t.soft || 0)) && !['g', 'f'].includes(P[0].t.pf?.t), fillOne = (c, p, path) => {
+      const f = p.t.pf || INK_W; if (f.t === 'n') return; const soft = p.t.soft ?? (p.t.g.k === 'glow' ? p.t.size * 0.3 : 0); c.save(); c.globalAlpha *= f.a ?? 1;
+      if (f.t === 'f') { const bk = Live.back; if (bk) { const s = scale(c, p), k = (f.bl ?? p.t.size * 0.35) * s, t = mkCanvas(Math.ceil(c.canvas.width / 4), Math.ceil(c.canvas.height / 4)), q = t.getContext('2d'); q.filter = `blur(${Math.max(0.5, k / 4)}px)`; q.drawImage(bk, 0, 0, t.width, t.height); c.save(); c.globalAlpha /= (f.a ?? 1) || 1; c.clip(path); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingQuality = 'high'; c.drawImage(t, 0, 0, c.canvas.width, c.canvas.height); c.restore(); } }
+      if (soft > 0) c.filter = `blur(${soft * scale(g, P[0])}px)`; c.fillStyle = this.style(c, f, p.G.B[0].box); c.fill(path); c.restore();
+    };
+    if (same) { const u = new Path2D(); for (const { p, b } of bodies) u.addPath(b.body, p === P[0] ? undefined : DOMMatrix.fromMatrix({ a: P[0].m[0], b: P[0].m[1], c: P[0].m[2], d: P[0].m[3], e: P[0].m[4], f: P[0].m[5] }).inverse().multiply(new DOMMatrix(p.m))); inn(g, P[0], c => fillOne(c, P[0], u)); }
+    else P.forEach((p, i) => { const u = new Path2D(); for (const b of p.G.B) u.addPath(b.body); const over = P.slice(i + 1); if (!over.length) return inn(g, p, c => fillOne(c, p, u)); const o = Live.spare(g); inn(o.g, p, c => fillOne(c, p, u)); o.g.globalCompositeOperation = 'destination-out'; for (const q of over) inn(o.g, q, c => { for (const b of q.G.B) c.fill(b.body); }); o.g.globalCompositeOperation = 'source-over'; Live.flat(g, o.c); o.free(); });
+    for (const A of bodies) {
+      const { p, b } = A, LS = this.bare(p.t) ? [] : (p.t.pl || []).filter(q => q.w > 0), cut = many ? bodies.filter(B => near(A, B)) : [];
+      for (let k = LS.length - 1; k >= 0; k--) {
+        const q = LS[k], ndl = !!p.G.B[0].needles, clear = (LS[0].a ?? 1) < 0.97, rim = k > 0 || ndl, acc = LS.slice(0, k).reduce((s, z) => s + z.w, 0) - (ndl || clear ? 0 : LS[0].w / 2), out = rim || q.soft > 0 || clear, clipd = out || cut.length, o = clipd ? Live.spare(g) : null, c = o ? o.g : g;
+        inn(c, p, c => {
+          c.fillStyle = c.strokeStyle = q.g ? this.style(c, q.g, p.G.ext) : q.c || '#111111'; if (!o) c.globalAlpha *= q.a ?? 1; if (q.soft > 0) c.filter = `blur(${q.soft * scale(c, { m: [1, 0] })}px)`; c.lineJoin = b.R.some(z => z[3]) ? 'miter' : 'round'; c.miterLimit = 4;
+          if (rim) { c.lineWidth = 2 * (acc + q.w); c.stroke(b.body); }
+          else if (q.st === 'dash' || q.st === 'dot') { c.lineWidth = q.w; c.lineCap = q.st === 'dot' ? 'round' : 'butt'; c.setLineDash(q.st === 'dot' ? [0.01, q.w * 2.1] : [q.w * 3, q.w * 2]); c.stroke(b.body); c.setLineDash([]); }
+          else { const key = JSON.stringify([q.w, q.st, q.lv, clear]) + (b.dot ? p.G.B.indexOf(b) : ''); let i = p.G.inks.get(key); if (!i) p.G.inks.set(key, i = this.ink(b, clear ? { ...q, w: q.w * 2 } : q, (p.t.g.seed || 1) + k, p.t.size)); c.fill(i); }
+          if (rim || clear) { c.filter = 'none'; c.globalCompositeOperation = 'destination-out'; c.fill(b.body); if (rim && acc > 0) { c.lineWidth = Math.max(0, 2 * acc - 0.6); c.stroke(b.body); } c.globalCompositeOperation = 'source-over'; }
+        });
+        if (o) { if (cut.length) { o.g.globalCompositeOperation = 'destination-out'; for (const B of cut) inn(o.g, B.p, c => c.fill(B.b.body)); o.g.globalCompositeOperation = 'source-over'; } const a0 = g.globalAlpha; g.globalAlpha = a0 * (q.a ?? 1); Live.flat(g, o.c); g.globalAlpha = a0; o.free(); }
+      }
+    }
+    for (const p of P) inn(g, p, c => this.letters(c, p.t, p.L));
+  },
+  letters(g, t, L) {
+    g.font = Txt.css(t); g.textBaseline = 'alphabetic'; const al = t.al || 'center', w = L.w; g.textAlign = al; const X = (L.tx || 0) + (al === 'center' ? 0 : al === 'left' ? -w / 2 : w / 2), Y = L.ty || 0, each = fn => L.lines.forEach((s, i) => { if (s) fn(s, X, Y + (i - (L.lines.length - 1) / 2) * L.LH + t.size * 0.34); });
+    const e = t.edge === undefined ? (t.b === 'ink' && this.seeThrough(t.pf) && this.lum(t.color) < 0.45 ? { w: 0.13, c: '#ffffff' } : null) : t.edge; if (e) { g.lineJoin = 'round'; g.lineWidth = t.size * (e.w ?? 0.13) * 2; g.strokeStyle = e.c || '#ffffff'; each((s, x, y) => g.strokeText(s, x, y)); }
+    const H = L.lines.length * L.LH; g.fillStyle = t.tg ? this.style(g, t.tg, [(L.tx || 0) - w / 2, Y - H / 2, (L.tx || 0) + w / 2, Y + H / 2]) : t.color || '#111111'; each((s, x, y) => g.fillText(s, x, y));
+  },
+  lum(c) { const [r, g, b] = hexRgb(c || '#111111'); return (0.3 * r + 0.59 * g + 0.11 * b) / 255; },
+  LOOKS: [
+    ['White', { pf: { t: 'c', c: '#ffffff', a: 1 }, line: '#111111', color: '#111111' }], ['Clear', { pf: { t: 'c', c: '#ffffff', a: 0.84 }, line: '#222222', k: 0.6, color: '#111111' }],
+    ['Dark', { pf: { t: 'c', c: '#1d1d20', a: 0.88 }, line: null, color: '#ffffff' }], ['Dark line', { pf: { t: 'c', c: '#1d1d20', a: 0.84 }, line: '#f4f4f4', k: 0.6, color: '#ffffff' }], ['No line', { pf: { t: 'c', c: '#ffffff', a: 0.9 }, line: null, color: '#111111' }],
+  ],
+  lw: t => Math.max(1.5, Math.round(t.size / 9 * 2) / 2),
+  look(t, o) { const w = this.lw(t) * (o.k || 1); return { ...t, pf: { ...o.pf }, pl: o.pl ? o.pl.map(q => ({ ...q, w: Math.max(0.5, Math.round(q.w * t.size * 10) / 10) })) : o.line ? [{ w: Math.max(1, Math.round(w * 2) / 2), c: o.line, a: 1, st: 'ink', lv: 0.5 }] : [], color: o.color, tg: o.tg, edge: o.edge, soft: o.soft ? o.soft * t.size : undefined, it: o.it ?? t.it }; },
+  from(t, k) {
+    if (t.b === 'ink') return k ? { ...t, g: { ...t.g, k, o: undefined, n: 0 } } : t; const old = { oval: 'oval', box: 'rect', cloud: 'cloud', shout: 'star' }[t.b];
+    return { ...t, b: 'ink', g: { k: k || old || 'soft', seed: this.new(), un: 0.5 }, pf: { t: 'c', c: t.fill || '#ffffff', a: 1 }, pl: t.lw === 0 ? [] : [{ w: t.lw || this.lw(t), c: t.line || '#111111', a: 1, st: 'ink', lv: 0.5 }], ts: t.tail ? (t.b === 'cloud' ? 'dots' : 'curve') : '', wr: t.wr || (old ? 'wide' : 'tall') };
+  },
+  touch(a, b) { const poly = l => { const L = Txt.lay(l.t), R = this.geo(l.t, L).B[0].R; return R.map(p => Live.toPage(l.x, { x: p[0], y: p[1] })); }, A = poly(a), B = poly(b); return A.some(p => inPoly(B, p)) || B.some(p => inPoly(A, p)); },
 };
 
 const Txt = {
@@ -3276,7 +3482,8 @@ const Txt = {
     }
     return null;
   },
-  lay(t) {
+  lay(t, vis) {
+    if (t.b === 'ink') { let o = this._m.get(t); if (o?.v !== Fonts.ver) this._m.set(t, o = { v: Fonts.ver, by: new Map() }); const k = vis ? [vis.x, vis.y, vis.w, vis.h].map(Math.round).join() : ''; let L = o.by.get(k); if (!L) { if (o.by.size > 6) o.by.clear(); o.by.set(k, L = Ink.lay(t, vis)); } return L; }
     const old = this._m.get(t); if (old?.v === Fonts.ver) return old;
     const m = this.measure(t), LH = t.size * (t.lh || 1.1), pad = t.size * 0.55, b = t.b || 'none', rd = b === 'oval' ? 1 : b === 'cloud' ? 0.92 : 0.76;
     const at = (bw, bh) => b === 'box' ? y => bw - 2 * pad : y => { const A = bw / 2 * rd - pad * 0.5, B = bh / 2 * rd - pad * 0.3, e = Math.min(1, (Math.abs(y) + LH * 0.42) / Math.max(1, B)); return 2 * A * Math.sqrt(1 - e * e); };
@@ -3292,7 +3499,7 @@ const Txt = {
     } else lines = this.fill(t, m, at(bw, bh), inH(bh), LH) || this.fill(t, m, () => Math.max(bw - 2 * pad, t.size), 1e6, LH) || this.text(t).split('\n');
     const L = { v: Fonts.ver, lines, LH, bw, bh, w: Math.max(0, ...lines.map(m)) }; this._m.set(t, L); return L;
   },
-  tail(t, L = this.lay(t)) { const T = t.tail; if (!T) return null; const d = Math.hypot(T.x, T.y) || 1, W = L.bw / 2, H = L.bh / 2, ux = d > 1 ? T.x / d : 0.2, uy = d > 1 ? T.y / d : 1, e = t.b === 'box' ? Math.min(W / Math.max(1e-6, Math.abs(ux)), H / Math.max(1e-6, Math.abs(uy))) : 1 / Math.hypot(ux / W, uy / H), m = e + t.size * 0.9; return d >= m ? T : { x: ux * m, y: uy * m }; },
+  tail(t, L = this.lay(t)) { if (t.b === 'ink') return Ink.tail(t, L); const T = t.tail; if (!T) return null; const d = Math.hypot(T.x, T.y) || 1, W = L.bw / 2, H = L.bh / 2, ux = d > 1 ? T.x / d : 0.2, uy = d > 1 ? T.y / d : 1, e = t.b === 'box' ? Math.min(W / Math.max(1e-6, Math.abs(ux)), H / Math.max(1e-6, Math.abs(uy))) : 1 / Math.hypot(ux / W, uy / H), m = e + t.size * 0.9; return d >= m ? T : { x: ux * m, y: uy * m }; },
   shape(t, L) {
     const W = L.bw / 2, H = L.bh / 2, p = new Path2D(), q = new Path2D(), T = this.tail(t, L), per = Math.PI * (W + H), b = t.b;
     const on = (a, k = 1) => ({ x: Math.cos(a) * W * k, y: Math.sin(a) * H * k });
@@ -3309,11 +3516,13 @@ const Txt = {
     return { p, q, far };
   },
   draw(g, l, x) {
+    if (l.t.b === 'ink') return Ink.draw(g, l, x, l._grp);
     const t = l.t, L = this.lay(t); g.save(); g.transform(...Live.mat(x));
     if (t.b !== 'none') {
       const S = this.shape(t, L), lw = t.lw || 0; g.lineJoin = t.b === 'box' || t.b === 'shout' ? 'miter' : 'round'; g.miterLimit = 5;
       if (lw) { g.strokeStyle = t.line || '#111111'; g.lineWidth = lw * 2; g.stroke(S.p); if (S.far) g.stroke(S.q); } g.fillStyle = t.fill || '#ffffff'; g.fill(S.p); if (S.far) g.fill(S.q);
     }
+    if (t.tg || t.edge) { Ink.letters(g, t, L); return g.restore(); }
     g.font = this.css(t); g.fillStyle = t.color || '#111111'; g.textBaseline = 'alphabetic'; const al = t.al || 'center', w = L.w; g.textAlign = al; const X = al === 'center' ? 0 : al === 'left' ? -w / 2 : w / 2;
     L.lines.forEach((s, i) => { if (s) g.fillText(s, X, (i - (L.lines.length - 1) / 2) * L.LH + t.size * 0.34); }); g.restore();
   },
@@ -3400,7 +3609,7 @@ const Obj = {
     const z = Paint.view.z; if (!l || !l.vis) return [];
     if (l.k === 'panel') return [...l.pts.map((p, i) => ({ k: 'pt', i, ...p })), ...l.pts.map((p, i) => { const q = l.pts[(i + 1) % l.pts.length]; return { k: 'side', i, x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, len: Math.hypot(p.x - q.x, p.y - q.y) * z }; }).filter(h => h.len > 70)];
     const C = Live.corners(l), x = Live.cur(l).x, { h } = Live.size(l), top = Live.toPage(x, { x: 0, y: -h / 2 }), a = (x.r - 90) * Math.PI / 180, out = C.map((p, i) => ({ k: 'scale', i, ...p }));
-    out.push({ k: 'rot', x: top.x + Math.cos(a) * 34 / z, y: top.y + Math.sin(a) * 34 / z, from: top }); if (l.k === 'text' && l.t.b !== 'none' && l.t.tail) out.push({ k: 'tail', ...Live.toPage(x, Txt.tail(l.t)) }); return out;
+    out.push({ k: 'rot', x: top.x + Math.cos(a) * 34 / z, y: top.y + Math.sin(a) * 34 / z, from: top }); if (l.k === 'text' && l.t.b !== 'none' && l.t.tail && !(l.t.b === 'ink' && l.t.g.k === 'burst' && l.t.ts !== 'dots')) out.push({ k: 'tail', ...Live.toPage(x, Txt.tail(l.t, Txt.lay(l.t, Live.vis(l)))) }); return out;
   },
   start(kind, l, p, more = {}) { const ls = more.ls || [l]; this.drag = { kind, l, p, moved: false, old: new Map(ls.map(q => [q, { x: q.x, pts: q.pts, t: q.t }])), ...more }; },
   down(p, e) {
@@ -3485,8 +3694,8 @@ const PANEL_FX = (w = 10) => ({ s1: { on: w > 0, w, pos: 'mid', color: '#111111'
 function mkPanel(pts, like) { const d = Paint.doc; return { id: uid('ly_'), name: 'Panel ' + (d.layers.filter(l => l.k === 'panel').length + 1), c: null, vis: true, op: like?.op ?? 1, ver: 1, k: 'panel', pts, fill: like?.fill || '#ffffff', fx: like ? like.fx : PANEL_FX(d.border ?? 10) }; }
 function newText(p, b) {
   const d = Paint.doc; if (Paint.full()) return; const o = Paint.opt(), k = b === 'none' ? 'sfx' : 'talk', last = o['txt_' + k] || {}, base = Math.round(Math.min(d.w, d.h * 0.67) / (k === 'sfx' ? 11 : 30));
-  const t = { s: '', font: k === 'sfx' ? 'Bangers' : 'Comic Neue', bold: k !== 'sfx', it: false, caps: true, al: 'center', color: '#111111', lh: 1.1, b: b || 'oval', auto: true, fill: '#ffffff', line: '#111111', lw: Math.max(2, Math.round(base / 9)), ...last, size: Math.round((last.rel || 1) * base) || base, tail: null }; delete t.rel;
-  if (t.b !== 'none') t.tail = { x: t.size * 1.2, y: t.size * 3.4 };
+  const t = { s: '', font: k === 'sfx' ? 'Bangers' : 'Comic Neue', bold: k !== 'sfx', it: false, caps: true, al: 'center', color: '#111111', lh: 1.1, b: b || 'ink', auto: true, ...(b ? {} : { g: { k: 'soft', un: 0.5 }, pf: { t: 'c', c: '#ffffff', a: 1 }, ts: '', wr: 'tall' }), ...last, ...(b ? {} : { b: 'ink' }), size: Math.round((last.rel || 1) * base) || base, tail: null }; delete t.rel; for (const q of ['fill', 'line', 'lw']) delete t[q];
+  if (!b) { t.g = { ...t.g, seed: Ink.new(), o: undefined }; t.pl = last.pl ? last.pl.map(q => ({ ...q, w: Math.max(0.5, Math.round(q.w * t.size * 2) / 2), soft: q.soft ? q.soft * t.size : undefined })) : [{ w: Ink.lw(t), c: '#111111', a: 1, st: 'ink', lv: 0.5 }]; if (last.soft) t.soft = last.soft * t.size; if (t.ts) { const L = Txt.lay(t); t.tail = { x: L.bw * 0.22, y: L.bh / 2 + t.size * (t.ts === 'spike' ? 1 : t.ts === 'dots' ? 2.8 : 1.9) }; } }
   Paint.tx(k === 'sfx' ? 'New text' : 'New bubble', () => { const l = { id: uid('ly_'), name: '', c: null, vis: true, op: 1, ver: 1, k: 'text', t, x: { cx: p.x, cy: p.y, s: 1, r: 0, flip: false }, ...(k === 'sfx' ? { fx: { s1: { on: true, w: Math.round(base / 9), pos: 'out', color: '#ffffff' } } } : {}) }; d.layers.push(l); d.active = d.layers.length - 1; });
   Fonts.use(t.font, t.fs); Paint.emit('type');
 }
@@ -3872,6 +4081,83 @@ function fxSheet(l) {
   };
   draw(); m = Modal.open({ title: (l.k === 'panel' ? 'Border and effects · ' : 'Effects · ') + trunc(layerName(l), 26), body, onClose: () => Paint.flush() }); m.el.parentElement.classList.add('see');
 }
+function joinBubble(l) {
+  const d = Paint.doc, id = l.t.join;
+  if (id) return Paint.tx('Separate bubbles', () => { const rest = d.layers.filter(q => q !== l && q.t?.join === id); l.t = { ...l.t, join: undefined }; if (rest.length === 1) rest[0].t = { ...rest[0].t, join: undefined }; });
+  const me = { ...l, t: Ink.from(l.t) }, base = Live.base(d.layers, l), hit = d.layers.filter(q => q !== l && q.k === 'text' && q.vis && q.t.b !== 'none' && Live.base(d.layers, q) === base && Ink.touch(me, { ...q, t: Ink.from(q.t) }));
+  if (!hit.length) return toast(d.layers.some(q => q !== l && q.k === 'text' && q.t.b !== 'none') ? 'Move it over another bubble first, then tap Merge' + (base ? ' (both in the same panel)' : '') : 'Merging needs a second bubble that touches this one');
+  const jid = hit.find(q => q.t.join)?.t.join || uid('j_'); Paint.tx('Merge bubbles', () => { for (const q of [l, ...hit]) q.t = { ...Ink.from(q.t), join: jid }; });
+}
+function bubbleInPanel(l) {
+  const d = Paint.doc; if (l.clip && Live.base(d.layers, l)?.k === 'panel') return Paint.tx('Out of the panel', () => { d.layers = [...d.layers.filter(q => q !== l), l]; l.clip = undefined; d.active = d.layers.indexOf(l); });
+  const b = Live.box(l), pt = { x: l.x.cx, y: l.x.cy }, over = p => { const q = polyBox(p.pts); return Math.max(0, Math.min(b.x + b.w, q.x + q.w) - Math.max(b.x, q.x)) * Math.max(0, Math.min(b.y + b.h, q.y + q.h) - Math.max(b.y, q.y)); };
+  const P = d.layers.filter(q => q.k === 'panel' && q.vis), p = P.find(q => inPoly(q.pts, pt)) || P.filter(q => over(q) > 0).sort((a, b) => over(b) - over(a))[0]; if (!p) return toast('Move it onto a panel first');
+  Paint.tx('Into the panel', () => { const A = d.layers.filter(q => q !== l); A.splice(A.indexOf(p) + 1 + Live.kids(A, p).length, 0, l); d.layers = A; l.clip = true; d.active = A.indexOf(l); });
+}
+function inkThumb(t, W = 62, H = 74, bg = '#8fa9c8') {
+  const c = mkCanvas(W * 2, H * 2), g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, W * 2, H * 2); const l = { k: 'text', t, x: { cx: 0, cy: 0, s: 1, r: 0 }, vis: true }, e = Ink.geo(t, Txt.lay(t)).ext, k = Math.min((W * 2 - 8) / (e[2] - e[0]), (H * 2 - 8) / (e[3] - e[1]));
+  g.translate(W, H); g.scale(k, k); g.translate(-(e[0] + e[2]) / 2, -(e[1] + e[3]) / 2); Ink.draw(g, l, l.x); return c;
+}
+const inkSet = l => (patch, n = 'Bubble') => { Paint.live(l, { t: { ...Ink.from(l.t), ...patch } }, n); rememberText(l); };
+function bubbleSheet(l, tab = 'shape') {
+  const body = h('div', { class: 'stack inks' }), set = inkSet(l), now = (p, n) => { set(p, n); Paint.flush(); draw(); }; let m, page = 0, six = null, last = '';
+  const sample = k => { const g = { k, seed: k === 'box' ? 4 : 2, un: 0.3 }, t = { ...Ink.from(l.t), g, s: '', size: 30, auto: false, bw: k === 'rect' ? 120 : 110, bh: k === 'rect' ? 70 : k === 'burst' ? 120 : 145, tail: null, ts: '', join: undefined, soft: undefined, pf: INK_W, pl: [{ w: 5, c: '#111111', st: 'ink', lv: 0.5 }], edge: null }; return inkThumb(t); };
+  const gset = (p, n) => { const t = Ink.from(l.t); set({ g: { ...t.g, ...p, o: undefined } }, n); };
+  const draw = () => {
+    const t = Ink.from(l.t), g = t.g, old = l.t.b !== 'ink'; let A;
+    if (tab === 'shape') A = [...INK_KINDS.map(([n, ks]) => h('div', null, h('div', { class: 'label' }, n), h('div', { class: 'ik' }, ks.map(([k, name]) => h('button', { class: !old && g.k === k ? 'on' : '', 'data-k': k, onclick: () => { now({ ...Ink.from(l.t, k), b: 'ink', soft: undefined, join: l.t.join }, 'Shape: ' + name); six = null; } }, sample(k), h('span', null, name)))))),
+      h('div', { class: 'label' }, 'Words in it'), seg([['tall', 'Tall'], ['auto', 'Even'], ['wide', 'Wide']], t.wr || 'tall', wr => now({ wr, auto: true }, 'Words')), uiSwitch(t.auto !== false, 'Fits its text', on => { const L = Txt.lay(l.t); now({ auto: on, bw: L.bw, bh: L.bh }); })];
+    else if (tab === 'var') {
+      const key = JSON.stringify({ ...g, seed: 0 }); if (!six || !six.includes(g.seed)) { six = [g.seed, ...Array.from({ length: 5 }, () => Ink.new())]; }
+      const thumbs = h('div', { class: 'i6' }), fill = () => thumbs.replaceChildren(...six.map((s, i) => { const t = Ink.from(l.t), g = { ...t.g, seed: s, o: s === t.g.seed ? t.g.o : undefined }; return h('button', { class: s === t.g.seed ? 'on' : '', 'aria-label': 'Variation ' + (i + 1), onclick: () => now({ g }, 'Variation') }, inkThumb({ ...t, g, join: undefined }, 104, 92)); })), soonF = debounce(fill, 120), up = (p, n) => { gset(p, n); soonF(); }; fill(); last = key;
+      const N = INK_N[g.k];
+      A = [thumbs, h('button', { class: 'tonal', onclick: () => { page++; six = Array.from({ length: 6 }, () => Ink.new()); set({ g: { ...Ink.from(l.t).g, seed: six[0], o: undefined } }, 'Variation'); Paint.flush(); draw(); } }, icon('dice', { cls: 'sm' }), 'Six more'),
+        uiRange('Uneven', 0, 1, 0.05, g.un ?? 0.5, pct, un => up({ un }, 'Uneven')), N ? uiRange(N[2], N[0] - 1, N[1], 1, g.n || N[0] - 1, v => v < N[0] ? 'by chance' : String(v), n => up({ n: n < N[0] ? 0 : n }, N[2])) : null, g.k === 'star' || g.k === 'burst' ? uiRange('Length', 0.05, 1, 0.05, g.len ?? (g.k === 'burst' ? 0.45 : 0.4), pct, len => up({ len }, 'Length')) : null,
+        g.k === 'burst' ? null : uiRange('Round corners', 0, 1, 0.05, g.rd || 0, pct, rd => up({ rd }, 'Round corners'))];
+    } else A = [h('div', { class: 'ik' }, INK_TAILS.map(([k, n]) => h('button', { class: (t.tail ? t.ts || 'curve' : '') === k ? 'on' : '', 'data-t': k, onclick: () => { const L = Txt.lay(Ink.from(l.t)), T = t.tail; now(k ? { ts: k, tail: T || { x: L.bw * 0.22, y: L.bh / 2 + t.size * (k === 'spike' ? 1 : k === 'dots' ? 2.8 : 1.9) } } : { ts: '', tail: null }, 'Tail'); } }, inkThumb({ ...Ink.from(l.t), g: { k: 'soft', seed: 3, un: 0.3 }, s: '', size: 30, auto: false, bw: 130, bh: 90, pf: INK_W, pl: [{ w: 5, c: '#111111', st: 'ink', lv: 0.4 }], soft: undefined, edge: null, join: undefined, ts: k, tail: k ? { x: 42, y: 100 } : null }), h('span', null, n)))), h('div', { class: 'hint' }, t.g.k === 'burst' && t.ts && t.ts !== 'dots' ? 'A burst only takes dots.' : 'Drag the yellow dot on the page to point it.')];
+    body.replaceChildren(seg([['shape', 'Shape'], ['var', 'Variation'], ['tail', 'Tail']], tab, v => { tab = v; draw(); body.parentElement.scrollTop = 0; }), ...present(A));
+  };
+  draw(); m = Modal.open({ title: 'Bubble', body, onClose: () => Paint.flush() }); m.el.parentElement.classList.add('see');
+}
+const INK_SW = ['#ffffff', '#111111', '#ffe08a', '#ff9d76', '#e8577e', '#8fd3ff'];
+function paintEd(get, set, kinds, redraw) {
+  const done = () => Paint.flush(), put = (p, full) => { set({ ...get(), ...p }); if (full) { done(); redraw(); } }, p = get(), sw = (val, fn) => h('div', { class: 'isw' }, INK_SW.map(c => h('button', { class: c === String(val).toLowerCase() ? 'on' : '', style: { background: c }, 'aria-label': 'Colour ' + c, onclick: () => { fn(c); done(); redraw(); } })), h('label', { class: 'pk', title: 'Any colour' }, icon('pipette', { cls: 'sm' }), h('input', { type: 'color', value: val || '#ffffff', 'aria-label': 'Any colour', oninput: e => fn(e.target.value), onchange: () => { done(); redraw(); } })));
+  const out = [kinds.length > 1 ? seg(kinds, p.t || 'c', t => put({ t, ...(t === 'g' && !p.st ? { st: [[0, p.c || '#ffffff', 1], [1, '#8fd3ff', 1]] } : {}), ...(t === 'f' && p.a === undefined ? { a: 0.45 } : {}), ...(t === 'f' && (p.a ?? 1) > 0.9 ? { a: 0.45 } : {}) }, true)) : null];
+  if (p.t === 'g') {
+    let k = clamp(paintEd.k || 0, 0, p.st.length - 1); const bar = h('div', { class: 'igb' }), css = () => `linear-gradient(90deg, ${[...get().st].sort((a, b) => a[0] - b[0]).map(s => Ink.rgba(s[1], s[2] ?? 1) + ' ' + s[0] * 100 + '%').join(', ')})`, fill = h('i', { style: { background: css() } }), stAt = (i, q) => { const st = get().st.map((s, j) => j === i ? q(s) : s); set({ ...get(), st }); fill.style.background = css(); };
+    bar.append(fill, ...p.st.map((s, i) => { const b = h('button', { class: i === k ? 'on' : '', style: { left: s[0] * 100 + '%', background: s[1] }, 'aria-label': 'Colour ' + (i + 1) + ' of the gradient', onpointerdown: e => { e.preventDefault(); e.stopPropagation(); paintEd.k = k = i; const R = bar.getBoundingClientRect(), mv = ev => { const v = clamp((ev.clientX - R.left) / R.width, 0, 1); b.style.left = v * 100 + '%'; stAt(i, s => [Math.round(v * 100) / 100, s[1], s[2]]); }, up = () => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up); done(); redraw(); }; document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up); } }); return b; }));
+    bar.onpointerdown = e => { const R = bar.getBoundingClientRect(), v = clamp((e.clientX - R.left) / R.width, 0, 1); if (p.st.length >= 6) return; const near = [...p.st].sort((a, b) => Math.abs(a[0] - v) - Math.abs(b[0] - v))[0]; paintEd.k = p.st.length; put({ st: [...p.st, [Math.round(v * 100) / 100, near[1], near[2] ?? 1]] }, true); };
+    out.push(bar, sw(p.st[k][1], c => stAt(k, s => [s[0], c, s[2]])), uiRange('This colour, see-through', 0, 1, 0.05, 1 - (p.st[k][2] ?? 1), pct, v => stAt(k, s => [s[0], s[1], Math.round((1 - v) * 100) / 100])), h('div', { class: 'row' }, h('div', { class: 'grow' }, seg([['', 'Straight'], ['1', 'Round']], p.r ? '1' : '', r => put({ r: r ? 1 : undefined }, true))), p.st.length > 2 ? h('button', { class: 'small', onclick: () => { paintEd.k = 0; put({ st: p.st.filter((s, j) => j !== k) }, true); } }, icon('x', { cls: 'sm' }), 'This colour') : null), p.r ? null : uiRange('Angle', -180, 180, 5, p.ang ?? 90, deg, ang => put({ ang })), h('div', { class: 'hint' }, 'Tap the bar to add a colour, drag one to move it.'));
+  } else if (p.t === 'p') out.push(seg([['dot', 'Dots'], ['line', 'Lines'], ['check', 'Squares']], p.pat || 'dot', pat => put({ pat }, true)), h('div', { class: 'row wrap' }, uiColor('Under', p.c || '#ffffff', c => put({ c })), uiColor('Pattern', p.c2 || '#f3a6bd', c2 => put({ c2 }))), uiRange('Size', 4, 120, 1, p.sz || 24, px, sz => put({ sz })));
+  else if (p.t === 'f') out.push(sw(p.c || '#ffffff', c => put({ c })), uiRange('Blur', 2, 80, 1, p.bl || 18, px, bl => put({ bl })));
+  else if (p.t !== 'n') out.push(sw(p.c || '#ffffff', c => put({ c })));
+  if (p.t !== 'n') out.push(uiRange(p.t === 'f' ? 'Colour over it' : p.t === 'g' ? 'All of it, see-through' : 'See-through', 0, 1, 0.01, p.t === 'f' ? p.a ?? 0.45 : 1 - (p.a ?? 1), pct, v => put({ a: p.t === 'f' ? v : Math.round((1 - v) * 100) / 100 })));
+  return present(out);
+}
+function lookSheet(l, tab) {
+  const body = h('div', { class: 'stack inks' }), none = () => l.t.b === 'none', set = (p, n = 'Look') => { if (none()) { Paint.live(l, { t: { ...l.t, ...p } }, n); rememberText(l); } else inkSet(l)(p, n); }, now = (p, n) => { set(p, n); Paint.flush(); draw(); }; let m, li = 0; tab = none() ? 'text' : tab || 'fill';
+  const looks = () => [...Ink.LOOKS.map(([n, o]) => ({ n, o })), ...(SETTINGS.inkLooks || []).map(x => ({ n: x.name, o: x.look, mine: x }))];
+  const draw = () => {
+    const t = none() ? l.t : Ink.from(l.t), big = Math.max(24, Math.round(t.size * 0.8)); let A = [];
+    if (!none()) A.push(h('div', { class: 'ik il' }, looks().map(({ n, o, mine }) => h('div', { class: 'ikw' }, h('button', { onclick: () => now(Ink.look(Ink.from(l.t), o), 'Look: ' + n), 'data-l': n }, inkThumb({ ...Ink.look({ ...t, size: 46 }, o), g: { k: 'soft', seed: 6, un: 0.3 }, s: 'A', auto: false, bw: 92, bh: 116, tail: null, join: undefined }, 62, 74, o.pf.c === '#ffffff' ? '#8fa9c8' : '#a9bdd4'), h('span', null, trunc(n, 11))), mine ? h('button', { class: 'ghost icon x', 'aria-label': 'Delete the look ' + n, onclick: () => { SETTINGS.inkLooks = SETTINGS.inkLooks.filter(y => y !== mine); saveSettings(); draw(); } }, icon('x', { cls: 'sm' })) : null))), seg([['fill', 'Fill'], ['line', 'Line'], ['text', 'Letters']], tab, v => { tab = v; draw(); }));
+    if (tab === 'fill') A.push(...paintEd(() => Ink.from(l.t).pf || INK_W, pf => set({ pf }, 'Fill'), [['n', 'None'], ['c', 'Colour'], ['g', 'Gradient'], ['p', 'Pattern'], ['f', 'Frosted']], draw), uiRange('Soft edge', 0, big, 1, Math.round(t.soft ?? (t.g.k === 'glow' ? t.size * 0.3 : 0)), px, soft => set({ soft }, 'Soft edge')));
+    else if (tab === 'line') {
+      const P = t.pl || [], i = li = clamp(li, 0, Math.max(0, P.length - 1)), q = P[i], sl = (p, n = 'Line') => set({ pl: Ink.from(l.t).pl.map((z, j) => j === i ? { ...z, ...p } : z) }, n), add = () => { li = P.length; now({ pl: [...P, { w: Ink.lw(t), c: P.length % 2 ? '#ffffff' : '#111111', a: 1, ...(P.length ? {} : { st: 'ink', lv: 0.5 }), on: P.length ? P[0].on : undefined }] }, 'Another line'); };
+      A.push(h('div', { class: 'row il2' }, P.map((z, j) => h('button', { class: 'small' + (j === i ? ' on' : ''), onclick: () => { li = j; draw(); } }, h('i', { style: { background: z.g ? 'conic-gradient(#4dd0ff, #a77bff, #ff6fa8, #4dd0ff)' : z.c } }), 'Line ' + (j + 1))), P.length < 4 ? h('button', { class: 'small', onclick: add }, icon('plus', { cls: 'sm' }), P.length ? 'Around it' : 'Add a line') : null));
+      if (INK_BARE[t.g.k] && P.length) A.push(uiSwitch(!!P[0].on, 'Show lines on this shape', on => now({ pl: P.map(z => ({ ...z, on: on || undefined })) }, 'Line')));
+      if (q) A.push(i || t.g.k === 'burst' ? null : h('div', { class: 'row wrap ist' }, INK_ST.map(([k, n]) => h('button', { class: 'small' + ((q.st || 'ink') === k ? ' on' : ''), onclick: () => { sl({ st: k }); Paint.flush(); draw(); } }, n))), uiRange('Width', 0.5, big, 0.5, q.w, px, w => sl({ w })), !i && ['ink', 'rough', 'twice'].includes(q.st || 'ink') && t.g.k !== 'burst' ? uiRange('Thick and thin', 0, 1, 0.05, q.lv ?? 0.5, pct, lv => sl({ lv })) : null,
+        ...paintEd(() => { const z = Ink.from(l.t).pl[i]; return z.g ? { ...z.g, t: 'g', a: z.a } : { t: 'c', c: z.c, a: z.a }; }, p => sl(p.t === 'g' ? { g: { ...p, a: undefined }, a: p.a } : { g: undefined, c: p.c || q.c, a: p.a }), [['c', 'Colour'], ['g', 'Gradient']], draw), uiRange('Soft', 0, big, 1, q.soft || 0, px, soft => sl({ soft })), h('button', { class: 'small ghost', onclick: () => now({ pl: P.filter((z, j) => j !== i) }, 'Remove the line') }, icon('trash', { cls: 'sm' }), 'Remove this line'));
+      else A.push(h('div', { class: 'hint' }, 'No line: only the fill.'));
+    } else {
+      const e = t.edge === undefined ? (t.b === 'ink' && Ink.seeThrough(t.pf) && Ink.lum(t.color) < 0.45 ? { w: 0.13, c: '#ffffff' } : null) : t.edge;
+      A.push(...paintEd(() => l.t.tg ? { ...l.t.tg, t: 'g' } : { t: 'c', c: l.t.color, a: undefined }, p => set(p.t === 'g' ? { tg: p } : { tg: undefined, color: p.c || l.t.color }, 'Letters'), [['c', 'Colour'], ['g', 'Gradient']], draw).filter(x => !/see-through/i.test(x.textContent) || l.t.tg), uiSwitch(!!e, 'Edge around the letters', on => now({ edge: on ? { w: 0.13, c: Ink.lum(l.t.color) < 0.45 ? '#ffffff' : '#111111' } : null }, 'Letters')),
+        e ? h('div', { class: 'row' }, h('div', { class: 'grow' }, uiRange('Edge', 0.03, 0.4, 0.01, e.w, pct, w => set({ edge: { ...e, ...(l.t.edge || {}), w } }, 'Letters'))), uiColor('', e.c, c => set({ edge: { ...e, ...(l.t.edge || {}), c } }, 'Letters'))) : null);
+    }
+    if (!none()) A.push(h('button', { class: 'small', onclick: async () => { const n = await Modal.prompt({ title: 'Save this look', label: 'Name', placeholder: 'e.g. Mira talking' }); if (!n?.trim()) return; const t = Ink.from(l.t), look = JSON.parse(JSON.stringify({ pf: t.pf, pl: (t.pl || []).map(q => ({ ...q, w: q.w / t.size })), color: t.color, tg: t.tg, edge: t.edge, soft: t.soft ? t.soft / t.size : undefined, it: t.it })); SETTINGS.inkLooks = [...(SETTINGS.inkLooks || []).filter(x => x.name !== n.trim()), { name: n.trim(), look }]; saveSettings(); draw(); toast('Look saved', 'ok'); } }, icon('star', { cls: 'sm' }), 'Save this look'));
+    const y = body.parentElement?.scrollTop; body.replaceChildren(...present(A)); if (y) body.parentElement.scrollTop = y;
+  };
+  draw(); m = Modal.open({ title: none() ? 'Letters' : 'Look', body, onClose: () => Paint.flush() }); m.el.parentElement.classList.add('see');
+}
 function layerMore(l) {
   const body = h('div', { class: 'stack' }); let m; const close = fn => () => { m.close(); fn(); }, setX = (patch, n) => Paint.live(l, { x: { ...l.x, ...patch } }, n), b = (ic, t, fn, cls = '') => h('button', { class: 'small ' + cls, onclick: fn }, icon(ic, { cls: 'sm' }), t);
   const draw = () => {
@@ -3879,8 +4165,8 @@ function layerMore(l) {
     body.replaceChildren(...present([
       l.k === 'pic' ? uiRange('Size', 2, 400, 1, Math.round(l.x.s * 100), v => v + '%', v => setX({ s: v / 100 }, 'Resize')) : null, l.k === 'pic' && l.x.s > 1.5 ? h('div', { class: 'hint warn' }, 'Shown much larger than it is: it will look soft. Upscaling it first helps.') : null,
       l.x ? uiRange('Turn', -180, 180, 1, Math.round(l.x.r), deg, v => setX({ r: v }, 'Turn')) : null, uiRange('Opacity', 0, 1, 0.05, l.op, pct, v => Paint.live(l, { op: v }, 'Layer opacity')),
-      T && T.b !== 'none' ? h('div', { class: 'row wrap' }, uiColor('Bubble', T.fill, fill => setT({ fill })), uiColor('Line', T.line, line => setT({ line }))) : null, T && T.b !== 'none' ? uiRange('Line', 0, Math.max(12, Math.round(T.size / 2)), 1, T.lw || 0, px, lw => setT({ lw })) : null, T ? uiRange('Line spacing', 0.8, 2, 0.05, T.lh || 1.1, v => v.toFixed(2), lh => setT({ lh })) : null,
-      T && T.b !== 'none' ? h('div', { class: 'row wrap' }, uiSwitch(!!T.tail, 'Tail', on => { setT({ tail: on ? { x: T.size * 1.2, y: Live.size(l).h / 2 + T.size * 1.6 } : null }); Paint.flush(); draw(); }), uiSwitch(T.auto !== false, 'Fits its text', on => { const L = Txt.lay(l.t); setT({ auto: on, bw: L.bw, bh: L.bh }); Paint.flush(); draw(); })) : null,
+      T && T.b !== 'none' && T.b !== 'ink' ? h('div', { class: 'row wrap' }, uiColor('Bubble', T.fill, fill => setT({ fill })), uiColor('Line', T.line, line => setT({ line }))) : null, T && T.b !== 'none' && T.b !== 'ink' ? uiRange('Line', 0, Math.max(12, Math.round(T.size / 2)), 1, T.lw || 0, px, lw => setT({ lw })) : null, T ? uiRange('Line spacing', 0.8, 2, 0.05, T.lh || 1.1, v => v.toFixed(2), lh => setT({ lh })) : null,
+      T && T.b !== 'none' && T.b !== 'ink' ? h('div', { class: 'row wrap' }, uiSwitch(!!T.tail, 'Tail', on => { setT({ tail: on ? { x: T.size * 1.2, y: Live.size(l).h / 2 + T.size * 1.6 } : null }); Paint.flush(); draw(); }), uiSwitch(T.auto !== false, 'Fits its text', on => { const L = Txt.lay(l.t); setT({ auto: on, bw: L.bw, bh: L.bh }); Paint.flush(); draw(); })) : null,
       T ? h('div', { class: 'row wrap' }, uiSwitch(T.it, 'Italic', on => { setT({ it: on }); Paint.flush(); draw(); }), seg([['left', 'Left'], ['center', 'Centre'], ['right', 'Right']], T.al || 'center', al => { setT({ al }); Paint.flush(); })) : null,
       h('div', { class: 'row wrap' }, present([l.k === 'pic' ? b('flip', 'Flip', () => { setX({ flip: !l.x.flip }, 'Flip'); Paint.flush(); }) : null, l.k === 'pic' ? b('image', 'Real size', () => { setX({ s: 1 }, 'Resize'); Paint.flush(); draw(); }) : null,
         l.k === 'pic' && base ? b('comic', 'Fill ' + trunc(layerName(base), 14), () => { const B = Live.box(base); setX({ cx: B.x + B.w / 2, cy: B.y + B.h / 2, r: 0, s: Math.max(B.w / l.c.width, B.h / l.c.height) }, 'Fill the panel'); Paint.flush(); draw(); }) : null,
@@ -3890,7 +4176,7 @@ function layerMore(l) {
   };
   draw(); m = Modal.open({ title: layerName(l), body, onClose: () => Paint.flush() }); m.el.parentElement.classList.add('see');
 }
-function rememberText(l) { const t = l.t, d = Paint.doc, k = t.b === 'none' ? 'sfx' : 'talk', base = Math.round(Math.min(d.w, d.h * 0.67) / (k === 'sfx' ? 11 : 30)), o = {}; for (const x of ['font', 'fs', 'bold', 'it', 'caps', 'al', 'color', 'lh', 'b', 'fill', 'line']) if (t[x] !== undefined) o[x] = t[x]; o.rel = Math.round(t.size / base * 100) / 100; Paint.opt()['txt_' + k] = o; saveSettings(); }
+function rememberText(l) { const t = l.t, d = Paint.doc, k = t.b === 'none' ? 'sfx' : 'talk', base = Math.round(Math.min(d.w, d.h * 0.67) / (k === 'sfx' ? 11 : 30)), o = {}; for (const x of ['font', 'fs', 'bold', 'it', 'caps', 'al', 'color', 'lh', 'b', 'tg', 'edge', ...(t.b === 'ink' ? ['pf', 'ts', 'wr'] : [])]) if (t[x] !== undefined) o[x] = t[x]; if (t.b === 'ink') { o.g = { ...t.g, o: undefined, seed: undefined }; o.pl = (t.pl || []).map(q => ({ ...q, w: q.w / t.size, soft: q.soft ? q.soft / t.size : undefined })); if (t.soft) o.soft = t.soft / t.size; } else if (t.b !== 'none') for (const x of ['g', 'pf', 'pl', 'ts', 'wr', 'soft']) if (Paint.opt()['txt_' + k]?.[x] !== undefined) o[x] = Paint.opt()['txt_' + k][x]; o.rel = Math.round(t.size / base * 100) / 100; Paint.opt()['txt_' + k] = o; saveSettings(); }
 function fontSheet(l) {
   const q = h('input', { type: 'text', placeholder: 'Search, or paste a link…', 'aria-label': 'Font name or link', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search' }), list = h('div', { class: 'fl' }), tabs = h('div', { class: 'seg' }); let cat = 'All', m, tk = 0, adding = '';
   const say = () => trunc(l.t.s.replace(/\s+/g, ' ').trim() || 'One more coffee…', 30), show = l.t.caps ? () => say().toUpperCase() : say;
@@ -3946,7 +4232,8 @@ function savePages(A) {
     !many && all.length > 1 ? h('button', { class: 'ghost', onclick: () => { m.close(); savePages(all); } }, 'All ' + all.length + ' pages…') : null) });
 }
 function objBar() {
-  const el = h('div', { class: 'pt-obj' }); let key = '', all = false, trying = null, ta = null;
+  const el = h('div', { class: 'pt-obj' }); let key = '', all = false, trying = null, ta = null, held = false, late = false;
+  el.addEventListener('pointerdown', () => { held = true; const up = () => { document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', up, true); setTimeout(() => { held = false; if (late) { late = false; draw(); } }, 30); }; document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', up, true); }, true);
   const stopTry = l => { if (l && l._try) { delete l._try; Paint.draw(); } trying = null; };
   const B = (ic, t, fn, cls = '', dis) => h('button', { class: cls, disabled: dis, onclick: fn }, icon(ic), h('span', null, t));
   const head = (l, more) => h('div', { class: 'l' }, h('b', null, trunc(layerName(l), 30)), h('span', null, more || layerInfo(l).replace(/^\w+ · /, '').replace('· at', '· shown at')));
@@ -3959,16 +4246,15 @@ function objBar() {
   const textBar = l => {
     const T = () => l.t, set = (patch, n = 'Text') => { Paint.live(l, { t: { ...l.t, ...patch } }, n); rememberText(l); }, now = patch => { set(patch); Paint.flush(); }, tg = (on, label, title, fn, st) => h('button', { class: 'tb' + (on ? ' on' : ''), 'aria-label': title, title, 'aria-pressed': String(!!on), style: st, onclick: fn }, label);
     ta = h('textarea', { rows: 2, placeholder: 'Type the text…', 'aria-label': 'Text', value: T().s, oninput: () => { Paint.live(l, { t: { ...l.t, s: ta.value } }, 'Text'); }, onblur: () => Paint.flush(), onkeydown: e => { if (e.key === 'Escape') { e.stopPropagation(); ta.blur(); } } });
-    const t = T(), size = h('b', null, String(t.size)), step = k => { const v = clamp(Math.round(l.t.size * k) + (k > 1 ? 1 : -1), 6, 2000); size.textContent = v; set({ size: v, ...(l.t.auto === false ? { bw: l.t.bw * v / l.t.size, bh: l.t.bh * v / l.t.size } : {}), ...(l.t.lw ? { lw: Math.max(1, Math.round(l.t.lw * v / l.t.size)) } : {}) }, 'Text size'); };
-    const SH = { oval: 'M4 14a18 11 0 1 0 36 0a18 11 0 1 0-36 0z', box: 'M5 5h34v18H5z', cloud: 'M12 24c-10 0-10-9-4-11 0-8 10-9 13-5 5-5 15-1 13 6 7 3 4 10-4 10z', shout: 'M22 2l4 7 9-5-3 8 9 2-9 4 4 8-10-4-5 6-4-6-10 4 4-8-8-4 9-2-4-8 10 5z', none: 'M12 7h20M22 7v15' };
+    const t = T(), size = h('b', null, String(t.size)), step = k => { const v = clamp(Math.round(l.t.size * k) + (k > 1 ? 1 : -1), 6, 2000); size.textContent = v; set({ size: v, ...(l.t.auto === false ? { bw: l.t.bw * v / l.t.size, bh: l.t.bh * v / l.t.size } : {}), ...(l.t.lw ? { lw: Math.max(1, Math.round(l.t.lw * v / l.t.size)) } : {}), ...(l.t.pl ? { pl: l.t.pl.map(q => ({ ...q, w: Math.max(0.5, Math.round(q.w * v / l.t.size * 4) / 4) })) } : {}) }, 'Text size'); };
     return [ta, h('div', { class: 'tr' }, h('button', { class: 'fo', onclick: () => fontSheet(l), style: { fontFamily: `"${Fonts.fam(t.font)}", var(--font)` } }, h('span', null, t.font), icon('down', { cls: 'sm' })), h('span', { class: 'ts' }, h('button', { 'aria-label': 'Smaller text', onclick: () => step(1 / 1.08) }, '−'), size, h('button', { 'aria-label': 'Bigger text', onclick: () => step(1.08) }, '+')),
       tg(t.bold, 'B', 'Bold', () => now({ bold: !T().bold }), { fontWeight: 800 }), tg(t.caps, 'AA', 'All capitals', () => now({ caps: !T().caps })), uiColor('', t.color, color => set({ color }, 'Text colour'))),
-    h('div', { class: 'tr bs' }, Txt.BUB.map(([k, n]) => { const b = h('button', { class: t.b === k ? 'on' : '', 'aria-label': n, title: n, onclick: () => { now({ b: k, auto: true, tail: k === 'none' ? null : T().tail || { x: T().size * 1.2, y: T().size * 3.4 } }); } }); b.innerHTML = `<svg viewBox="0 0 44 28" width="36" height="23"><path d="${SH[k]}" fill="${k === 'none' ? 'none' : '#fff'}" stroke="${k === 'none' ? '#cfcfd4' : '#111'}" stroke-width="2.5"/></svg>`; return b; }), h('button', { onclick: () => fxSheet(l), class: fxAny(l) ? 'on' : '', 'aria-label': 'Effects', title: 'Effects' }, icon('fx')), h('button', { onclick: () => layerMore(l), 'aria-label': 'More', title: 'More' }, icon('dots')))];
+    h('div', { class: 'r' }, t.b === 'none' ? B('bubble', 'Bubble', () => { now({ ...Ink.from({ ...l.t, b: 'oval', fill: '#ffffff', lw: undefined, tail: null }, 'soft'), wr: 'tall', auto: true }); draw(true); bubbleSheet(l); }) : B('bubble', 'Shape', () => bubbleSheet(l)), t.b === 'none' ? null : B('bubbles', t.join ? 'Merged' : 'Merge', () => { joinBubble(l); draw(true); }, t.join ? 'on' : ''), t.b === 'none' ? null : B('inpanel', 'In panel', () => { bubbleInPanel(l); draw(true); }, l.clip ? 'on' : ''), B('look', t.b === 'none' ? 'Letters' : 'Look', () => lookSheet(l)), B('fx', 'Effects', () => fxSheet(l), fxAny(l) ? 'on' : ''), B('dots', 'More', () => layerMore(l)))];
   };
   const draw = force => {
-    const d = Paint.doc; if (!d) return; const t = Paint.tool, a = Obj.on() && !(['bubble', 'text'].includes(t) && Obj.act()?.k !== 'text') ? Obj.act() : null, mode = Obj.pmode(); if (trying && (!a || !a._try)) trying = null; for (const l of d.layers) if (l._try && l !== a) { delete l._try; Paint.draw(); } if (!a || (a.k !== 'pic' && a.k !== 'panel')) all = false;
+    if (held && !force) { late = true; return; } const d = Paint.doc; if (!d) return; const t = Paint.tool, a = Obj.on() && !(['bubble', 'text'].includes(t) && Obj.act()?.k !== 'text') ? Obj.act() : null, mode = Obj.pmode(); if (trying && (!a || !a._try)) trying = null; for (const l of d.layers) if (l._try && l !== a) { delete l._try; Paint.draw(); } if (!a || (a.k !== 'pic' && a.k !== 'panel')) all = false;
     const P = a && (a.k === 'pic' || a.k === 'panel') && !(t === 'panel' && mode !== 'edit') ? (all ? madeFor(a).slice(0, 60) : newFor(a)) : [], T = a?.k === 'text' ? a.t : null;
-    const k = [d.key, a?.id, a && layerName(a), t, t === 'panel' ? mode : '', a?.clip, fxAny(a || {}), a?.k === 'pic' ? Math.round(a.x.s * 100) + '|' + a.pic : '', P.map(p => p.id).join(), all, trying?.id, T ? [T.font, T.size, T.bold, T.it, T.caps, T.b, T.color, Fonts.ver].join() : '', d.home?.layer, a?.k === 'panel' && Live.kids(d.layers, a).length].join('§');
+    const k = [d.key, a?.id, a && layerName(a), t, t === 'panel' ? mode : '', a?.clip, fxAny(a || {}), a?.k === 'pic' ? Math.round(a.x.s * 100) + '|' + a.pic : '', P.map(p => p.id).join(), all, trying?.id, T ? [T.font, T.size, T.bold, T.it, T.caps, T.b, T.color, T.join, Fonts.ver].join() : '', d.home?.layer, a?.k === 'panel' && Live.kids(d.layers, a).length].join('§');
     if (!force && k === key) { if (ta && T && document.activeElement !== ta && ta.value !== T.s) ta.value = T.s; return; } if (T && ta && document.activeElement === ta && key.startsWith([d.key, a.id].join('§'))) { const s = el.querySelector('.ts b'); if (s) s.textContent = T.size; key = k; return; } key = k; ta = null;
     const out = [];
     if (d.home && !Paint.adj) out.push(h('div', { class: 'home' }, h('span', null, 'From ', h('b', null, (d.home.page || 'Page') + ' › ' + (d.home.name || 'Picture'))), h('button', { class: 'small', onclick: () => homeBack() }, icon('swap', { cls: 'sm' }), 'Put back')));
