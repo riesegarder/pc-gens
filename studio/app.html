@@ -419,7 +419,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v2.10.0: font combos, see what each font turns &lt;3 and friends into">
+<meta name="publish-note" content="v2.10.1: much faster sync, changes arrive within seconds">
 </head>
 <body>
 <div id="app"></div>
@@ -427,7 +427,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '2.10.0';
+const APP_VERSION = '2.10.1';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -483,7 +483,7 @@ const DB = {
   all(s) { return this._p(this.store(s).getAll()); },
   put(s, v) { this.told(s, v?.k); return this._p(this.store(s, 'readwrite').put(v)); },
   del(s, k) { this.told(s, k); return this._p(this.store(s, 'readwrite').delete(k)); },
-  told(s, k) { if (typeof Sync !== 'undefined' && (s === 'kv' ? /^(pd:|settings$|pages$|fonts$)/.test(k) : SYNC_STORES.includes(s))) Sync.poke(/^pd:/.test(k) ? 10000 : 4000); },
+  told(s, k) { if (typeof Sync !== 'undefined' && (s === 'kv' ? /^(pd:|settings$|pages$|fonts$)/.test(k) : SYNC_STORES.includes(s))) Sync.poke(/^pd:/.test(k) ? 5000 : 2500); },
   delMany(s, keys) { return new Promise((res, rej) => { const tx = this.db.transaction(s, 'readwrite'); const st = tx.objectStore(s); keys.forEach(k => st.delete(k)); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); },
 };
 const Data = {
@@ -6292,7 +6292,7 @@ const Sync = {
   on() { return !!this.st?.refresh; },
   emit() { for (const f of [...this.listeners]) { try { f(); } catch (e) { console.warn(e); } } App._topKey = null; App.top(); },
   async init() {
-    this.st = (await DB.get('kv', 'sync').catch(() => null))?.v || null; if (!this.on()) return; this.state = 'ok'; this.emit(); this.poke(1500);
+    this.st = (await DB.get('kv', 'sync').catch(() => null))?.v || null; if (!this.on()) return; this.state = 'ok'; this.emit(); this.poke(1500); this.watch();
   },
   keep() { return DB.put('kv', { k: 'sync', v: this.st }); },
   dev: () => matchMedia('(pointer: coarse)').matches ? 'phone' : 'PC',
@@ -6307,7 +6307,9 @@ const Sync = {
     if (!r.ok) { const e = new Error(d.error_description || d.error || 'Dropbox answered ' + r.status); e.auth = r.status === 400 || r.status === 401; throw e; } return d;
   },
   async access() {
-    if (this.st.access && Date.now() < this.st.exp - 120e3) return this.st.access;
+    if (this.st.access && Date.now() < this.st.exp - 120e3) return this.st.access; return this._tk = this._tk || this._access().finally(() => { this._tk = null; });
+  },
+  async _access() {
     try { const d = await this.token({ grant_type: 'refresh_token', refresh_token: this.st.refresh, client_id: this.st.key }); this.st.access = d.access_token; this.st.exp = Date.now() + d.expires_in * 1000; await this.keep(); return this.st.access; }
     catch (e) { if (e.auth) throw Object.assign(new Error('Dropbox no longer lets Studio in: connect it again'), { gone: true }); throw e; }
   },
@@ -6322,10 +6324,36 @@ const Sync = {
       const e = new Error(/insufficient_space/.test(t) ? 'Your Dropbox is full' : 'Dropbox: ' + (d?.error_summary || t || r.status).slice(0, 120)); e.sum = d?.error_summary || ''; throw e;
     }
   },
+  async watch() {
+    if (this._w || !this.on() || document.visibilityState !== 'visible') return; const ac = this._w = new AbortController(), latest = async () => (await this.call('files/list_folder/get_latest_cursor', { path: '', recursive: false })).cursor; let wait = 0;
+    try {
+      let cur = await latest(); while (this.on() && !ac.signal.aborted) {
+        const r = await fetch('https://notify.dropboxapi.com/2/files/list_folder/longpoll', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cursor: cur, timeout: 90 }), signal: ac.signal }); if (!r.ok) throw new Error('longpoll ' + r.status); const d = await r.json(); this.live = Date.now(); if (d.backoff) await new Promise(z => setTimeout(z, d.backoff * 1000)); if (!d.changes) continue;
+        cur = await latest(); if (this.busy) await this.busy; const m = await this.call('files/get_metadata', { path: '/data.json' }).catch(() => null); if (m && m.rev !== this.st?.rev) this.run();
+      }
+    } catch (e) { if (e.name !== 'AbortError') { console.warn('sync watch', e.message); wait = 30000; } } finally { if (this._w === ac) this._w = null; } if (wait) setTimeout(() => this.watch(), wait);
+  },
+  unwatch() { this._w?.abort(); this._w = null; this.live = 0; },
   async hash(data) { const b = data instanceof Blob ? await data.arrayBuffer() : typeof data === 'string' ? new TextEncoder().encode(data) : data; return [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join(''); },
   _h: new WeakMap(), async blobHash(b) { let v = this._h.get(b); if (!v) { v = await this.hash(b); this._h.set(b, v); } return v; },
-  async up(data, h) { if (this.have.has(h)) return h; await this.call('files/upload', { path: '/b/' + h, mode: 'overwrite', mute: true }, { body: data }); this.have.add(h); this.sent++; this.say(`Sending… ${this.sent}`); return h; },
-  async down(h) { const b = await this.call('files/download', { path: '/b/' + h }, { raw: true }); if (await this.hash(b) !== h) throw new Error('A file came damaged from Dropbox'); this.have.add(h); this.got++; this.say(`Getting… ${this.got}`); return b; },
+  _q: [], _on: 0, slot(fn) { return new Promise((res, rej) => { this._q.push(() => fn().then(res, rej)); this._go(); }); }, _go() { while (this._on < 6 && this._q.length) { this._on++; this._q.shift()().finally(() => { this._on--; this._go(); }); } },
+  async up(data, h) { if (!this.have.has(h)) this.out.set(h, data); return h; },
+  async commit() {
+    const A = [...this.out].map(([h, d]) => ({ h, d, n: d.size ?? d.byteLength ?? new TextEncoder().encode(d).length })); this.out.clear(); this.todo = A.length; const done = a => { this.have.add(a.h); this.sent++; this.bytes += a.n; this.tell('Sending'); };
+    const one = async a => { await this.call('files/upload', { path: '/b/' + a.h, mode: 'overwrite', mute: true }, { body: a.d }); done(a); };
+    while (A.length) {
+      let n = 0, k = 0; while (k < A.length && k < 40 && (n += A[k].n) < 4e7) k++; const P = A.splice(0, Math.max(1, k)); if (P.length < 3) { for (const a of P) await one(a); continue; }
+      let E = []; try {
+        await Promise.all(P.map(a => this.slot(async () => { a.s = (await this.call('files/upload_session/start', { close: true }, { body: a.d })).session_id; this.half = (this.half || 0) + 1; this.tell('Sending', this.half); }))); E = (await this.call('files/upload_session/finish_batch_v2', { entries: P.map(a => ({ cursor: { session_id: a.s, offset: a.n }, commit: { path: '/b/' + a.h, mode: 'overwrite', mute: true } })) })).entries || [];
+      } catch (e) { if (e.net || e.gone || /full|permission/.test(e.message)) throw e; console.warn('sync batch', e); }
+      for (let i = 0; i < P.length; i++) if (E[i]?.name === P[i].h) done(P[i]); else await one(P[i]); await this.keepHave();
+    }
+  },
+  tell(w, n = w === 'Sending' ? this.sent : this.got) { this.say(`${w}… ${n}${this.todo > 1 ? ' of ' + Math.max(this.todo, n) : ''}`); },
+  down(h) {
+    let p = this._dl.get(h); if (p) return p; this._dl.set(h, p = this.slot(async () => { const b = await this.call('files/download', { path: '/b/' + h }, { raw: true }); if (await this.hash(b) !== h) throw new Error('A file came damaged from Dropbox'); this.have.add(h); this.got++; this.bytes += b.size; this.tell('Getting'); return b; })); p.catch(() => {}); return p;
+  },
+  need(key, c) { const [s, id] = [key.slice(0, key.indexOf('|')), key.slice(key.indexOf('|') + 1)]; if (c.d) return []; return s === 'doc' ? [c.f, ...(this.st.docs[id] ? [] : c.refs || [])] : SYNC_STORES.includes(s) && !Data[s].has(id) ? Object.values(c.b || {}) : s === 'font' ? (c.faces || []).map(f => f.h) : []; },
   async typed(b) { const a = new Uint8Array(await b.slice(0, 12).arrayBuffer()); return b.slice(0, undefined, a[0] === 0x89 ? 'image/png' : a[0] === 0xff ? 'image/jpeg' : a[8] === 0x57 ? 'image/webp' : 'image/png'); },
   say(t) { this.note = t; for (const f of [...this.listeners]) { try { f(); } catch (e) { } } },
   async local() {
@@ -6336,7 +6364,7 @@ const Sync = {
       L.set(key, { u, h, pack: async () => ({ r: v, h, ...(k === 'form' && v.src ? { b: await this.packBlobs([v.src.blobId, v.src.maskId].filter(Boolean)) } : {}) }) });
     }
     await Fonts.init(); for (const f of Fonts.list) L.set('font|' + f.name, { u: f.at || 1, pack: async () => { const e = { r: { ...f } }; if (!/^https?:/.test(f.src || '')) { const v = (await DB.get('kv', 'font:' + f.name))?.v || []; e.faces = []; for (const x of v) if (x.data) { const h = await this.hash(x.data); await this.up(x.data, h); e.faces.push({ w: x.w, st: x.st, range: x.range, h }); } } return e; } });
-    await Paint.index(); const pages = new Map(Pages.list.map(p => [p.key, p])), ord = new Map(), keys = new Set([...pages.keys(), ...Paint.tabs.map(t => t.key)]); for (const p of Pages.list) { const o = ord.get(p.project) || 0; ord.set(p.project, o + 1); p._o = o; }
+    await Paint.index(); const pages = new Map(Pages.list.map(p => [p.key, p])), ord = new Map(), keys = new Set([...pages.keys(), ...Paint.tabs.map(t => t.key)]); for (const p of Pages.list) { const o = ord.get(p.project) || 0, m = st.part && st.docs[p.key]?.meta; ord.set(p.project, o + 1); p._o = m ? JSON.parse(m)[2] ?? o : o; }
     for (const key of keys) {
       const rec = (await DB.get('kv', 'pd:' + key))?.v; if (!rec?.layers?.length) continue; const pg = pages.get(key), d = st.docs[key], meta = JSON.stringify([rec.name, pg?.project || null, pg?._o ?? null]); let u = d?.u, h = d?.h;
       if (!d || d.at !== rec.at || d.meta !== meta) { const J = await this.packDoc(rec, false); h = await this.hash(JSON.stringify([J.v, meta])); if (h !== d?.h) u = Math.max(rec.at || 0, (d?.u || 0) + 1, d && d.at === rec.at ? Date.now() : 0); st.docs[key] = { at: rec.at, meta, h, u }; }
@@ -6353,7 +6381,7 @@ const Sync = {
     v.layers = []; for (const l of rec.layers) { const { blob, seen, ...x } = l; v.layers.push(blob ? { ...x, blob: await one(blob) } : x); } if (rec.mask?.blob) v.mask = { ...rec.mask, blob: await one(rec.mask.blob) }; return { v, refs };
   },
   async apply(key, c) {
-    const i = key.indexOf('|'), s = key.slice(0, i), id = key.slice(i + 1), blobs = async b => { for (const [bid, h] of Object.entries(b || {})) if (!await Blobs.get(bid)) { const x = await this.down(h), y = await this.typed(x), t = await makeThumb(y).catch(() => null); await Blobs.put(bid, y, t?.thumb); } };
+    const i = key.indexOf('|'), s = key.slice(0, i), id = key.slice(i + 1), blobs = async b => { await Promise.all(Object.entries(b || {}).map(async ([bid, h]) => { if (await Blobs.get(bid)) return; const x = await this.down(h), y = await this.typed(x), t = await makeThumb(y).catch(() => null); await Blobs.put(bid, y, t?.thumb); })); };
     if (SYNC_STORES.includes(s)) {
       if (c.d) { Data[s].delete(id); await DB.del(s, id); return; } await blobs(c.b); const old = Data[s].get(id), r = { ...c.r, updated: c.u }; if (old) { for (const k of Object.keys(old)) delete old[k]; Object.assign(old, r); } else Data[s].set(id, r); await DB.put(s, old || r); return;
     }
@@ -6363,8 +6391,8 @@ const Sync = {
     if (s === 'font') { if (c.d) { await Fonts.drop(id); return; } if (c.faces) { const v = []; for (const f of c.faces) v.push({ w: f.w, st: f.st, range: f.range, data: await (await this.down(f.h)).arrayBuffer() }); await DB.put('kv', { k: 'font:' + id, v }); } Fonts.list = [{ ...c.r, at: c.u }, ...Fonts.list.filter(f => f.name !== id)]; await Fonts.saveList(); return; }
     if (s === 'doc') {
       if (c.d) { if (Pages.get(id)) await Pages.remove(id); else if (Paint.tabs.some(t => t.key === id)) await Paint.closeTab(id, true); delete this.st.docs[id]; return; }
-      const J = JSON.parse(await (await this.down(c.f)).text()), rec = (await DB.get('kv', 'pd:' + id))?.v, mine = new Map(); for (const b of [...(rec?.layers || []).map(l => l.blob), rec?.mask?.blob]) if (b) mine.set(await this.blobHash(b), b);
-      const get = async b => { const o = mine.get(b.h); if (o) return o; const n = (await this.down(b.h)).slice(0, undefined, b.t || 'image/png'); this._h.set(n, b.h); return n; }, { th, ...v } = J; for (const l of v.layers) if (l.blob) l.blob = await get(l.blob); if (v.mask?.blob) v.mask.blob = await get(v.mask.blob);
+      const J = JSON.parse(await (await this.down(c.f)).text()), rec = (await DB.get('kv', 'pd:' + id))?.v, mine = new Map(); await Promise.all([...(rec?.layers || []).map(l => l.blob), rec?.mask?.blob].filter(Boolean).map(async b => { mine.set(await this.blobHash(b), b); }));
+      const get = async b => { const o = mine.get(b.h); if (o) return o; const n = (await this.down(b.h)).slice(0, undefined, b.t || 'image/png'); this._h.set(n, b.h); return n; }, { th, ...v } = J; await Promise.all([...v.layers.filter(l => l.blob), ...(v.mask?.blob ? [v.mask] : [])].map(async l => { l.blob = await get(l.blob); }));
       v.at = Date.now(); v.active = Math.min(rec?.active || 0, v.layers.length - 1); v.dirty = !c.page && !!rec?.dirty; await DB.put('kv', { k: 'pd:' + id, v });
       if (c.page) { const e = Pages.get(id), n = { key: id, project: c.project, name: v.name, w: v.w, h: v.h, th: th || '', lay: layOf({ layers: v.layers }), _o: c.o }; if (e) Object.assign(e, n); else Pages.list.push(n); this._order = true; } const t = Paint.tabs.find(x => x.key === id), m = { name: v.name, w: v.w, h: v.h, th: th || '' };
       if (t) Object.assign(t, m); else if (!c.page) Paint.tabs.push({ key: id, ...m, dirty: false, used: c.u, ...(v.home ? { home: v.home } : {}) }); this.st.docs[id] = { at: v.at, meta: JSON.stringify([v.name, c.page ? c.project : null, c.page ? c.o : null]), h: c.h, u: c.u }; await Paint.reopen(id);
@@ -6390,34 +6418,38 @@ const Sync = {
   },
   run() { if (!this.on()) return Promise.resolve(false); clearTimeout(this._t); if (this.busy) { this.again = true; return this.busy; } return this.busy = this._run().finally(() => { this.busy = null; if (this.again) { this.again = false; this.poke(1500); } }); },
   async _run() {
-    const st = this.st; this.state = 'busy'; this.err = ''; this.note = 'Checking…'; this.sent = this.got = 0; this.told = []; this.have = new Set(st.have || []); this.emit(); this.quiet++; this.missed = false; let changed = new Set();
+    const st = this.st; this.state = 'busy'; this.err = ''; this.note = 'Checking…'; this.sent = this.got = this.bytes = this.half = this.todo = 0; const t0 = Date.now(); this.out = new Map(); this._dl = new Map(); this.told = []; this.have = new Set(st.have || []); this.emit(); this.quiet++; this.missed = false; let changed = new Set();
     try {
       for (let round = 0; ; round++) {
         let C = null, rev = null; try { const m = await this.call('files/get_metadata', { path: '/data.json' }); rev = m.rev; } catch (e) { if (!/not_found/.test(e.sum || '')) throw e; }
         if (rev && rev === st.rev && this.cloud) C = this.cloud; else if (rev) { C = JSON.parse(await (await this.call('files/download', { path: '/data.json' }, { raw: true })).text()).items || {}; } else { C = {}; st.base = {}; this.have = new Set(); }
         if (!Object.keys(st.base).length && Object.keys(C).length) { await this.adopt(C); const cf = C['pref|form'], f = Form.get();
           if (cf?.r && (f.pos || []).length && await this.hash(JSON.stringify(f.pos)) !== await this.hash(JSON.stringify(cf.r.pos))) { const local = { ...Saved.copy() }, keepMine = await Sync.ask(f, cf); if (keepMine) { await Saved.add('From your ' + (cf.by || 'other device'), (({ src, dest, use, ...x }) => x)(cf.r)); SETTINGS.formAt = Date.now(); this.force = true; } else { await Saved.add('From this ' + this.dev(), local); SETTINGS.formAt = 1; } st.pref.form = undefined; } }
-        const L = await this.local(), N = { ...C }, push = [], keys = new Set([...Object.keys(C), ...L.keys()]);
-        for (const key of keys) {
+        const L = await this.local(), N = { ...C }, push = [], open = 'doc|' + Paint.doc?.key, here0 = Projects.cur()?.id;
+        const rank = k => k.startsWith('pref|') ? 0 : !k.startsWith('doc|') ? 1 : k === open ? 2 : C[k]?.project === here0 ? 3 : 4, keys = [...new Set([...Object.keys(C), ...L.keys()])].map((k, i) => [rank(k), i, k]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+        const coming = k => { const c = C[k], l = L.get(k); return c && c.u !== st.base[k] && (!l || (!l.gone && l.u === st.base[k])) && !(l?.h && l.h === c.h) ? this.need(k, c) : []; }, ahead = keys.map(k => [k, coming(k)]); this.todo = ahead.reduce((n, a) => n + a[1].length, 0); let fed = 0, docs = false; const sortPages = () => { const at = new Map(); for (const p of Pages.list) at.set(p, p._o ?? 1e6); Pages.list.sort((a, b) => at.get(a) - at.get(b)); };
+        for (let ki = 0; ki < keys.length; ki++) { const key = keys[ki]; while (fed < ahead.length && this._q.length + this._on < 12) { for (const h of ahead[fed][1]) this.down(h); fed++; }
+          if (!docs && key.startsWith('doc|')) { docs = true; if (changed.size) this.show(changed); }
           const c = C[key], l = L.get(key), b = st.base[key], here = l && !l.gone, lc = here ? l.u !== b : b != null && !!l, cc = !!c && c.u !== b; if (!lc && !cc) continue;
           if (here && c && !c.d && l.h && l.h === c.h) { st.base[key] = c.u; if (key.startsWith('doc|')) st.docs[key.slice(4)].u = c.u; if (key.startsWith('pref|')) st.pref[key.slice(5)].u = c.u; continue; }
           let take = cc && !lc; if (cc && lc) { if (!here) take = !c.d; else if (c.d) take = false; else if (key.startsWith('doc|')) { if (this.editing(key)) { this.missed = true; continue; } await this.fork(key); take = true; this.again = true; } else if (key === 'pref|form') { take = this.force ? false : c.u > l.u; if (b != null && JSON.stringify(Form.get().pos) !== JSON.stringify(c.r.pos)) await Saved.spare(take ? 'This ' + this.dev() + ', before sync' : 'Your ' + (c.by || 'other device') + ', before sync', take ? Saved.copy() : (({ src, dest, use, ...x }) => x)(c.r)); } else take = c.u > l.u; }
           if (take && this.editing(key)) { this.missed = true; continue; }
-          if (take) { if (c.d && !here) { st.base[key] = undefined; continue; } await this.apply(key, c); if (c.d) delete st.base[key]; else st.base[key] = c.u; changed.add(key.split('|')[0]); continue; }
+          if (take) { if (c.d && !here) { st.base[key] = undefined; continue; } await this.apply(key, c); if (c.d) delete st.base[key]; else st.base[key] = c.u; changed.add(key.split('|')[0]); if (docs && !c.d) { for (const h of [c.f, ...(c.refs || [])]) this._dl.delete(h); st.part = true; sortPages(); await Promise.all([Pages.save(), Paint.saveTabs()]); await this.keepHave(); Paint.emit('tabs'); } continue; }
           if (!here) { if (c && c.d) { delete st.base[key]; continue; } N[key] = { u: Date.now(), d: 1, by: this.dev() }; push.push([key, null]); continue; }
           N[key] = { u: l.u, by: this.dev(), ...(await l.pack()) }; push.push([key, l.u]);
         }
         this.force = false; for (const k of Object.keys(st.base)) if (st.base[k] === undefined) delete st.base[k];
-        if (!push.length) { this.cloud = C; st.rev = rev; break; }
+        st.part = false; if (!push.length) { this.cloud = C; st.rev = rev; break; } await this.commit();
         for (const k of Object.keys(N)) if (N[k].d && Date.now() - N[k].u > 200 * 864e5) delete N[k]; this.say('Sending…');
         try { const m = await this.call('files/upload', { path: '/data.json', mode: rev ? { '.tag': 'update', update: rev } : 'add', mute: true }, { body: JSON.stringify({ ver: 1, app: APP_VERSION, items: N }) }); st.rev = m.rev; this.cloud = N; for (const [k, u] of push) if (u == null) delete st.base[k]; else st.base[k] = u; break; }
         catch (e) { if (!/conflict/.test(e.sum || '') || round > 4) throw e; await this.keepHave(); }
       }
-      if (this._order) { this._order = false; const at = new Map(); for (const p of Pages.list) at.set(p, p._o ?? 1e6); Pages.list.sort((a, b) => at.get(a) - at.get(b)); } if (changed.has('doc')) { Pages.save(); Paint.saveTabs(); } st.last = Date.now(); this.state = 'ok'; this.note = ''; await this.keepHave(); if (Date.now() - (st.gc || 0) > 432e5) this.clean().catch(e => console.warn('sync clean', e));
-      if (changed.size) { Paint.emit('tabs'); if (!Paint.doc && EditPane.layout) EditPane.layout(); App._topKey = null; App.top(); for (const t of ['gen', 'lib', 'gal']) if (!(t === App.tab && /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName))) App.redraw(t); else App.panes[t].dirty = true; }
+      if (this._order) { this._order = false; const at = new Map(); for (const p of Pages.list) at.set(p, p._o ?? 1e6); Pages.list.sort((a, b) => at.get(a) - at.get(b)); } if (this.sent + this.got) st.stat = { ms: Date.now() - t0, sent: this.sent, got: this.got, bytes: this.bytes }; this._dl.clear(); if (changed.has('doc')) { Pages.save(); Paint.saveTabs(); } st.last = Date.now(); this.state = 'ok'; this.note = ''; await this.keepHave(); if (Date.now() - (st.gc || 0) > 432e5) this.clean().catch(e => console.warn('sync clean', e));
+      if (changed.size) this.show(changed);
       for (const t of this.told) toast(t); return true;
     } catch (e) { console.warn('sync', e); this.state = e.net ? 'offline' : 'err'; this.err = e.message; this.note = ''; if (e.gone) { st.refresh = null; } await this.keepHave().catch(() => {}); if (e.net) setTimeout(() => this.poke(), 30000); return false; } finally { this.quiet--; if (this.missed) { this.missed = false; this.poke(5000); } this.emit(); }
   },
+  show(changed) { Paint.emit('tabs'); if (!Paint.doc && EditPane.layout) EditPane.layout(); App._topKey = null; App.top(); for (const t of ['gen', 'lib', 'gal']) if (!(t === App.tab && /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName))) App.redraw(t); else App.panes[t].dirty = true; },
   keepHave() { this.st.have = [...this.have]; return this.keep(); },
   ask(f, c) { const n = l => plural((l || []).filter(x => !isSec(x)).length, 'tag') + (l?.some(isSec) ? ', ' + plural(l.filter(isSec).length, 'section') : ''); return Modal.confirm({ title: 'Which prompt goes into Generate?', body: h('div', { class: 'stack' }, h('div', null, `This ${this.dev()}: ${n(f.pos)}`), h('div', null, `From your ${c.by || 'other device'}: ${n(c.r.pos)}`), h('div', { class: 'hint' }, 'The other one is kept under Saved, next to the prompt.')), okLabel: "This " + this.dev() + "'s", cancelLabel: 'The other one' }); },
   async clean() {
@@ -6427,17 +6459,17 @@ const Sync = {
   },
   async connect(key, code, v) {
     const d = await this.token({ grant_type: 'authorization_code', code: code.trim(), client_id: key, code_verifier: v }); if (!d.refresh_token) throw new Error('Dropbox gave no lasting login: try again');
-    this.st = { key, refresh: d.refresh_token, access: d.access_token, exp: Date.now() + d.expires_in * 1000, base: {}, docs: {}, pref: {}, have: [], rev: null }; this.cloud = null; try { const a = await this.call('users/get_current_account', null); this.st.who = a.email || a.name?.display_name || ''; } catch (e) { } await this.keep(); this.state = 'ok'; this.emit();
+    this.st = { key, refresh: d.refresh_token, access: d.access_token, exp: Date.now() + d.expires_in * 1000, base: {}, docs: {}, pref: {}, have: [], rev: null }; this.cloud = null; try { const a = await this.call('users/get_current_account', null); this.st.who = a.email || a.name?.display_name || ''; } catch (e) { } await this.keep(); this.state = 'ok'; this.emit(); this.watch();
   },
-  async off() { clearTimeout(this._t); await this.busy; try { await this.call('auth/token/revoke', null, { tries: 1 }); } catch (e) { } this.st = null; this.cloud = null; this.state = 'off'; await DB.del('kv', 'sync'); this.emit(); },
+  async off() { this.unwatch(); clearTimeout(this._t); await this.busy; try { await this.call('auth/token/revoke', null, { tries: 1 }); } catch (e) { } this.st = null; this.cloud = null; this.state = 'off'; await DB.del('kv', 'sync'); this.emit(); },
 };
-document.addEventListener('visibilitychange', () => { if (!Sync.on()) return; if (document.visibilityState === 'visible') Sync.poke(300); else if (Sync._t && !Sync.busy) Sync.run(); });
+document.addEventListener('visibilitychange', () => { if (!Sync.on()) return; if (document.visibilityState === 'visible') { Sync.poke(300); Sync.watch(); } else { Sync.unwatch(); if (Sync._t && !Sync.busy) Sync.run(); } });
 addEventListener('focus', () => { if (Sync.on() && Date.now() - (Sync.st.last || 0) > 15000) Sync.poke(300); }); addEventListener('online', () => Sync.poke(500));
-setInterval(() => { if (Sync.on() && document.visibilityState === 'visible' && !Sync.busy && Date.now() - (Sync.st.last || 0) > 40000) Sync.run(); }, 15000);
+setInterval(() => { if (Sync.on() && document.visibilityState === 'visible' && !Sync.busy && Date.now() - (Sync.st.last || 0) > (Date.now() - (Sync.live || 0) < 120000 ? 300000 : 40000)) Sync.run(); }, 15000);
 function syncSheet() {
   const body = h('div', { class: 'stack' }); let m, step = null; const link = (t, u) => h('a', { class: 'btnl', href: u, target: '_blank', rel: 'noopener' }, icon('open', { cls: 'sm' }), t);
   const draw = () => {
-    const st = Sync.st; if (Sync.on()) { step = null; const bad = Sync.state === 'err' || Sync.state === 'offline'; return body.replaceChildren(...present([h('div', { class: 'syn' + (bad ? ' bad' : '') }, icon(bad ? 'cloudx' : Sync.state === 'busy' ? 'cloudup' : 'cloudok'), h('div', null, h('b', null, Sync.state === 'busy' ? Sync.note || 'Syncing…' : bad ? Sync.err : 'Up to date'), h('span', null, [st.last ? 'last ' + fmtAgo(st.last) : '', st.who].filter(Boolean).join(' · ')))),
+    const st = Sync.st; if (Sync.on()) { step = null; const bad = Sync.state === 'err' || Sync.state === 'offline'; return body.replaceChildren(...present([h('div', { class: 'syn' + (bad ? ' bad' : '') }, icon(bad ? 'cloudx' : Sync.state === 'busy' ? 'cloudup' : 'cloudok'), h('div', null, h('b', null, Sync.state === 'busy' ? Sync.note || 'Syncing…' : bad ? Sync.err : 'Up to date'), h('span', null, [st.last ? 'last ' + fmtAgo(st.last) : '', st.who].filter(Boolean).join(' · ')), st.stat ? h('span', null, 'Last files: ' + [st.stat.got ? st.stat.got + ' received' : '', st.stat.sent ? st.stat.sent + ' sent' : ''].filter(Boolean).join(', ') + ', ' + (st.stat.bytes / 1e6).toFixed(1) + ' MB in ' + Math.max(1, Math.round(st.stat.ms / 1000)) + ' s') : null)),
       h('button', { class: 'primary', disabled: Sync.state === 'busy', onclick: () => Sync.run() }, icon('retry', { cls: 'sm' }), 'Sync now'), h('div', { class: 'hint' }, 'Synced: the prompt and saved prompts, comic pages and everything open in Edit, projects, styles, characters, LoRA notes, fonts and presets. Generated pictures stay on the device that made them.'),
       h('button', { class: 'ghost', onclick: async () => { if (await Modal.confirm('Stop syncing on this ' + Sync.dev() + '? Everything stays here and in your Dropbox.', { okLabel: 'Disconnect' })) { await Sync.off(); draw(); } } }, 'Disconnect')])); }
     if (!step) step = { key: Sync.st?.key || '', code: '' }; const key = h('input', { type: 'text', value: step.key, placeholder: 'App key', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'App key', oninput: () => { step.key = key.value.trim(); go.disabled = !/^[a-z0-9]{8,}$/i.test(step.key); } }), go = h('button', { class: 'primary', disabled: !/^[a-z0-9]{8,}$/i.test(step.key), onclick: async () => { step.pk = await Sync.challenge(); step.two = true; DB.put('kv', { k: 'syncstep', v: { ...step, at: Date.now() } }).catch(() => {}); draw(); } }, 'Next');
