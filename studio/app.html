@@ -284,6 +284,11 @@ button.on-good { border-color: #1f6f43; background: #12351f; color: var(--green)
 #paint.wide .pt-mid { flex: 1; min-height: 0; display: flex; } #paint.wide .pt-cen { flex: 1; min-width: 0; display: flex; flex-direction: column; } #paint.wide .pt-tools { flex: none; flex-direction: column; flex-wrap: wrap; width: auto; max-width: 104px; align-content: flex-start; overflow-y: auto; overflow-x: hidden; border-top: 0; border-right: 1px solid #333336; } #paint.wide .pt-sep { width: 44px; height: 1px; margin: 3px 0; align-self: auto; } #paint.wide .pt-acts > button { flex: 0 0 auto; min-width: 52px; } #paint.wide .pt-acts > button.pt-copy { margin-left: auto; padding: 0 22px; }
 #paint.wide .pt-dock { flex: none; width: 360px; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid #333336; background: #1f1f20; } #paint.wide .pt-dock.shut { display: none; } #paint.wide .pt-dock .pt-obj { border-top: 0; border-bottom: 1px solid #333336; } .pt-dock-l { flex: 1; min-height: 0; overflow-y: auto; padding: 8px; }
 #paint.wide .pt-pages { flex: none; width: 98px; display: flex; flex-direction: column; gap: 9px; padding: 9px; overflow-y: auto; border-right: 1px solid #333336; background: #1b1b1c; } .pt-pages button { position: relative; flex: none; width: 100%; min-height: 44px; padding: 0; border: 0; border-radius: 5px; overflow: hidden; background: #fff; } .pt-pages img { display: block; width: 100%; } .pt-pages .on { box-shadow: 0 0 0 3px var(--accent); } .pt-pages span { position: absolute; left: 4px; bottom: 4px; padding: 1px 6px; border-radius: 5px; background: #000b; color: #fff; font-size: 11px; } .pt-pages .add { background: transparent; border: 1.5px dashed #55555a; color: var(--dim); }
+#paint.wide .pt-pages[hidden] { display: none; } #paint:not(.wide) .pt-acts > button { flex: 0 1 42px; min-width: 38px; padding: 0; } #paint:not(.wide) .pt-acts > button.pt-copy { flex: 1 1 0; min-width: 0; padding: 0 6px; gap: 6px; font-size: 13.5px; white-space: nowrap; }
+@media (max-width: 385px) { #paint:not(.wide) .pt-acts > button.pt-copy { font-size: 13px; padding: 0 4px; } #paint .pt-acts > .pt-copy .i { display: none; } }
+#paint:not(.wide) .pt-tools { overflow: hidden; padding: 5px 6px; gap: 3px; } .pt-g { position: relative; flex: 1 1 0; min-width: 0; min-height: 50px; padding: 3px 0; flex-direction: column; gap: 3px; border-color: transparent; border-radius: 12px; font-size: 10.5px; font-weight: 500; color: #cccccc; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .pt-g span { max-width: 100%; overflow: hidden; text-overflow: clip; white-space: nowrap; }
+.pt-g.on { background: #0078d4; border-color: #0078d4; color: #fff; } .pt-g.blue { background: #143cff; border-color: #143cff; } .pt-g.more::after { content: ''; position: absolute; right: 5px; bottom: 5px; border: 3.5px solid; border-color: transparent #8a8a90 #8a8a90 transparent; } .pt-g.more.on::after { border-color: transparent #fff #fff transparent; }
+.popm.tools { width: auto; max-width: calc(100vw - 16px); } .popm .tp { display: flex; gap: 3px; } .popm .tp button { width: 52px; min-width: 0; flex: 0 1 52px; min-height: 58px; padding: 0; justify-content: center; flex-direction: column; gap: 5px; font-size: 11px; } .popm .tp button span { flex: none; text-align: center; font-size: 10.5px; color: inherit; } .popm .tp button { color: #e7e7e7; } .popm .tp button .i, .popm .tp button.on .i { color: inherit; } .popm .tp button.on { background: #0078d4; color: #fff; }
 .pt-tabs { display: flex; align-items: center; gap: 5px; padding: 5px 8px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid #333336; background: #1f1f20; flex: none; }
 .pt-tab { flex: none; display: flex; align-items: center; border: 1px solid transparent; border-radius: 10px; background: #2a2a2c; overflow: hidden; }
 .pt-tab.on { background: #10304a; border-color: #1f6fae; }
@@ -405,7 +410,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v2.0.1: Layer buttons stay on top of the layers list">
+<meta name="publish-note" content="v2.1.0: Shorter toolbar on the phone, clearer icons">
 </head>
 <body>
 <div id="app"></div>
@@ -413,7 +418,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '2.0.1';
+const APP_VERSION = '2.1.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -487,17 +492,35 @@ const isOpen = (k, dflt) => { const f = SETTINGS.fold || {}; return k in f ? !!f
 const setOpen = (k, on) => { SETTINGS.fold = { ...(SETTINGS.fold || {}), [k]: !!on }; saveSettings(); };
 
 const ICONS = {
-  up: '<path d="m6 15 6-6 6 6"/>', merge: '<path d="M12 3v11m-4-4 4 4 4-4"/><path d="M4 19h16"/>',
-  swap: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>', bubble: '<path d="M12 4c5 0 9 2.9 9 6.6s-4 6.6-9 6.6c-.9 0-1.800-.1-2.600-.3L5 20l.9-4.300C4.100 14.500 3 12.700 3 10.600 3 6.900 7 4 12 4z"/>', text: '<path d="M5 6.500V4h14v2.500M12 4v16M9 20h6"/>', cut: '<path d="M4 20 20 4" stroke-dasharray="3 3"/><path d="M4 4h7M4 4v7M20 20h-7M20 20v-7"/>', fx: '<path d="M11 3l1.900 5.100L18 10l-5.100 1.900L11 17l-1.900-5.100L4 10l5.100-1.900z"/><path d="M19 15v5M16.500 17.500h5"/>', clipto: '<path d="M6 4v9a3 3 0 0 0 3 3h10"/><path d="m15 12 4 4-4 4"/>', grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="2.800"/>', join: '<path d="M12 3v3M12 10.500v3M12 18v3"/><path d="M9 7H3v10h6M15 7h6v10h-6"/>', link: '<path d="M10 13a5 5 0 0 0 7.500.5l3-3a5 5 0 0 0-7-7L11.800 5.200"/><path d="M14 11a5 5 0 0 0-7.500-.5l-3 3a5 5 0 0 0 7 7l1.700-1.700"/>', pages: '<rect x="3" y="3" width="11" height="15" rx="1.500"/><path d="M18 6.500V19a2 2 0 0 1-2 2H7.500"/>',
+  smudge: '<path d="M9.500 12.500V4.500a1.900 1.900 0 0 1 3.800 0v5l4.400 1.100a2.600 2.600 0 0 1 2 2.900l-.5 2.700"/><path d="M9.500 9.500 7.700 11a2.300 2.300 0 0 0-.3 3.200"/><path d="M3 19.500c2.300-2.600 4.300 1.900 6.700 0s4.300 1.700 6.600 0 3.300 0 4.700.6"/>',
+  bubble: '<path d="M12 3.500c5 0 9 2.900 9 6.700s-4 6.700-9 6.700c-.9 0-1.800-.1-2.600-.3L4.800 20.500l1-4.700C4 14.500 3 12.500 3 10.200c0-3.800 4-6.700 9-6.700z"/><path d="M8 8.700h8M8 12h5.500"/>',
+  lasso: '<path d="M7 14.500C4.500 13.300 3 11.500 3 9.500 3 6 7 3.500 12 3.500s9 2.500 9 6-4 6-9 6c-.7 0-1.400 0-2-.1" stroke-dasharray="3.200 3"/><circle cx="7.500" cy="16" r="2"/><path d="M7.500 18c.3 1.500-.5 2.700-2.500 3.500"/>',
+  mask: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7.500 13.500c-1-3.500 1.500-6.500 5-6 3.300.4 5 3 4 5.800-.9 2.600-3 2-4.500 2.900-1.800 1-3.900-.3-4.500-2.700z" fill="currentColor"/>',
+  merge: '<path d="M5 3v3.500c0 3.500 7 3.500 7 8V20M19 3v3.500c0 3.500-7 3.500-7 8"/><path d="m8.500 17 3.500 3.500 3.500-3.500"/>',
+  comic: '<rect x="4" y="2.500" width="16" height="19" rx="1.500"/><path d="M4 9h16M4 15.500h16M13.500 9l-3 6.500"/>',
+  soft: '<circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8.500" stroke-dasharray="1.500 3.800"/>',
+  project: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8.500 7V5a1.500 1.500 0 0 1 1.500-1.500h4A1.500 1.500 0 0 1 15.500 5v2M3 12.500h18"/>',
+  upscale: '<path d="M14 3h7v7M21 3l-7.500 7.500"/><rect x="3" y="12" width="9" height="9" rx="1.500"/>',
+  face: '<circle cx="12" cy="12" r="9"/><path d="M8.300 14.300c1.800 2.300 5.600 2.300 7.400 0M9 9.300h.01M15 9.300h.01"/>',
+  pose: '<circle cx="12" cy="4.300" r="2"/><path d="M4.500 7.500 9 10h6l4.500-4M12 10v5M12 15l-4 6.500M12 15l4.500 2.500-1 4"/>',
+  seed: '<path d="M12 21v-9"/><path d="M12 13c0-4-2.800-6.300-7.500-6.300C4.500 11 7.300 13 12 13zM12 10c0-3.800 2.500-6 7.500-6 0 4.300-2.800 6-7.500 6z"/>',
+  tosave: '<path d="M20.500 11.500V5.500a2 2 0 0 0-2-2h-13a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h6.500"/><path d="m3.500 16 4.500-4.500 5 5"/><circle cx="14.500" cy="8.500" r="1.500"/><path d="M18 14.500v7M14.500 18h7"/>',
+  grow: '<rect x="8.500" y="8.500" width="7" height="7" rx="1"/><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/>',
+  shrink: '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="2.500 3"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor"/>',
+  scissors: '<circle cx="6" cy="6" r="2.800"/><circle cx="6" cy="18" r="2.800"/><path d="M8.300 7.700 20 18.500M8.300 16.300 20 5.500"/>',
+  border: '<rect x="4.500" y="4.500" width="15" height="15" rx=".5" stroke-width="4"/>',
+  shape: '<path d="M6.500 6h13l-3 12h-12z"/><path d="M5 4.500h3v3H5zM18 4.500h3v3h-3zM15 16.500h3v3h-3zM3 16.500h3v3H3z" fill="currentColor"/>',
+  wrench: '<path d="M14.700 6.300a4.500 4.500 0 0 1 5.600-2.900l-3 3 .5 2.300 2.300.5 1-1.700a4.500 4.500 0 0 1-6.100 4.900L7.700 19.700a2.300 2.300 0 0 1-3.300-3.300l7.300-7.300"/>',
+  restart: '<path d="M4 4v5.500h5.500"/><path d="M4.500 9.500A8.500 8.500 0 1 1 3.500 14"/>',
+  up: '<path d="m6 15 6-6 6 6"/>', 
+  swap: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>', text: '<path d="M5 6.500V4h14v2.500M12 4v16M9 20h6"/>', cut: '<path d="M4 20 20 4" stroke-dasharray="3 3"/><path d="M4 4h7M4 4v7M20 20h-7M20 20v-7"/>', fx: '<path d="M11 3l1.900 5.100L18 10l-5.100 1.900L11 17l-1.900-5.100L4 10l5.100-1.900z"/><path d="M19 15v5M16.500 17.500h5"/>', clipto: '<path d="M6 4v9a3 3 0 0 0 3 3h10"/><path d="m15 12 4 4-4 4"/>', grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="2.800"/>', join: '<path d="M12 3v3M12 10.500v3M12 18v3"/><path d="M9 7H3v10h6M15 7h6v10h-6"/>', link: '<path d="M10 13a5 5 0 0 0 7.500.5l3-3a5 5 0 0 0-7-7L11.800 5.200"/><path d="M14 11a5 5 0 0 0-7.500-.5l-3 3a5 5 0 0 0 7 7l1.700-1.700"/>', pages: '<rect x="3" y="3" width="11" height="15" rx="1.500"/><path d="M18 6.500V19a2 2 0 0 1-2 2H7.500"/>',
   brush: '<path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/>',
   droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5S5 13 5 15a7 7 0 0 0 7 7z"/>',
   noise: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7.5 7.5h.01M12 7.5h.01M16.5 7.5h.01M9.8 12h.01M14.2 12h.01M7.5 16.5h.01M12 16.5h.01M16.5 16.5h.01" stroke-width="2.6"/>',
-  smudge: '<path d="M18 11V6a2 2 0 0 0-4 0v1"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
   eraser: '<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>',
   bucket: '<path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z"/><path d="m5 2 5 5"/><path d="M2 13h15"/><path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z"/>',
   pipette: '<path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/>',
   rectsel: '<path d="M5 3a2 2 0 0 0-2 2"/><path d="M19 3a2 2 0 0 1 2 2"/><path d="M21 19a2 2 0 0 1-2 2"/><path d="M5 21a2 2 0 0 1-2-2"/><path d="M9 3h1M14 3h1M9 21h1M14 21h1M3 9v1M3 14v1M21 9v1M21 14v1"/>',
-  lasso: '<path d="M7 22a5 5 0 0 1-2-4"/><path d="M3.3 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8-4.5 8-10 8a12 12 0 0 1-5-1"/><circle cx="5" cy="16" r="2"/>',
   polysel: '<path d="M4 18 7 5l10 3 3 11z" stroke-dasharray="3 2.5"/><circle cx="4" cy="18" r="1.6"/><circle cx="7" cy="5" r="1.6"/><circle cx="17" cy="8" r="1.6"/><circle cx="20" cy="19" r="1.6"/>',
   drag: '<path d="M5 9l-3 3 3 3"/><path d="M9 5l3-3 3 3"/><path d="M15 19l-3 3-3-3"/><path d="M19 9l3 3-3 3"/><path d="M2 12h20"/><path d="M12 2v20"/>',
   hand: '<path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
@@ -505,20 +528,16 @@ const ICONS = {
   redo: '<path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 15-6.7L21 13"/>',
   clipboard: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
   crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>',
-  mask: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 15c1-3 3-6 6-6.5M9 18c2-4 5-7 9-8" stroke-dasharray="2 2.2"/><circle cx="9" cy="9" r="2.2" fill="currentColor" stroke="none"/>',
   flip: '<path d="M12 3v18"/><path d="M8 7 3 12l5 5z"/><path d="M16 7l5 5-5 5z"/>',
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
-  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
   gallery: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
   pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
-  comic: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18M12 3v9M9 12v9"/>',
   users: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M16 5a3 3 0 0 1 0 6M21 20c0-2.5-1.5-4-3.5-4.7"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
-  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
   keyboard: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
   sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
   sparkle: '<path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/>',
@@ -530,9 +549,6 @@ const ICONS = {
   down: '<path d="m6 9 6 6 6-6"/>',
   right: '<path d="m9 6 6 6-6 6"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
-  send: '<path d="M12 19V5M6 11l6-6 6 6"/>',
-  stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/>',
-  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   clip: '<path d="m21 11-8.6 8.6a5 5 0 0 1-7-7l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
   retry: '<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>',
@@ -543,9 +559,7 @@ const ICONS = {
   check: '<path d="M20 6 9 17l-5-5"/>',
   zap: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
   bookmark: '<path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
-  activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
   library: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
-  project: '<path d="m12 2 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/>',
   wand: '<path d="m3 21 12-12M15 4V2M15 12v-2M11 6H9M21 6h-2M18.5 2.5l-1.4 1.4M12.9 8.1l-1.4 1.4M18.5 9.5l-1.4-1.4"/>',
   pin: '<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
   palette: '<path d="M12 21a9 9 0 1 1 9-9c0 2.2-1.8 3.5-4 3.5h-2a2 2 0 0 0-1.5 3.3A1.4 1.4 0 0 1 12 21z"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10.5" cy="7" r="1" fill="currentColor"/><circle cx="15.5" cy="7.5" r="1" fill="currentColor"/>',
@@ -556,7 +570,6 @@ const ICONS = {
   tag: '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   lines: '<path d="M4 6h16M4 12h16M4 18h10"/>',
   select: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/>',
-  shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
   vcrop: '<rect x="4" y="4" width="16" height="16" rx="2.500"/><path d="M4 15l4-4 5 5M12 14l3-3 5 5"/>',
   vfit: '<rect x="4" y="4" width="16" height="16" rx="2.500"/><rect x="8.500" y="7" width="7" height="10" rx="1"/>',
   vnatural: '<rect x="3" y="3" width="8" height="11" rx="1.500"/><rect x="13" y="3" width="8" height="6" rx="1.500"/><rect x="13" y="11" width="8" height="10" rx="1.500"/><rect x="3" y="16" width="8" height="5" rx="1.500"/>',
@@ -1977,12 +1990,12 @@ function openViewer(id, ids) {
           const row = (ic, t, sub, fn) => h('button', { role: 'menuitem', onclick: () => { close(); m.close(); fn(p); } }, icon(ic, { cls: 'sm' }), h('span', null, h('b', null, t), sub));
           const close = popBox(e.currentTarget, [row('retry', 'Tweak', 'load its settings', tweakPic), row('image', 'Tweak + use as source', 'settings and this picture', tweakSource), row('brush', 'Tweak + edit', 'settings, then paint a mask', tweakEdit)], false, 'two');
         } }, icon('down', { cls: 'sm' }))) : null,
-        r && r.seed != null ? act('retry', 'Same seed', () => { m.close(); tweakPic(p, true); }) : null,
+        r && r.seed != null ? act('seed', 'Same seed', () => { m.close(); tweakPic(p, true); }) : null,
         Dest.there(r?.to) ? act(Dest.isIn(r.to, p) ? 'check' : 'swap', Dest.isIn(r.to, p) ? 'In ' + (r.to.page || 'the page') : 'Put into ' + Dest.text(r.to), () => { m.close(); Dest.isIn(r.to, p) ? Dest.go(r.to) : Dest.put(p, r.to); }, 'primary') : null,
         act('brush', 'Edit', () => { m.close(); editOpen(p); }),
         act('image', 'Use as source', async () => { await setSource(p); m.close(); GenPane.changed && App.redraw('gen'); App.show('gen'); toast('It is the Image source now'); }),
-        onTg ? act('upload', 'Upscale', async () => { try { await Gen.fix('upscale', p); toast('Upscaling: see Generate'); } catch (e) { toast(e.message, 'err'); } }) : null,
-        onTg ? act('user', 'Enhance face', async () => { try { await Gen.fix('face', p); toast('Enhancing the face: see Generate'); } catch (e) { toast(e.message, 'err'); } }) : null,
+        onTg ? act('upscale', 'Upscale', async () => { try { await Gen.fix('upscale', p); toast('Upscaling: see Generate'); } catch (e) { toast(e.message, 'err'); } }) : null,
+        onTg ? act('face', 'Enhance face', async () => { try { await Gen.fix('face', p); toast('Enhancing the face: see Generate'); } catch (e) { toast(e.message, 'err'); } }) : null,
         act('download', 'Download', async () => { const b = await Blobs.get(p.blobId); if (b?.blob) download(b.blob, (p.name || 'picture').replace(/[^\w -]+/g, '').slice(0, 40) + '.' + ((b.blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg'))); }),
         act('more', 'More', () => Modal.menu('Picture', [
           onTg && !p.tg.saved ? { label: 'Save to Tungsten\'s Library', icon: 'bookmark', onClick: () => tgSaveLib([p]).then(draw) } : null,
@@ -3722,10 +3735,10 @@ function paintMaskMenu() {
     d.sel && { icon: 'plus', label: 'Add the selection to the mask', onClick: () => Paint.selToMask(true) },
     d.sel && { icon: 'x', label: 'Take the selection out of the mask', onClick: () => Paint.selToMask(false) },
     has && { icon: 'rectsel', label: 'Select the masked area', onClick: () => Paint.maskToSel() },
-    has && { icon: 'plus', label: 'Grow by 8 px', onClick: () => Paint.growMask(8) },
-    has && { icon: 'down', label: 'Shrink by 8 px', onClick: () => Paint.growMask(-8) },
-    has && { icon: 'sparkle', label: 'Soften the edge (6 px)', onClick: () => Paint.featherMask(6) },
-    { icon: 'retry', label: 'Invert (mask everything else)', onClick: () => Paint.invertMask() },
+    has && { icon: 'grow', label: 'Grow by 8 px', onClick: () => Paint.growMask(8) },
+    has && { icon: 'shrink', label: 'Shrink by 8 px', onClick: () => Paint.growMask(-8) },
+    has && { icon: 'soft', label: 'Soften the edge (6 px)', onClick: () => Paint.featherMask(6) },
+    { icon: 'half', label: 'Invert (mask everything else)', onClick: () => Paint.invertMask() },
     has && { icon: 'trash', label: 'Clear the mask', danger: true, onClick: () => Paint.clearMask() },
     has && { sep: true },
     has && { icon: 'noise', label: 'Noise the masked area…', meta: 'strength, inside edge', onClick: () => noiseMaskSheet() },
@@ -3778,16 +3791,16 @@ function editMore() {
     { icon: 'upload', label: 'Add a picture from this device as a layer', onClick: () => pickLocalImage(f => paintReceive(f, f.name.replace(/\.\w+$/, ''))) },
     { icon: 'plus', label: 'New blank canvas…', meta: 'new tab', onClick: paintNewBlank },
     has && { icon: 'mask', label: 'Swap the picture, keep the mask', onClick: () => pickPicture('Swap the picture under the mask', async p => { try { const r = await Blobs.get(p.blobId); Paint.replacePicture(await blobBitmap(r.blob), p.name || 'Picture'); } catch (e) { toast(e.message, 'err'); } }) },
-    { icon: 'user', label: 'Pose a 3D figure…', meta: 'a guide layer', onClick: () => openPoser() },
+    { icon: 'pose', label: 'Pose a 3D figure…', meta: 'a guide layer', onClick: () => openPoser() },
     { sep: true },
     { icon: 'mask', label: 'Inpaint mask…', onClick: paintMaskMenu },
     has && { icon: 'flask', label: 'Inpaint test…', meta: 'compare LoRAs on this mask', onClick: async () => { await editToSource(true); compareSheet({ axis: 'lora' }); } },
     { icon: 'image', label: has ? 'Picture + mask as Generate\'s Image source' : 'Picture as Generate\'s Image source', meta: 'img2img', onClick: () => editToSource(true) },
     { icon: 'sliders', label: 'Adjust colours / match to a reference…', onClick: () => Paint.adjOpen() },
     d.sel && { icon: 'crop', label: 'Crop to the selection', onClick: () => Paint.crop() },
-    d.layers.length > 1 && { icon: 'layers', label: 'Flatten all layers', onClick: () => Paint.flattenAll() },
+    d.layers.length > 1 && { icon: 'merge', label: 'Flatten all layers', onClick: () => Paint.flattenAll() },
     { sep: true },
-    { icon: 'gallery', label: 'Save to the Gallery', onClick: () => Paint.saveToGallery().then(() => toast('Saved to the Gallery', 'ok'), e => toast(e.message, 'err')) },
+    { icon: 'tosave', label: 'Save to the Gallery', onClick: () => Paint.saveToGallery().then(() => toast('Saved to the Gallery', 'ok'), e => toast(e.message, 'err')) },
     { icon: 'copy', label: 'Copy the picture', onClick: () => paintCopy(null, false) },
     { icon: 'download', label: 'Download PNG', onClick: async () => download(await Paint.pngBlob(), (d.name || 'image').replace(/[^\w\- ]+/g, '_') + ' edit.png') },
     matchMedia('(any-pointer: fine)').matches && { icon: 'keyboard', label: 'Keyboard shortcuts (?)', onClick: paintKeysSheet },
@@ -3918,7 +3931,7 @@ function savePages(A) {
   m = Modal.open({ title: many ? 'Save ' + plural(A.length, 'page') : 'Save ' + A[0].name, body: h('div', { class: 'stack' }, seg([['png', 'PNG (best quality)'], ['jpg', 'JPG (smaller)']], o.f, v => { o.f = v; }),
     many ? h('button', { class: 'primary', onclick: e => run(e, async () => { const F = []; for (const [i, p] of A.entries()) F.push({ name: String(i + 1).padStart(2, '0') + ' ' + safe(p.name) + '.' + o.f, data: new Uint8Array(await (await blob(p)).arrayBuffer()) }); download(zipStore(F), safe(Projects.cur()?.name || 'Comic') + '.zip'); }) }, icon('download', { cls: 'sm' }), 'Download all as a .zip')
       : h('button', { class: 'primary', onclick: e => run(e, async () => download(await blob(A[0]), safe(A[0].name) + '.' + o.f)) }, icon('download', { cls: 'sm' }), 'Download'),
-    h('button', { onclick: e => run(e, async () => { for (const p of A) await Pics.add(await blob(p), { project: p.project, name: p.name, recipe: null, page: p.key }); App.redraw('gal', true); toast(many ? 'The pages are in the Gallery' : 'Saved to the Gallery', 'ok'); }) }, icon('gallery', { cls: 'sm' }), 'To the Gallery'),
+    h('button', { onclick: e => run(e, async () => { for (const p of A) await Pics.add(await blob(p), { project: p.project, name: p.name, recipe: null, page: p.key }); App.redraw('gal', true); toast(many ? 'The pages are in the Gallery' : 'Saved to the Gallery', 'ok'); }) }, icon('tosave', { cls: 'sm' }), 'To the Gallery'),
     navigator.canShare && !many ? h('button', { onclick: e => run(e, async () => { const f = new File([await blob(A[0])], safe(A[0].name) + '.' + o.f, { type: type() }); if (navigator.canShare({ files: [f] })) await navigator.share({ files: [f] }).catch(() => {}); else toast('This browser can\'t share pictures', 'err'); }) }, icon('open', { cls: 'sm' }), 'Share…') : null,
     !many && all.length > 1 ? h('button', { class: 'ghost', onclick: () => { m.close(); savePages(all); } }, 'All ' + all.length + ' pages…') : null) });
 }
@@ -3956,7 +3969,7 @@ function objBar() {
     else if (t === 'panel' && Obj.on() && a?.k !== 'panel') out.push(h('div', { class: 'l' }, h('span', null, 'Tap a panel to shape it, or cut one.')));
     else if (a && P.length + (all ? 1 : 0)) out.push(...strip(a, P, !all));
     else if (a?.k === 'pic') out.push(head(a), h('div', { class: 'r' }, B('zap', 'To Generate', () => layerToGen(a), 'p'), B('swap', 'Swap', () => { all = true; draw(true); }), B('fx', 'Effects', () => fxSheet(a), fxAny(a) ? 'on' : ''), B('clipto', a.clip ? 'Clipped' : 'Clip', () => Paint.setClip(a, !a.clip), a.clip ? 'on' : ''), B('dots', 'More', () => layerMore(a))));
-    else if (a?.k === 'panel') out.push(head(a, Live.kids(d.layers, a).length ? plural(Live.kids(d.layers, a).length, 'layer') + ' in it' : 'empty'), h('div', { class: 'r' }, B('zap', 'Generate', () => panelToGen(a), 'p'), B('gallery', 'Gallery', () => paintFromStudio(true)), B('fx', 'Border', () => fxSheet(a)), t === 'panel' ? B('trash', 'Delete', () => Paint.delLayer()) : B('comic', 'Shape', () => { Paint.setTool('panel'); Paint.setOpt({ panelMode: 'edit' }); }), B('dots', 'More', () => layerMore(a))));
+    else if (a?.k === 'panel') out.push(head(a, Live.kids(d.layers, a).length ? plural(Live.kids(d.layers, a).length, 'layer') + ' in it' : 'empty'), h('div', { class: 'r' }, B('zap', 'Generate', () => panelToGen(a), 'p'), B('gallery', 'Gallery', () => paintFromStudio(true)), B('border', 'Border', () => fxSheet(a)), t === 'panel' ? B('trash', 'Delete', () => Paint.delLayer()) : B('shape', 'Shape', () => { Paint.setTool('panel'); Paint.setOpt({ panelMode: 'edit' }); }), B('dots', 'More', () => layerMore(a))));
     else if (T) out.push(...textBar(a));
     el.replaceChildren(...out); el.hidden = !out.length;
   };
@@ -4007,15 +4020,15 @@ const EditPane = {
     const penBtn = () => Paint.penSeen || matchMedia('(any-pointer: fine)').matches ? h('button', { class: 'small', 'aria-label': 'Pen settings', onclick: penSheet }, icon('pen', { cls: 'sm' }), 'Pen') : null;
     const selMenu = () => Modal.menu('Selection', [
       { icon: 'x', label: 'Deselect', onClick: () => Paint.deselect() },
-      { icon: 'retry', label: 'Invert (select everything else)', onClick: () => Paint.invertSel() },
-      { icon: 'plus', label: 'Grow by 4 px', onClick: () => Paint.growSel(4) },
-      { icon: 'down', label: 'Shrink by 4 px', onClick: () => Paint.growSel(-4) },
-      { icon: 'sparkle', label: 'Soften the edge (feather 6 px)', onClick: () => Paint.featherSel(6) },
+      { icon: 'half', label: 'Invert (select everything else)', onClick: () => Paint.invertSel() },
+      { icon: 'grow', label: 'Grow by 4 px', onClick: () => Paint.growSel(4) },
+      { icon: 'shrink', label: 'Shrink by 4 px', onClick: () => Paint.growSel(-4) },
+      { icon: 'soft', label: 'Soften the edge (feather 6 px)', onClick: () => Paint.featherSel(6) },
       { sep: true },
       { icon: 'trash', label: 'Delete what is inside (this layer)', onClick: () => Paint.eraseSel() },
       { icon: 'bucket', label: 'Fill with the colour', onClick: () => Paint.fillSel() },
       { icon: 'layers', label: 'Copy to a new layer', onClick: () => Paint.selToLayer(false) },
-      { icon: 'layers', label: 'Cut to a new layer', onClick: () => Paint.selToLayer(true) },
+      { icon: 'scissors', label: 'Cut to a new layer', onClick: () => Paint.selToLayer(true) },
       { icon: 'drag', label: 'Move or resize what is inside', onClick: () => Paint.setTool('move') },
       { icon: 'crop', label: 'Crop the picture to it', onClick: () => Paint.crop() },
       { sep: true },
@@ -4065,13 +4078,27 @@ const EditPane = {
       else if (t === 'picker') opts.append(colorPick(), note('Touch and drag over the picture, lift to take the colour'));
       else if (t === 'hand') opts.append(note('Drag to move around · two fingers to zoom'));
     };
+    const GR = { text: ['bubble', 'text'], paint: ['brush', 'eraser', 'blur', 'smudge', 'noise', 'fill', 'picker'], sel: ['rect', 'lasso', 'poly', 'wand'] }, NAME = { rect: 'Box', poly: 'Polygon', wand: 'Wand', picker: 'Colour', bubble: 'Bubble', move: 'Move', hand: 'Pan' };
+    const nm = k => NAME[k] || PAINT_TOOLS.find(x => x[0] === k)[1], lastOf = g => { const v = Paint.opt().grp?.[g]; return GR[g].includes(v) ? v : GR[g][0]; };
     const drawTools = () => {
+      if (wide) return drawAll(); const t = Paint.tool, pg = !!Paint.doc?.page, mk = !!Paint.maskMode; for (const g in GR) if (GR[g].includes(t) && lastOf(g) !== t) Paint.setOpt({ grp: { ...(Paint.opt().grp || {}), [g]: t } }, true);
+      const btn = (ic, name, label, on, tap, more) => {
+        let tm = 0, held = false; const el = h('button', { class: 'pt-g' + (on ? ' on' : '') + (more ? ' more' : ''), 'aria-label': label, 'aria-pressed': String(!!on), ...(more ? { 'aria-haspopup': 'menu' } : {}), onclick: () => { if (held) { held = false; return; } tap(el); }, oncontextmenu: e => { if (more) e.preventDefault(); } }, icon(ic), h('span', null, name));
+        if (more) { el.addEventListener('pointerdown', () => { held = false; clearTimeout(tm); tm = setTimeout(() => { held = true; if (!$('.popm.tools')) more(el); }, 380); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(k, () => clearTimeout(tm)); } return el;
+      };
+      const pop = (el, items) => { const close = popBox(el, h('div', { class: 'tp' }, items.map(([ic, name, on, fn]) => h('button', { role: 'menuitemradio', 'aria-checked': String(!!on), 'aria-label': name, class: on ? 'on' : '', onclick: () => { close(); fn(); } }, icon(ic), h('span', null, name)))), false, 'tools'); };
+      const one = k => btn(PAINT_ICON[k], nm(k), nm(k), t === k, () => Paint.setTool(k)), group = g => { const k = lastOf(g), on = GR[g].includes(t), open = el => pop(el, GR[g].map(x => [PAINT_ICON[x], nm(x), x === t, () => Paint.setTool(x)])); return btn(PAINT_ICON[k], nm(k), nm(k) + ' (and more tools)', on, el => on ? open(el) : Paint.setTool(k), open); };
+      const mask = () => Paint.setMaskMode(!Paint.maskMode), rest = el => pop(el, [pg ? ['mask', mk ? 'Stop mask' : 'Mask', mk, mask] : ['comic', 'Panels', t === 'panel', () => Paint.setTool('panel')], ['sliders', 'Adjust', false, () => Paint.adjOpen()], ['pose', 'Pose', false, () => openPoser()]]);
+      const inRest = pg ? mk : t === 'panel';
+      tools.replaceChildren(one('move'), pg ? one('panel') : btn('mask', 'Mask', 'Inpaint mask', mk, mask), group('text'), group('paint'), group('sel'), one('hand'), btn(inRest ? pg ? 'mask' : 'comic' : 'wrench', inRest ? pg ? 'Mask' : 'Panels' : 'Other', 'Other tools', inRest, rest, rest)); if (!pg && mk) tools.children[1].classList.add('blue');
+    };
+    const drawAll = () => {
       tools.innerHTML = '';
       tools.append(h('button', { class: 'pt-tool pt-mtool' + (Paint.maskMode ? ' on' : ''), 'aria-label': 'Inpaint mask', title: 'Inpaint mask (Q)', 'aria-pressed': String(!!Paint.maskMode), onclick: () => Paint.setMaskMode(!Paint.maskMode) }, icon('mask')), h('span', { class: 'pt-sep' }));
       const first = ['move', 'panel', 'bubble', 'text'], T = Paint.doc?.page ? [...first.map(k => PAINT_TOOLS.find(x => x[0] === k)), ...PAINT_TOOLS.filter(x => !first.includes(x[0]))] : PAINT_TOOLS; if (Paint.doc?.page) tools.replaceChildren();
       for (const [k, label, key] of T) tools.append(h('button', { class: 'pt-tool' + (Paint.tool === k ? ' on' : ''), 'aria-label': label, title: `${label} (${key.toUpperCase()})`, 'aria-pressed': String(Paint.tool === k), onclick: () => Paint.setTool(k) }, icon(PAINT_ICON[k])));
       tools.append(h('span', { class: 'pt-sep' }), h('button', { class: 'pt-tool', 'aria-label': 'Adjust colours', title: 'Adjust colours (U)', onclick: () => Paint.adjOpen() }, icon('sliders')),
-        h('button', { class: 'pt-tool', 'aria-label': 'Pose figure', title: 'Pose a 3D figure', onclick: () => openPoser() }, icon('user')));
+        h('button', { class: 'pt-tool', 'aria-label': 'Pose figure', title: 'Pose a 3D figure', onclick: () => openPoser() }, icon('pose')));
     };
     let actsKey = '';
     const drawActs = force => {
@@ -4083,7 +4110,7 @@ const EditPane = {
         h('button', { class: 'icon pt-lay', 'aria-label': 'Layers', title: 'Layers', onclick: () => layersSheet() }, icon('layers'), h('span', { class: 'pt-badge' }, String(d.layers.length))),
         h('button', { class: 'icon', 'aria-label': 'Undo', title: 'Undo (Ctrl+Z)', disabled: !Paint.undoStack.length && !Paint.float && !Paint.poly, onclick: () => Paint.undo() }, icon('undo')),
         h('button', { class: 'icon', 'aria-label': 'Redo', title: 'Redo', disabled: !Paint.redoStack.length, onclick: () => Paint.redo() }, icon('redo')),
-        h('button', { class: 'icon', 'aria-label': 'Save to the Gallery', title: 'Save to the Gallery (Ctrl+S)', onclick: e => busy(e.currentTarget, '…', async () => { await Paint.saveToGallery(); toast('Saved to the Gallery', 'ok'); }) }, icon('gallery')),
+        h('button', { class: 'icon', 'aria-label': 'Save to the Gallery', title: 'Save to the Gallery (Ctrl+S)', onclick: e => busy(e.currentTarget, '…', async () => { await Paint.saveToGallery(); toast('Saved to the Gallery', 'ok'); }) }, icon('tosave')),
         h('button', { class: 'icon', 'aria-label': 'More', title: 'More', onclick: () => Modal.menu(Paint.doc?.name || 'Picture', editMore()) }, icon('more')),
         d.page ? h('button', { class: 'primary pt-copy', onclick: () => savePages([Pages.get(d.key) || { key: d.key, name: d.name }]) }, icon('download', { cls: 'sm' }), 'Save page') : h('button', { class: 'primary pt-copy', onclick: e => has ? busy(e.currentTarget, 'Sending…', () => editToSource(true)) : (Paint.setMaskMode(true), toast('Paint over what should change, then Use in Generate')) }, icon(has ? 'zap' : 'mask', { cls: 'sm' }), has ? 'Use in Generate' : 'Mask an area'));
     };
@@ -4150,7 +4177,7 @@ const EditPane = {
           h('button', { onclick: () => pickLocalImage(f => paintReceive(f, f.name.replace(/\.\w+$/, ''))) }, icon('upload', { cls: 'sm' }), 'Device'),
           h('button', { onclick: paintNewBlank }, icon('plus', { cls: 'sm' }), 'Blank'),
           h('button', { onclick: () => Pages.of().length ? pagesSheet() : newPageSheet() }, icon('comic', { cls: 'sm' }), Pages.of().length ? 'Comic pages' : 'Comic page'),
-          h('button', { onclick: () => openPoser() }, icon('user', { cls: 'sm' }), 'Pose a figure')),
+          h('button', { onclick: () => openPoser() }, icon('pose', { cls: 'sm' }), 'Pose a figure')),
         pasteBox(b => paintReceive(b), 'Or long-press here, then tap Paste')));
     };
     const layout = () => {
@@ -4884,7 +4911,7 @@ const PoserScreen = {
   more() {
     return [
       { icon: 'brush', label: 'Back to the image editor', onClick: () => PoserUI.close() },
-      { icon: 'retry', label: 'Reset the pose', onClick: () => PoserScreen._api?.preset(0) },
+      { icon: 'restart', label: 'Reset the pose', onClick: () => PoserScreen._api?.preset(0) },
     ];
   },
   render(v, main) {
@@ -4960,7 +4987,7 @@ const PoserScreen = {
     const drawBars = () => {
       bar1.innerHTML = ''; bar2.innerHTML = ''; if (!Poser.st || !fig) return;
       const b = (ic, label, fn, extra = {}) => h('button', { class: 'po-btn', 'aria-label': label, title: label, onclick: fn, ...extra }, icon(ic, { cls: 'sm' }), h('span', null, label));
-      bar1.append(b('user', 'Poses', posesSheet), b('users', 'Body', bodySheet), b('image', 'Camera', camSheet), b('flip', 'Mirror', mirrorMenu), b('undo', 'Undo', undo, { disabled: !hist.length }));
+      bar1.append(b('pose', 'Poses', posesSheet), b('users', 'Body', bodySheet), b('image', 'Camera', camSheet), b('flip', 'Mirror', mirrorMenu), b('undo', 'Undo', undo, { disabled: !hist.length }));
       bar2.append(seg([['shaded', 'Shaded'], ['silhouette', 'Silhouette'], ['skin', 'Skin']], Poser.st.look, val => { Poser.st.look = val; Poser.save(); highlight(); }),
         h('button', { class: 'primary po-place', onclick: e => busy(e.currentTarget, '…', place) }, icon('check', { cls: 'sm' }), Paint.doc ? 'Place in picture' : 'New picture'));
     };
