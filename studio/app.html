@@ -419,7 +419,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
 .stack { display: flex; flex-direction: column; gap: 8px; }
 </style>
-<meta name="publish-note" content="v2.7.0: shape bubbles by hand, draw your own">
+<meta name="publish-note" content="v2.8.0: looks for sound effects, 3D block, hollow, gradient strokes">
 </head>
 <body>
 <div id="app"></div>
@@ -427,7 +427,7 @@ button.vbtn { flex: none; min-height: 36px; min-width: 0; padding: 0 9px; gap: 6
 <div id="toast-root"></div>
 <script>
 'use strict';
-const APP_VERSION = '2.7.0';
+const APP_VERSION = '2.8.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -3170,6 +3170,7 @@ const LAYER_KIND = { pic: 'Picture', panel: 'Panel', text: 'Text' };
 const FX_DEF = {
   s1: { on: false, w: 12, pos: 'out', color: '#ffffff' }, s2: { on: false, w: 10, color: '#111111' },
   sh: { on: false, ang: 45, dist: 14, blur: 0, color: '#000000', op: 0.5 }, gl: { on: false, size: 24, color: '#ffe08a', op: 0.9 }, ov: { on: false, color: '#111111', op: 1 },
+  ol: { on: false, w: 4, dist: 12, ang: 42, color: '#111111', front: false }, d3: { on: false, dist: 20, ang: 45, color: '#7a1512' }, hol: { on: false }, cut: { on: false, n: 5, w: 5, ang: -7 },
 };
 const fxGet = (l, k) => ({ ...FX_DEF[k], ...(l.fx?.[k] || {}) }), fxAny = l => !!l.fx && Object.keys(FX_DEF).some(k => l.fx[k]?.on);
 const polyBox = pts => { const X = pts.map(p => p.x), Y = pts.map(p => p.y), x = Math.min(...X), y = Math.min(...Y); return { x, y, w: Math.max(...X) - x, h: Math.max(...Y) - y }; };
@@ -3284,27 +3285,31 @@ const Live = {
     const fx = fxAny(l) ? this.fxOf(l) : null, ov = l.fx?.ov?.on ? fxGet(l, 'ov') : null, a0 = g.globalAlpha, op = l.op * a0;
     if (!fx && !kids.length && !(l.k === 'panel' && (l.bl?.length || l.pf || l.soft))) { if (l.k === 'text' && op < 1) { const o = this.spare(g); this.raw(o.g, l); g.globalAlpha = op; this.flat(g, o.c); o.free(); } else { g.globalAlpha = op; this.raw(g, l); } g.globalAlpha = a0; return; }
     if (l.k === 'panel' && op === 1) return this.panel(g, l, kids, fx, ov);
-    const o = this.spare(g);
+    const o = this.spare(g), px = l.k !== 'panel' && l.fx, hol = px && l.fx.hol?.on && (l.fx.s1?.on || l.fx.s2?.on || l.fx.ol?.on);
     if (l.k === 'panel') this.panel(o.g, l, kids, fx, ov);
     else {
-      const c = this.spare(g); this.raw(c.g, l); if (ov) this.tint(c.g, ov); for (const k of kids) { const m = this.grp(k, kids); if (m !== false) this.atop(c.g, k, m); }
-      this.part(o.g, l, fx, 'under'); this.flat(o.g, c.c); c.free(); this.part(o.g, l, fx, 'top');
+      const c = this.spare(g); this.raw(c.g, l); if (ov) this.tint(c.g, ov, ov.g && this.box(l)); for (const k of kids) { const m = this.grp(k, kids); if (m !== false) this.atop(c.g, k, m); }
+      this.part(o.g, l, fx, 'under'); if (!hol) this.flat(o.g, c.c); c.free(); this.part(o.g, l, fx, 'top'); if (px && l.fx.cut?.on) this.gaps(o.g, l, fxGet(l, 'cut'));
     }
     g.globalAlpha = op; this.flat(g, o.c); g.globalAlpha = a0; o.free();
   },
-  tint(g, ov) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = ov.op; g.fillStyle = ov.color; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); },
+  gaps(g, l, v) {
+    const b = this.box(l), r = Ink.rnd(5), L = Math.hypot(b.w, b.h), H = Math.abs(Math.cos(v.ang * Math.PI / 180)) * b.h * (l.k === 'text' ? 0.72 : 1) + Math.abs(Math.sin(v.ang * Math.PI / 180)) * b.w * 0.5; g.save(); g.globalCompositeOperation = 'destination-out'; g.translate(b.x + b.w / 2, b.y + b.h / 2); g.rotate(v.ang * Math.PI / 180); g.fillStyle = '#000000';
+    for (let i = 0; i < v.n; i++) { const y = ((i + 0.5 + (r() - 0.5) * 0.4) / v.n - 0.5) * H * 0.9, w = v.w * (0.5 + r()), e = (r() - 0.5) * 0.012 * L; g.beginPath(); g.moveTo(-L, y - w / 2 - e); g.lineTo(L, y - w / 2 + e); g.lineTo(L, y + w * 0.3 + e); g.lineTo(-L, y + w / 2 - e); g.closePath(); g.fill(); } g.restore();
+  },
+  tint(g, ov, b) { if (b) { g.save(); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = ov.op; g.fillStyle = Ink.style(g, ov.g, [b.x, b.y, b.x + b.w, b.y + b.h]); g.fillRect(b.x - 9, b.y - 9, b.w + 18, b.h + 18); g.restore(); return; } g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = ov.op; g.fillStyle = ov.color; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); },
   atop(g, k, grp) { const o = this.spare(g); this.one(o.g, k, [], grp, g.canvas); g.globalCompositeOperation = 'source-atop'; this.flat(g, o.c); g.globalCompositeOperation = 'source-over'; o.free(); },
   panel(g, l, kids, fx, ov) {
     const S = this.slices(l), cut = S.length > 1, P = this.panelPath(l), bl = l.soft > 0 ? [] : l.bl, s1 = bl ? { ...FX_DEF.s1 } : fxGet(l, 's1'), s2 = bl ? { ...FX_DEF.s2 } : fxGet(l, 's2'), o1 = !s1.on ? 0 : s1.pos === 'out' ? s1.w : s1.pos === 'mid' ? s1.w / 2 : 0, size = Math.min(...Object.values(polyBox(l.pts)).slice(2));
     const line = (w, c) => { g.save(); g.lineJoin = 'miter'; g.miterLimit = 6; g.lineWidth = w; g.strokeStyle = c; g.stroke(P); g.restore(); }, put = L => { for (const k of L) { const m = this.grp(k, L); if (m !== false) this.one(g, k, [], m); } }, pics = cut ? kids.filter(k => k.k !== 'text') : kids, words = cut ? kids.filter(k => k.k === 'text') : [], drawn = () => S.forEach((p, i) => Ink.border(g, p, bl, (l.sh?.seed || 7) + i * 13, size));
     if (l.soft > 0) {
       const o = this.spare(g), back = g; this.part(g, l, fx, 'under'); const b = polyBox(l.pts), e = l.soft * 3; g = o.g; g.fillStyle = l.pf ? Ink.style(g, l.pf, [b.x, b.y, b.x + b.w, b.y + b.h]) : l.fill || '#ffffff'; if (l.pf?.t !== 'n') { g.globalAlpha = l.pf?.a ?? 1; g.fillRect(b.x - e, b.y - e, b.w + 2 * e, b.h + 2 * e); g.globalAlpha = 1; } if (cut && (l.cut.rep || l.cut.dark)) S.forEach((p, i) => { g.save(); g.beginPath(); polyPath(g, p); g.clip(); g.transform(...this.sliceMat(l, i)); put(pics); g.restore(); }); else put(pics); put(words);
-      if (ov) { g.globalAlpha = ov.op; g.fillStyle = ov.color; g.fillRect(b.x - e, b.y - e, b.w + 2 * e, b.h + 2 * e); g.globalAlpha = 1; } const m = this.spare(back); this.raw(m.g, l); g.globalCompositeOperation = 'destination-in'; this.flat(g, m.c); g.globalCompositeOperation = 'source-over'; m.free(); this.flat(back, o.c); o.free(); return;
+      if (ov) { g.globalAlpha = ov.op; g.fillStyle = ov.g ? Ink.style(g, ov.g, [b.x, b.y, b.x + b.w, b.y + b.h]) : ov.color; g.fillRect(b.x - e, b.y - e, b.w + 2 * e, b.h + 2 * e); g.globalAlpha = 1; } const m = this.spare(back); this.raw(m.g, l); g.globalCompositeOperation = 'destination-in'; this.flat(g, m.c); g.globalCompositeOperation = 'source-over'; m.free(); this.flat(back, o.c); o.free(); return;
     }
     this.part(g, l, fx, 'under'); if (s2.on) line(2 * (o1 + s2.w), s2.color); if (s1.on && s1.pos === 'out') line(2 * s1.w, s1.color);
     g.save(); if (l.pf) { if (l.pf.t !== 'n') { const b = polyBox(l.pts), a = g.globalAlpha; g.globalAlpha = a * (l.pf.a ?? 1); g.fillStyle = Ink.style(g, l.pf, [b.x, b.y, b.x + b.w, b.y + b.h]); g.fill(P); g.globalAlpha = a; } } else { g.fillStyle = l.fill || '#ffffff'; g.fill(P); } g.clip(P);
     if (cut && (l.cut.rep || l.cut.dark)) S.forEach((p, i) => { const d = this.sliceDark(l, i); g.save(); g.beginPath(); polyPath(g, p); g.clip(); g.save(); g.transform(...this.sliceMat(l, i)); put(pics); g.restore(); if (d) { g.globalAlpha = Math.min(1, Math.abs(d)); g.fillStyle = d > 0 ? '#05060f' : '#ffffff'; g.beginPath(); polyPath(g, p); g.fill(); } g.restore(); }); else put(pics);
-    if (ov) { g.globalAlpha = ov.op; g.fillStyle = ov.color; g.fill(P); g.globalAlpha = 1; }
+    if (ov) { const b = ov.g && polyBox(l.pts); g.globalAlpha = ov.op; g.fillStyle = ov.g ? Ink.style(g, ov.g, [b.x, b.y, b.x + b.w, b.y + b.h]) : ov.color; g.fill(P); g.globalAlpha = 1; }
     if (s1.on && s1.pos === 'in') line(2 * s1.w, s1.color); g.restore(); if (s1.on && s1.pos === 'mid') line(s1.w, s1.color); if (bl?.length) drawn();
     if (words.length) {
       const edge = this.outline(l).p, w = bl ? (bl[0]?.pos === 'out' ? 0 : (bl[0]?.w || 0) / (bl[0]?.pos === 'in' ? 1 : 2)) : !s1.on || s1.pos === 'out' ? 0 : s1.pos === 'in' ? s1.w : s1.w / 2; g.save(); g.beginPath(); polyPath(g, edge); g.clip(); put(words); g.restore(); const I = w && !l.sh?.k ? this.inset(edge, w + 0.5) : null;
@@ -3317,27 +3322,33 @@ const Live = {
     const q = this.cur(l), pan = l.k === 'panel', rough = Obj.drag && Obj.drag.kind !== 'move';
     const key = [JSON.stringify(l.fx), q.x ? [q.x.s, q.x.r, q.x.flip] : '', l.ver, l._try ? q.id : l.of ? q.c.width + '.' + (this.pic(l)?.ver || 0) : '', l.k === 'text' ? JSON.stringify(l.t) + Fonts.ver + (l._grp ? l._grp.map(o => JSON.stringify([o.t, o.x.cx - l.x.cx, o.x.cy - l.x.cy, o.x.r])).join() : '') + (l.clip && l.t.b === 'ink' ? JSON.stringify(this.vis(l)) : '') : '', pan ? JSON.stringify([l.pts, l.cut, l.sh, l.bl, l.soft]) : '', rough ? 'r' : ''].join('|');
     if (l._fx?.key === key) return l._fx; if (Paint.stroke?.l === l && l._fx) return l._fx;
-    const s1 = fxGet(l, 's1'), s2 = fxGet(l, 's2'), sh = fxGet(l, 'sh'), gl = fxGet(l, 'gl');
+    const s1 = fxGet(l, 's1'), s2 = fxGet(l, 's2'), sh = fxGet(l, 'sh'), gl = fxGet(l, 'gl'), d3 = fxGet(l, 'd3'), ol = pan ? { ...FX_DEF.ol } : fxGet(l, 'ol'), hol = !pan && l.fx?.hol?.on && (s1.on || s2.on || ol.on);
     if (pan && l.bl) { s1.on = s2.on = false; const q = l.bl, w = (q[0]?.w || 0) * (q[0]?.pos === 'out' ? 1 : q[0]?.pos === 'in' ? 0 : 0.5) + q.slice(1).reduce((n, z) => n + z.w, 0); if (w && !(l.soft > 0)) { s1.on = true; s1.pos = 'out'; s1.w = w; } }
     const out1 = !s1.on ? 0 : s1.pos === 'out' ? s1.w : s1.pos === 'mid' ? s1.w / 2 : 0, in1 = !s1.on || s1.pos === 'out' ? 0 : s1.pos === 'mid' ? s1.w / 2 : s1.w, all = out1 + (s2.on ? s2.w : 0);
-    const res = { key, under: null, top: null }; l._fx = res; if (!(s1.on || s2.on || sh.on || gl.on) || (pan && !sh.on && !gl.on)) return res;
+    const res = { key, under: null, top: null }; l._fx = res; if (!(s1.on || s2.on || sh.on || gl.on || d3.on || ol.on) || (pan && !sh.on && !gl.on && !d3.on)) return res;
     const b = this.box(l, true); if (!(b.w > 0 && b.h > 0)) return res;
-    const pad = Math.ceil(all + Math.max(sh.on ? sh.dist + sh.blur * 2.5 : 0, gl.on ? gl.size * 2.5 : 0)) + 3, bw = b.w + 2 * pad, bh = b.h + 2 * pad, k = bw * bh > 2.2e6 || rough ? Math.min(1, Math.sqrt((rough ? 4e5 : 2.2e6) / (bw * bh))) : 1;
+    const pad = Math.ceil(Math.max(all + (d3.on ? d3.dist : 0) + Math.max(sh.on ? sh.dist + sh.blur * 2.5 : 0, gl.on ? gl.size * 2.5 : 0), ol.on ? ol.dist + ol.w : 0)) + 3, bw = b.w + 2 * pad, bh = b.h + 2 * pad, k = bw * bh > 2.2e6 || rough ? Math.min(1, Math.sqrt((rough ? 4e5 : 2.2e6) / (bw * bh))) : 1;
     const W = Math.ceil(bw * k), H = Math.ceil(bh * k); Object.assign(res, { x: b.x - pad, y: b.y - pad, k });
     const sil = mkCanvas(W, H), sg = sil.getContext('2d', { willReadFrequently: true }); sg.scale(k, k); sg.translate(-res.x, -res.y); const bk = this.back; this.back = null; this.raw(sg, l, q.x && !pan && !isPx(l) ? { ...q.x, cx: 0, cy: 0 } : undefined); this.back = bk;
     const A = sg.getImageData(0, 0, W, H).data, N = W * H; let D = null;
-    if (all > 0 || in1 > 0) {
+    if (all > 0 || in1 > 0 || ol.on) {
       const o = new Float64Array(N), i2 = new Float64Array(N), a0 = l.of ? 0.08 : 0.004, a1 = l.of ? 0.9 : 0.996; for (let i = 0; i < N; i++) { const a = A[i * 4 + 3] / 255; if (a <= a0) { o[i] = 1e12; } else if (a >= a1) { i2[i] = 1e12; } else { const d = 0.5 - a; o[i] = d > 0 ? d * d : 0; i2[i] = d < 0 ? d * d : 0; } }
-      edt2(o, W, H); if (in1 > 0) edt2(i2, W, H); D = new Float32Array(N); for (let i = 0; i < N; i++) D[i] = (Math.sqrt(o[i]) - (in1 > 0 ? Math.sqrt(i2[i]) : A[i * 4 + 3] > 253 ? 3 : 0)) / k;
+      edt2(o, W, H); if (in1 > 0 || ol.on) edt2(i2, W, H); D = new Float32Array(N); for (let i = 0; i < N; i++) D[i] = (Math.sqrt(o[i]) - (in1 > 0 || ol.on ? Math.sqrt(i2[i]) : A[i * 4 + 3] > 253 ? 3 : 0)) / k;
     }
     const paint = (color, cov) => { const c = mkCanvas(W, H), g = c.getContext('2d'), im = g.createImageData(W, H), P = im.data, [r, gg, bb] = hexRgb(color); for (let i = 0; i < N; i++) { const a = cov(i); if (a > 0) { P[i * 4] = r; P[i * 4 + 1] = gg; P[i * 4 + 2] = bb; P[i * 4 + 3] = a >= 1 ? 255 : a * 255; } } g.putImageData(im, 0, 0); return c; };
-    const under = mkCanvas(W, H), ug = under.getContext('2d'), shape = color => paint(color, D && all > 0 ? i => (all - D[i]) * k + 0.5 : i => A[i * 4 + 3] / 255);
+    const lineOf = (v, cov) => { const c = paint(v.color, cov); if (v.g) { const g = c.getContext('2d'), e = pad - all; g.globalCompositeOperation = 'source-in'; g.fillStyle = Ink.style(g, v.g, [e * k, e * k, W - e * k, H - e * k]); g.fillRect(0, 0, W, H); } return c; }, line = (g, v, cov) => { g.globalAlpha = v.a ?? 1; g.drawImage(lineOf(v, cov), 0, 0); g.globalAlpha = 1; };
+    const under = mkCanvas(W, H), ug = under.getContext('2d'), flat = color => paint(color, D && all > 0 ? i => (all - D[i]) * k + 0.5 : i => A[i * 4 + 3] / 255);
+    const block = color => { let c = flat(color); const a = d3.ang * Math.PI / 180, n = Math.max(1, d3.dist * k), ux = Math.cos(a), uy = Math.sin(a); for (let at = 0; at < n;) { const s = Math.min(Math.max(at, 1), n - at), q = mkCanvas(W, H), g = q.getContext('2d'); g.drawImage(c, 0, 0); g.drawImage(c, ux * s, uy * s); c = q; at += s; } return c; }, shape = color => d3.on ? block(color) : flat(color);
     if (gl.on) { ug.globalAlpha = gl.op; ug.filter = `blur(${Math.max(0.5, gl.size * k / 1.6)}px)`; const s = shape(gl.color); ug.drawImage(s, 0, 0); ug.drawImage(s, 0, 0); ug.filter = 'none'; ug.globalAlpha = 1; }
     if (sh.on) { ug.globalAlpha = sh.op; if (sh.blur > 0) ug.filter = `blur(${sh.blur * k}px)`; const a = sh.ang * Math.PI / 180; ug.drawImage(shape(sh.color), Math.cos(a) * sh.dist * k, Math.sin(a) * sh.dist * k); ug.filter = 'none'; ug.globalAlpha = 1; }
+    if (d3.on) ug.drawImage(block(d3.color), 0, 0);
     if (!pan) {
+      const thin = g => { const a = ol.ang * Math.PI / 180, w = ol.w / 2; g.drawImage(paint(ol.color, i => clamp((w - Math.abs(D[i])) * k + 0.5, 0, 1)), Math.cos(a) * ol.dist * k, Math.sin(a) * ol.dist * k); };
       const ring = R => i => { const d = D[i]; return d < -2 ? 0 : (R - d) * k + 0.5; };
-      if (s2.on) ug.drawImage(paint(s2.color, ring(all)), 0, 0); if (out1 > 0) ug.drawImage(paint(s1.color, ring(out1)), 0, 0);
-      if (in1 > 0) res.top = paint(s1.color, i => { const a = A[i * 4 + 3] / 255; return a <= 0 ? 0 : clamp((D[i] + in1) * k + 0.5, 0, 1) * a; });
+      const see = (s1.a ?? 1) < 1 || Ink.seeThrough(s1.g), r2 = ring(all), r1 = ring(out1); if (s2.on) line(ug, s2, out1 > 0 && see ? i => Math.min(r2(i), 1 - clamp(r1(i), 0, 1)) : r2); if (out1 > 0) line(ug, s1, r1);
+      if (hol) { ug.globalCompositeOperation = 'destination-out'; ug.drawImage(sil, 0, 0); ug.globalCompositeOperation = 'source-over'; } if (ol.on && !ol.front) thin(ug);
+      if (in1 > 0) line((res.top = mkCanvas(W, H)).getContext('2d'), s1, i => { const a = A[i * 4 + 3] / 255; return a <= 0 ? 0 : clamp((D[i] + in1) * k + 0.5, 0, 1) * a; });
+      if (ol.on && ol.front) { res.top = res.top || mkCanvas(W, H); thin(res.top.getContext('2d')); }
     }
     res.under = under; return res;
   },
@@ -3877,9 +3888,9 @@ const PANEL_FX = (w = 10) => ({ s1: { on: w > 0, w, pos: 'mid', color: '#111111'
 function mkPanel(pts, like) { const d = Paint.doc; return { id: uid('ly_'), name: 'Panel ' + (d.layers.filter(l => l.k === 'panel').length + 1), c: null, vis: true, op: like?.op ?? 1, ver: 1, k: 'panel', pts, fill: like?.fill || '#ffffff', fx: like ? like.fx : d.bl ? {} : PANEL_FX(d.border ?? 10), ...(like ? Object.fromEntries(['bl', 'pf', 'soft'].filter(k => like[k] !== undefined).map(k => [k, like[k]])) : d.bl ? { bl: d.bl } : {}), ...(like?.cut ? { cut: { ...like.cut, at: undefined } } : {}) }; }
 function newText(p, b) {
   const d = Paint.doc; if (Paint.full()) return; const o = Paint.opt(), k = b === 'none' ? 'sfx' : 'talk', last = o['txt_' + k] || {}, base = Math.round(Math.min(d.w, d.h * 0.67) / (k === 'sfx' ? 11 : 30));
-  const t = { s: '', font: k === 'sfx' ? 'Bangers' : 'Comic Neue', bold: k !== 'sfx', it: false, caps: true, al: 'center', color: '#111111', lh: 1.1, b: b || 'ink', auto: true, ...(b ? {} : { g: { k: 'soft', un: 0.5 }, pf: { t: 'c', c: '#ffffff', a: 1 }, ts: '', wr: 'tall' }), ...last, ...(b ? {} : { b: 'ink' }), size: Math.round((last.rel || 1) * base) || base, tail: null }; delete t.rel; for (const q of ['fill', 'line', 'lw']) delete t[q];
+  const t = { s: '', font: k === 'sfx' ? 'Bangers' : 'Comic Neue', bold: k !== 'sfx', it: false, caps: true, al: 'center', color: '#111111', lh: 1.1, b: b || 'ink', auto: true, ...(b ? {} : { g: { k: 'soft', un: 0.5 }, pf: { t: 'c', c: '#ffffff', a: 1 }, ts: '', wr: 'tall' }), ...last, ...(b ? {} : { b: 'ink' }), size: Math.round((last.rel || 1) * base) || base, tail: null }; delete t.rel; delete t.fx; for (const q of ['fill', 'line', 'lw']) delete t[q];
   if (!b) { t.g = { ...t.g, seed: Ink.new(), o: undefined }; t.pl = last.pl ? last.pl.map(q => ({ ...q, w: Math.max(0.5, Math.round(q.w * t.size * 2) / 2), soft: q.soft ? q.soft * t.size : undefined })) : [{ w: Ink.lw(t), c: '#111111', a: 1, st: 'ink', lv: 0.5 }]; if (last.soft) t.soft = last.soft * t.size; if (t.ts) { const L = Txt.lay(t); t.tail = { x: L.bw * 0.22, y: L.bh / 2 + t.size * (t.ts === 'spike' ? 1 : t.ts === 'dots' ? 2.8 : 1.9) }; } }
-  Paint.tx(k === 'sfx' ? 'New text' : 'New bubble', () => { const l = { id: uid('ly_'), name: '', c: null, vis: true, op: 1, ver: 1, k: 'text', t, x: { cx: p.x, cy: p.y, s: 1, r: 0, flip: false }, ...(k === 'sfx' ? { fx: { s1: { on: true, w: Math.round(base / 9), pos: 'out', color: '#ffffff' } } } : {}) }; d.layers.push(l); d.active = d.layers.length - 1; });
+  Paint.tx(k === 'sfx' ? 'New text' : 'New bubble', () => { const l = { id: uid('ly_'), name: '', c: null, vis: true, op: 1, ver: 1, k: 'text', t, x: { cx: p.x, cy: p.y, s: 1, r: 0, flip: false }, ...(k === 'sfx' ? { fx: last.fx ? fxTimes(last.fx, t.size) : { s1: { on: true, w: Math.round(base / 9), pos: 'out', color: '#ffffff' } } } : {}) }; d.layers.push(l); d.active = d.layers.length - 1; });
   Fonts.use(t.font, t.fs); Paint.emit('type');
 }
 const layerName = l => l.k === 'text' ? (l.name || (l.t.s.trim() ? '“' + trunc(l.t.s.replace(/\s+/g, ' ').trim(), 26) + '”' : l.t.b === 'none' ? 'Text' : 'Bubble')) : l.name || LAYER_KIND[l.k] || 'Layer';
@@ -4349,22 +4360,44 @@ function layerList() {
   draw(); return { body, draw };
 }
 function fxSheet(l) {
-  const body = h('div', { class: 'fxs' }); let m;
+  const body = h('div', { class: 'fxs' }), big0 = Math.max(30, Math.round(Math.min(Paint.doc.w, Paint.doc.h) / 14)); let m;
   const set = (k, patch) => Paint.live(l, { fx: { ...(l.fx || {}), [k]: { ...fxGet(l, k), ...patch } } }, 'Effects');
-  const one = (k, name, kids) => { const v = fxGet(l, k); return h('div', { class: 'fx1' + (v.on ? ' on' : '') }, uiSwitch(v.on, name, on => { set(k, { on }); Paint.flush(); draw(); }), v.on ? h('div', { class: 'fx1b' }, kids(v)) : null); };
+  const one = (k, name, kids) => { const v = fxGet(l, k); return h('div', { class: 'fx1' + (v.on ? ' on' : '') }, uiSwitch(v.on, name, on => { set(k, { on }); if (k === 'hol' && on && !fxGet(l, 's1').on && !fxGet(l, 'ol').on) set('s1', { on: true, pos: 'mid', w: Math.max(3, Math.round(big0 / 8)) }); Paint.flush(); draw(); }), v.on ? h('div', { class: 'fx1b' }, kids(v)) : null); };
+  const ink = (k, v) => paintEd(() => { const z = fxGet(l, k); return z.g ? { ...z.g, t: 'g', a: z.a } : { t: 'c', c: z.color, a: z.a }; }, p => set(k, p.t === 'g' ? { g: { ...p, a: undefined }, a: p.a } : { g: undefined, color: p.c || v.color, a: p.a }), [['c', 'Colour'], ['g', 'Gradient']], () => draw());
   const draw = () => {
     const P = SETTINGS.fxPresets || [], big = Math.max(30, Math.round(Math.min(Paint.doc.w, Paint.doc.h) / 14));
     body.replaceChildren(...present([
-      l.k === 'panel' ? null : one('s1', 'Stroke', v => [uiRange('Width', 1, big, 1, v.w, px, w => set('s1', { w })), h('div', { class: 'row' }, seg([['out', 'Outside'], ['mid', 'Centre'], ['in', 'Inside']], v.pos, pos => { set('s1', { pos }); Paint.flush(); }), uiColor('', v.color, color => set('s1', { color })))]),
-      l.k === 'panel' ? null : one('s2', 'Second stroke, around it', v => [uiRange('Width', 1, big, 1, v.w, px, w => set('s2', { w })), uiColor('Colour', v.color, color => set('s2', { color }))]),
+      l.k === 'panel' ? null : one('s1', 'Stroke', v => [uiRange('Width', 1, big, 1, v.w, px, w => set('s1', { w })), seg([['out', 'Outside'], ['mid', 'Centre'], ['in', 'Inside']], v.pos, pos => { set('s1', { pos }); Paint.flush(); draw(); }), ...ink('s1', v)]),
+      l.k === 'panel' ? null : one('s2', 'Second stroke, around it', v => [uiRange('Width', 1, big, 1, v.w, px, w => set('s2', { w })), ...ink('s2', v)]),
+      l.k === 'panel' ? null : one('ol', 'Thin outline beside it', v => [uiRange('Width', 1, big / 2, 0.5, v.w, px, w => set('ol', { w })), uiRange('Distance', 0, big, 1, v.dist, px, dist => set('ol', { dist })), uiRange('Angle', -180, 180, 5, v.ang, deg, ang => set('ol', { ang })), h('div', { class: 'row' }, uiColor('Colour', v.color, color => set('ol', { color })), uiSwitch(v.front, 'In front', front => { set('ol', { front }); Paint.flush(); }))]),
+      one('d3', '3D block', v => [uiRange('Depth', 2, big * 2, 1, v.dist, px, dist => set('d3', { dist })), uiRange('Angle', -180, 180, 5, v.ang, deg, ang => set('d3', { ang })), uiColor('Colour', v.color, color => set('d3', { color }))]),
       one('sh', 'Shadow', v => [uiRange('Distance', 0, big * 2, 1, v.dist, px, dist => set('sh', { dist })), uiRange('Angle', -180, 180, 5, v.ang, deg, ang => set('sh', { ang })), uiRange('Softness', 0, big, 1, v.blur, v2 => v2 ? v2 + ' px' : 'hard', blur => set('sh', { blur })), uiRange('Opacity', 0.05, 1, 0.05, v.op, pct, op => set('sh', { op })), uiColor('Colour', v.color, color => set('sh', { color }))]),
       one('gl', 'Glow', v => [uiRange('Size', 2, big * 2, 1, v.size, px, size => set('gl', { size })), uiRange('Opacity', 0.05, 1, 0.05, v.op, pct, op => set('gl', { op })), uiColor('Colour', v.color, color => set('gl', { color }))]),
-      one('ov', 'Colour over it', v => [uiRange('Opacity', 0.05, 1, 0.05, v.op, pct, op => set('ov', { op })), uiColor('Colour', v.color, color => set('ov', { color }))]),
+      one('ov', 'Colour over it', v => [uiRange('Opacity', 0.05, 1, 0.05, v.op, pct, op => set('ov', { op })), ...paintEd(() => { const z = fxGet(l, 'ov'); return z.g ? { ...z.g, t: 'g', a: undefined } : { t: 'c', c: z.color }; }, p => set('ov', p.t === 'g' ? { g: { ...p, a: undefined } } : { g: undefined, color: p.c || v.color }), [['c', 'Colour'], ['g', 'Gradient']], () => draw()).slice(0, -1)]),
+      l.k === 'panel' ? null : one('hol', 'Hollow: only the lines', () => [fxGet(l, 's1').on || fxGet(l, 's2').on || fxGet(l, 'ol').on ? null : h('div', { class: 'hint' }, 'Needs a stroke or an outline.')]),
+      l.k === 'panel' ? null : one('cut', 'Thin gaps through it', v => [uiRange('How many', 1, 16, 1, v.n, String, n => set('cut', { n })), uiRange('Width', 1, big / 2, 0.5, v.w, px, w => set('cut', { w })), uiRange('Angle', -90, 90, 1, v.ang, deg, ang => set('cut', { ang }))]),
       h('div', { class: 'row wrap', style: { marginTop: '12px' } }, h('button', { class: 'small', disabled: !fxAny(l), onclick: () => { Paint.fxClip = JSON.parse(JSON.stringify(l.fx)); toast('Effects copied'); draw(); } }, icon('copy', { cls: 'sm' }), 'Copy'), Paint.fxClip ? h('button', { class: 'small', onclick: () => { Paint.setLayer(l, { fx: JSON.parse(JSON.stringify(Paint.fxClip)) }, 'Paste effects'); draw(); } }, icon('clipboard', { cls: 'sm' }), 'Paste') : null,
         h('button', { class: 'small', disabled: !fxAny(l), onclick: async () => { const n = await Modal.prompt({ title: 'Save these effects', label: 'Name', placeholder: 'e.g. White outline' }); if (!n?.trim()) return; SETTINGS.fxPresets = [...P.filter(x => x.name !== n.trim()), { name: n.trim(), fx: JSON.parse(JSON.stringify(l.fx)) }]; saveSettings(); draw(); } }, icon('star', { cls: 'sm' }), 'Save as preset')),
       P.length ? h('div', { class: 'row wrap', style: { marginTop: '8px' } }, P.map(x => h('span', { class: 'fxp' }, h('button', { class: 'small', onclick: () => { Paint.setLayer(l, { fx: JSON.parse(JSON.stringify(x.fx)) }, 'Effects: ' + x.name); draw(); } }, x.name), h('button', { class: 'small ghost icon', 'aria-label': 'Delete the preset ' + x.name, onclick: () => { SETTINGS.fxPresets = P.filter(y => y !== x); saveSettings(); draw(); } }, icon('x', { cls: 'sm' }))))) : null]));
   };
   draw(); m = Modal.open({ title: 'Effects · ' + trunc(layerName(l), 26), body, onClose: () => Paint.flush() }); m.el.parentElement.classList.add('see');
+}
+const SND_G = (...st) => ({ t: 'g', ang: 90, st: st.map(([k, c]) => [k, c, 1]) });
+const SND = [
+  ['Plain', { c: '#111111', fx: {} }], ['White edge', { c: '#111111', fx: { s1: { w: 0.11, color: '#ffffff' } } }], ['Pop', { c: '#e5322d', fx: { s1: { w: 0.065, color: '#ffffff' }, s2: { w: 0.055, color: '#111111' } } }],
+  ['Comic', { c: '#e5322d', fx: { s1: { w: 0.065, color: '#ffffff' }, s2: { w: 0.05, color: '#111111' }, sh: { dist: 0.13, ang: 45, blur: 0, color: '#000000', op: 0.6 } } }], ['Offset', { c: '#f2c230', fx: { ol: { w: 0.035, dist: 0.1, ang: 42, color: '#111111' } } }], ['Hollow', { c: '#ffffff', fx: { s1: { w: 0.05, pos: 'mid', color: '#ffffff' }, hol: {} } }],
+  ['3D block', { c: '#e5322d', fx: { s1: { w: 0.03, color: '#ffffff' }, d3: { dist: 0.2, ang: 45, color: '#7a1512' } } }], ['Fade', { tg: SND_G([0.15, '#ffe36b'], [0.9, '#e5322d']), fx: { s1: { w: 0.06, color: '#111111' } } }], ['Speed', { c: '#ffffff', fx: { s1: { w: 0.05, color: '#111111' }, cut: { n: 5, w: 0.035, ang: -7 } } }],
+  ['Neon', { c: '#fff4fb', fx: { s1: { w: 0.03, color: '#ff6fc8' }, gl: { size: 0.2, color: '#ff3fae', op: 1 } } }], ['Ice', { tg: SND_G([0.1, '#ffffff'], [0.55, '#9fdcff'], [0.95, '#3f86e0']), fx: { s1: { w: 0.045, color: '#173a75' }, s2: { w: 0.05, color: '#ffffff' } } }], ['Gold', { tg: SND_G([0.1, '#fff3b0'], [0.5, '#f2b530'], [0.55, '#c97b12'], [0.95, '#ffdc73']), fx: { s1: { w: 0.04, color: '#3a1f05' }, d3: { dist: 0.13, ang: 60, color: '#6b3a08' } } }],
+  ['Rainbow', { c: '#111111', fx: { s1: { w: 0.08, g: { t: 'g', ang: 0, st: [[0, '#ff6fa8', 1], [0.35, '#ffd24a', 1], [0.65, '#6fe3a5', 1], [1, '#4dc3ff', 1]] } } } }], ['Ghost', { c: '#ffffff', fx: { s1: { w: 0.05, color: '#9db4d8', a: 0.55 }, gl: { size: 0.22, color: '#dfe9ff', op: 0.7 } } }], ['Night', { tg: SND_G([0.1, '#7a4dff'], [0.95, '#16122b']), fx: { s1: { w: 0.04, color: '#e9dcff' }, ol: { w: 0.03, dist: 0.1, ang: 42, color: '#e9dcff' } } }],
+];
+const fxTimes = (fx, k, on) => Object.fromEntries(Object.entries(fx || {}).map(([n, v]) => [n, { ...v, ...(on ? { on: true } : {}), ...Object.fromEntries(['w', 'dist', 'blur', 'size'].filter(q => v[q] !== undefined).map(q => [q, k < 1 ? Math.round(v[q] * k * 1e4) / 1e4 : v[q] ? Math.max(0.5, Math.round(v[q] * k * 2) / 2) : 0])) }]));
+const sndPut = (l, o) => ({ t: { ...l.t, color: o.c || l.t.color, tg: o.tg, edge: o.edge ?? (l.t.b === 'none' ? undefined : l.t.edge) }, fx: fxTimes(o.fx, l.t.size * (l.x?.s || 1), !o.mine) });
+function sndLooks(l, redraw) {
+  const own = SETTINGS.sndLooks || [], word = (Txt.text(l.t).trim().split(/\s+/)[0] || 'BAM').slice(0, 5), bg = o => { const c = o.tg ? o.tg.st[0][1] : o.c, f = o.fx, dark = f.gl?.on !== false && f.gl || f.hol || (Ink.lum(c) > 0.85 && !f.s2); return dark ? '#3a4868' : '#8fa9c8'; };
+  const thumb = o => { const c = mkCanvas(148, 92), g = c.getContext('2d'); g.fillStyle = bg(o); g.fillRect(0, 0, 148, 92); const t = { ...l.t, s: word, size: 60, b: 'none', tr: 0, ls: 0, lh: 1.1 }, q = { id: 'thumb', k: 'text', vis: true, op: 1, ver: 1, t, x: { cx: 74, cy: 46, s: 1, r: 0, flip: false } }, L = Txt.lay(t); t.size = Math.min(60, 60 * 108 / Math.max(1, L.w)); Object.assign(q, sndPut({ ...q, t }, o)); Live.one(g, q, []); return c; };
+  const use = (o, n) => { Paint.flush(); Paint.tx('Look: ' + n, () => Object.assign(l, sndPut(l, o))); rememberText(l); Paint.opt().txt_sfx.fx = fxTimes(l.fx, 1 / l.t.size); saveSettings(); redraw(); };
+  return [h('div', { class: 'ik il' }, [...SND.map(([n, o]) => ({ n, o })), ...own.map(x => ({ n: x.name, o: { ...x.look, mine: true }, mine: x }))].map(({ n, o, mine }) => h('div', { class: 'ikw' }, h('button', { onclick: () => use(o, n), 'data-l': n }, thumb(o), h('span', null, trunc(n, 11))), mine ? h('button', { class: 'ghost icon x', 'aria-label': 'Delete the look ' + n, onclick: () => { SETTINGS.sndLooks = own.filter(y => y !== mine); saveSettings(); redraw(); } }, icon('x', { cls: 'sm' })) : null))),
+    h('div', { class: 'row wrap' }, h('button', { class: 'small', onclick: async () => { const n = await Modal.prompt({ title: 'Save this look', label: 'Name', placeholder: 'e.g. Explosion' }); if (!n?.trim()) return; const k = 1 / (l.t.size * (l.x?.s || 1)); SETTINGS.sndLooks = [...own.filter(x => x.name !== n.trim()), { name: n.trim(), look: JSON.parse(JSON.stringify({ c: l.t.color, tg: l.t.tg, edge: l.t.edge, fx: fxTimes(l.fx, k) })) }]; saveSettings(); redraw(); toast('Look saved', 'ok'); } }, icon('star', { cls: 'sm' }), 'Save this look'), h('button', { class: 'small', onclick: () => { redraw(true); fxSheet(l); } }, icon('fx', { cls: 'sm' }), 'Strokes, shadow, 3D…'))];
 }
 function joinBubble(l) {
   const d = Paint.doc, id = l.t.join;
@@ -4464,19 +4497,20 @@ function lookSheet(l, tab) {
   const draw = () => {
     const t = none() ? l.t : Ink.from(l.t), big = Math.max(24, Math.round(t.size * 0.8)); let A = [];
     if (!none()) A.push(h('div', { class: 'ik il' }, looks().map(({ n, o, mine }) => h('div', { class: 'ikw' }, h('button', { onclick: () => now(Ink.look(Ink.from(l.t), o), 'Look: ' + n), 'data-l': n }, inkThumb({ ...Ink.look({ ...t, size: 46 }, o), g: { k: 'soft', seed: 6, un: 0.3 }, s: 'A', auto: false, bw: 92, bh: 116, tail: null, join: undefined }, 62, 74, o.pf.c === '#ffffff' ? '#8fa9c8' : '#a9bdd4'), h('span', null, trunc(n, 11))), mine ? h('button', { class: 'ghost icon x', 'aria-label': 'Delete the look ' + n, onclick: () => { SETTINGS.inkLooks = SETTINGS.inkLooks.filter(y => y !== mine); saveSettings(); draw(); } }, icon('x', { cls: 'sm' })) : null))), seg([['fill', 'Fill'], ['line', 'Line'], ['text', 'Letters']], tab, v => { tab = v; draw(); }));
+    if (none()) A.push(...sndLooks(l, shut => shut ? m.close() : draw()));
     if (tab === 'fill') A.push(...paintEd(() => Ink.from(l.t).pf || INK_W, pf => set({ pf }, 'Fill'), [['n', 'None'], ['c', 'Colour'], ['g', 'Gradient'], ['p', 'Pattern'], ['f', 'Frosted']], draw), uiRange('Soft edge', 0, big, 1, Math.round(t.soft ?? (t.g.k === 'glow' ? t.size * 0.3 : 0)), px, soft => set({ soft }, 'Soft edge')));
     else if (tab === 'line') {
       if (INK_BARE[t.g.k] && t.pl?.length) A.push(uiSwitch(!!t.pl[0].on, 'Show lines on this shape', on => now({ pl: t.pl.map(z => ({ ...z, on: on || undefined })) }, 'Line')));
       A.push(...lineEd(st, () => Ink.from(l.t).pl || [], pl => set({ pl }, 'Line'), { big, w: Ink.lw(t), plain: t.g.k === 'burst', draw }));
     } else {
       const e = Ink.edgeOf(t);
-      A.push(...paintEd(() => l.t.tg ? { ...l.t.tg, t: 'g' } : { t: 'c', c: l.t.color, a: undefined }, p => set(p.t === 'g' ? { tg: p } : { tg: undefined, color: p.c || l.t.color }, 'Letters'), [['c', 'Colour'], ['g', 'Gradient']], draw).filter(x => !/see-through/i.test(x.textContent) || l.t.tg), uiSwitch(!!e, 'Edge around the letters', on => now({ edge: on ? { w: 0.13, c: Ink.lum(l.t.color) < 0.45 ? '#ffffff' : '#111111' } : null }, 'Letters')),
+      A.push(...paintEd(() => l.t.tg ? { t: 'g', ...l.t.tg } : { t: 'c', c: l.t.color, a: undefined }, p => set(p.t === 'g' || p.t === 'p' ? { tg: p } : { tg: undefined, color: p.c || l.t.color }, 'Letters'), [['c', 'Colour'], ['g', 'Gradient'], ['p', 'Pattern']], draw).filter(x => !/see-through/i.test(x.textContent) || l.t.tg), uiSwitch(!!e, 'Edge around the letters', on => now({ edge: on ? { w: 0.13, c: Ink.lum(l.t.color) < 0.45 ? '#ffffff' : '#111111' } : null }, 'Letters')),
         e ? h('div', { class: 'row' }, h('div', { class: 'grow' }, uiRange('Edge', 0.03, 0.4, 0.01, e.w, pct, w => set({ edge: { ...e, ...(l.t.edge || {}), w } }, 'Letters'))), uiColor('', e.c, c => set({ edge: { ...e, ...(l.t.edge || {}), c } }, 'Letters'))) : null);
     }
     if (!none()) A.push(h('button', { class: 'small', onclick: async () => { const n = await Modal.prompt({ title: 'Save this look', label: 'Name', placeholder: 'e.g. Mira talking' }); if (!n?.trim()) return; const t = Ink.from(l.t), look = JSON.parse(JSON.stringify({ pf: t.pf, pl: (t.pl || []).map(q => ({ ...q, w: q.w / t.size })), color: t.color, tg: t.tg, edge: t.edge, soft: t.soft ? t.soft / t.size : undefined, it: t.it })); SETTINGS.inkLooks = [...(SETTINGS.inkLooks || []).filter(x => x.name !== n.trim()), { name: n.trim(), look }]; saveSettings(); draw(); toast('Look saved', 'ok'); } }, icon('star', { cls: 'sm' }), 'Save this look'));
     const y = body.parentElement?.scrollTop; body.replaceChildren(...present(A)); if (y) body.parentElement.scrollTop = y;
   };
-  draw(); m = Modal.open({ title: none() ? 'Letters' : 'Look', body, onClose: () => Paint.flush() }); m.el.parentElement.classList.add('see');
+  draw(); m = Modal.open({ title: none() ? 'Look of the letters' : 'Look', body, onClose: () => Paint.flush() }); m.el.parentElement.classList.add('see');
 }
 const SLICE_W = [['even', 'Even'], ['short', 'Shorter'], ['long', 'Longer'], ['last', 'Last one big'], ['rand', 'By chance']];
 function sliceSheet(l) {
@@ -4524,7 +4558,7 @@ function layerMore(l) {
   };
   draw(); m = Modal.open({ title: layerName(l), body, onClose: () => Paint.flush() }); m.el.parentElement.classList.add('see');
 }
-function rememberText(l) { const t = l.t, d = Paint.doc, k = t.b === 'none' ? 'sfx' : 'talk', base = Math.round(Math.min(d.w, d.h * 0.67) / (k === 'sfx' ? 11 : 30)), o = {}; for (const x of ['font', 'fs', 'bold', 'it', 'caps', 'al', 'color', 'lh', 'b', 'tg', 'edge', 'ls', ...(t.b === 'ink' ? ['pf', 'ts', 'wr', 'pad', 'wrap'] : [])]) if (t[x] !== undefined) o[x] = t[x]; if (t.b === 'ink') { o.g = { ...t.g, o: undefined, seed: undefined }; o.pl = (t.pl || []).map(q => ({ ...q, w: q.w / t.size, soft: q.soft ? q.soft / t.size : undefined })); if (t.soft) o.soft = t.soft / t.size; } else if (t.b !== 'none') for (const x of ['g', 'pf', 'pl', 'ts', 'wr', 'soft']) if (Paint.opt()['txt_' + k]?.[x] !== undefined) o[x] = Paint.opt()['txt_' + k][x]; o.rel = Math.round(t.size / base * 100) / 100; Paint.opt()['txt_' + k] = o; saveSettings(); }
+function rememberText(l) { const t = l.t, d = Paint.doc, k = t.b === 'none' ? 'sfx' : 'talk', base = Math.round(Math.min(d.w, d.h * 0.67) / (k === 'sfx' ? 11 : 30)), o = {}; for (const x of ['font', 'fs', 'bold', 'it', 'caps', 'al', 'color', 'lh', 'b', 'tg', 'edge', 'ls', ...(t.b === 'ink' ? ['pf', 'ts', 'wr', 'pad', 'wrap'] : [])]) if (t[x] !== undefined) o[x] = t[x]; if (t.b === 'ink') { o.g = { ...t.g, o: undefined, seed: undefined }; o.pl = (t.pl || []).map(q => ({ ...q, w: q.w / t.size, soft: q.soft ? q.soft / t.size : undefined })); if (t.soft) o.soft = t.soft / t.size; } else if (t.b !== 'none') for (const x of ['g', 'pf', 'pl', 'ts', 'wr', 'soft']) if (Paint.opt()['txt_' + k]?.[x] !== undefined) o[x] = Paint.opt()['txt_' + k][x]; if (k === 'sfx') o.fx = Paint.opt().txt_sfx?.fx; o.rel = Math.round(t.size / base * 100) / 100; Paint.opt()['txt_' + k] = o; saveSettings(); }
 function fontSheet(l) {
   const q = h('input', { type: 'text', placeholder: 'Search, or paste a link…', 'aria-label': 'Font name or link', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search' }), list = h('div', { class: 'fl' }), tabs = h('div', { class: 'seg' }); let cat = 'All', m, tk = 0, adding = '';
   const say = () => trunc(l.t.s.replace(/\s+/g, ' ').trim() || 'One more coffee…', 30), show = l.t.caps ? () => say().toUpperCase() : say;
@@ -4597,7 +4631,7 @@ function objBar() {
     const t = T(), size = h('b', null, String(t.size)), step = k => { const v = clamp(Math.round(l.t.size * k) + (k > 1 ? 1 : -1), 6, 2000); size.textContent = v; set({ size: v, ...(l.t.auto === false ? { bw: l.t.bw * v / l.t.size, bh: l.t.bh * v / l.t.size } : {}), ...(l.t.lw ? { lw: Math.max(1, Math.round(l.t.lw * v / l.t.size)) } : {}), ...(l.t.pl ? { pl: l.t.pl.map(q => ({ ...q, w: Math.max(0.5, Math.round(q.w * v / l.t.size * 4) / 4) })) } : {}) }, 'Text size'); };
     return [ta, h('div', { class: 'tr' }, h('button', { class: 'fo', onclick: () => fontSheet(l), style: { fontFamily: `"${Fonts.fam(t.font)}", var(--font)` } }, h('span', null, t.font), icon('down', { cls: 'sm' })), h('span', { class: 'ts' }, h('button', { 'aria-label': 'Smaller text', onclick: () => step(1 / 1.08) }, '−'), size, h('button', { 'aria-label': 'Bigger text', onclick: () => step(1.08) }, '+')),
       tg(t.bold, 'B', 'Bold', () => now({ bold: !T().bold }), { fontWeight: 800 }), tg(t.caps, 'AA', 'All capitals', () => now({ caps: !T().caps })), uiColor('', t.color, color => set({ color }, 'Text colour'))),
-    h('div', { class: 'r' }, t.b === 'none' ? B('bubble', 'Bubble', () => { now({ ...Ink.from({ ...l.t, b: 'oval', fill: '#ffffff', lw: undefined, tail: null }, 'soft'), wr: 'tall', auto: true }); draw(true); bubbleSheet(l); }) : B('bubble', 'Shape', () => bubbleSheet(l)), t.b === 'none' ? null : B('warp', 'Reshape', () => Warp.start(l), t.g?.o ? 'on' : ''), t.b === 'none' ? null : B('bubbles', t.join ? 'Merged' : 'Merge', () => { joinBubble(l); draw(true); }, t.join ? 'on' : ''), t.b === 'none' ? null : B('inpanel', 'In panel', () => { bubbleInPanel(l); draw(true); }, l.clip ? 'on' : ''), B('look', t.b === 'none' ? 'Letters' : 'Look', () => lookSheet(l)), t.b === 'none' ? B('fx', 'Effects', () => fxSheet(l), fxAny(l) ? 'on' : '') : null, B('dots', 'More', () => layerMore(l)))];
+    h('div', { class: 'r' }, t.b === 'none' ? B('bubble', 'Bubble', () => { now({ ...Ink.from({ ...l.t, b: 'oval', fill: '#ffffff', lw: undefined, tail: null }, 'soft'), wr: 'tall', auto: true }); draw(true); bubbleSheet(l); }) : B('bubble', 'Shape', () => bubbleSheet(l)), t.b === 'none' ? null : B('warp', 'Reshape', () => Warp.start(l), t.g?.o ? 'on' : ''), t.b === 'none' ? null : B('bubbles', t.join ? 'Merged' : 'Merge', () => { joinBubble(l); draw(true); }, t.join ? 'on' : ''), t.b === 'none' ? null : B('inpanel', 'In panel', () => { bubbleInPanel(l); draw(true); }, l.clip ? 'on' : ''), B('look', 'Look', () => lookSheet(l)), t.b === 'none' ? B('fx', 'Effects', () => fxSheet(l), fxAny(l) ? 'on' : '') : null, B('dots', 'More', () => layerMore(l)))];
   };
   const draw = force => {
     if (held && !force) { late = true; return; } const d = Paint.doc; if (!d) return; const t = Paint.tool, a = Obj.on() && !(['bubble', 'text'].includes(t) && Obj.act()?.k !== 'text') ? Obj.act() : null, mode = Obj.pmode(); if (trying && (!a || !a._try)) trying = null; for (const l of d.layers) if (l._try && l !== a) { delete l._try; Paint.draw(); } if (!a || (a.k !== 'pic' && a.k !== 'panel')) all = false;
